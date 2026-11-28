@@ -4110,26 +4110,33 @@ fn entity_dialog(
 ) -> AnyElement {
     let close = move || modal.close();
     crate::components::dialog::dialog(
-        crate::components::dialog::DialogProps::new(title, "", close)
-            .width(512.0)
-            .body(
-                view()
-                    .p(px(24.0))
-                    .child(crate::components::entity_form::entity_form(
-                        crate::components::entity_form::EntityFormProps {
-                            name,
-                            icon,
-                            color,
-                            error,
-                        },
-                    ))
-                    .into_element(),
-            )
-            .footer(crate::ui::dialog_footer(
-                dialog_button("Cancel", false, close).into_element(),
-                dialog_button(if busy.get() { "Saving..." } else { "Save" }, true, save)
-                    .into_element(),
-            )),
+        crate::components::dialog::DialogProps::new(
+            title,
+            format!(
+                "w={} compact={}",
+                crate::ui::page_width_debug(),
+                crate::ui::compact_active()
+            ),
+            close,
+        )
+        .width(512.0)
+        .body(
+            view()
+                .p(px(24.0))
+                .child(crate::components::entity_form::entity_form(
+                    crate::components::entity_form::EntityFormProps {
+                        name,
+                        icon,
+                        color,
+                        error,
+                    },
+                ))
+                .into_element(),
+        )
+        .footer(crate::ui::dialog_footer(
+            dialog_button("Cancel", false, close).into_element(),
+            dialog_button(if busy.get() { "Saving..." } else { "Save" }, true, save).into_element(),
+        )),
     )
     .into_element()
 }

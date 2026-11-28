@@ -96,16 +96,6 @@ pub fn dialog_overlay(modal: DialogHost) -> AnyElement {
                 .inset_0()
                 .items_center()
                 .justify_center()
-                .p(if crate::ui::compact_active() {
-                    px(0.0)
-                } else {
-                    px(24.0)
-                })
-                .pr(if crate::ui::compact_active() {
-                    px(0.0)
-                } else {
-                    px(28.0)
-                })
                 .pointer_events(PointerEvents::BoxNone)
                 .child(modal.render()),
         )
@@ -210,7 +200,7 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
         *slot.borrow_mut() = Some(on_close.clone());
     });
     let close = on_close.clone();
-    let compact = crate::ui::compact_active();
+    let compact = !crate::ui::room_for(width);
     // A re-render (a select closing, a picker opening) rebuilds the body:
     // the offset the user had is put back.
     #[cfg(target_arch = "wasm32")]
@@ -219,6 +209,7 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
     let full = nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(1.0));
     view()
         .w_full()
+        .when(!compact, |card| card.m(px(24.0)))
         .max_w(if compact {
             full
         } else {

@@ -667,17 +667,47 @@ pub fn compact_signal() -> Signal<bool> {
 /// Whether the surface is a phone or a tablet. The shell sets the flag from
 /// its own layout; the ambient window size covers the first render and
 /// anything opened before a layout runs. Either saying "compact" wins.
-pub fn compact_active() -> bool {
+/// Whether a surface this wide can hold a `width`-wide dialog with its
+/// margins: the one question that decides between a sheet and a card.
+pub fn room_for(width: f32) -> bool {
+    let available = {
+        #[cfg(target_arch = "wasm32")]
+        {
+            crate::web_files::page_width().unwrap_or_else(|| window().width.0)
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            window().width.0
+        }
+    };
+    available >= width + 96.0
+}
+
+/// The viewport width the app is deciding with (diagnostics).
+pub fn page_width_debug() -> f32 {
     #[cfg(target_arch = "wasm32")]
     if let Some(width) = crate::web_files::page_width() {
-        return width < COMPACT_BELOW;
+        return width;
     }
+    window().width.0
+}
+
+pub fn compact_active() -> bool {
+    // Any of the three saying "phone" wins: the shell's layout (always there
+    // after the first layout), the browser viewport and the surface itself.
     let by_layout = COMPACT.with(|slot| {
         slot.borrow()
             .and_then(|compact| compact.try_get())
             .unwrap_or(false)
     });
-    by_layout || window().width.0 < COMPACT_BELOW
+    if by_layout {
+        return true;
+    }
+    #[cfg(target_arch = "wasm32")]
+    if let Some(width) = crate::web_files::page_width() {
+        return width < COMPACT_BELOW;
+    }
+    window().width.0 < COMPACT_BELOW
 }
 
 /// The width the shell last laid out at: the one thing that decides whether a
