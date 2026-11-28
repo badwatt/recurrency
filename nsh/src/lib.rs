@@ -139,6 +139,7 @@ pub fn App() -> impl IntoElement {
     // Android's back button: the app handles it while there is somewhere to go.
     nsh_core::element::on_back_press(ui::go_back);
     let _ = ui::compact_signal();
+    let _ = ui::bottom_hidden_signal();
     let _ = ui::dialog_version();
     let _ = ui::create_tick();
     ui::init_logo_modal();

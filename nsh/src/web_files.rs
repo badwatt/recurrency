@@ -181,7 +181,7 @@ fn apply_saved_dialog_scrolls() {
 /// user left it once the new DOM exists.
 pub fn restore_dialog_scrolls() {
     apply_saved_dialog_scrolls();
-    for delay in [16, 120] {
+    for delay in [30, 150, 400] {
         let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
         if let Some(window) = web_sys::window() {
             let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
