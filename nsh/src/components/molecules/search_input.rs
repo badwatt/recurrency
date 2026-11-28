@@ -21,7 +21,7 @@ pub fn search_input(value: Signal<String>, placeholder: &'static str) -> impl In
         .child(
             nsh_icon::icon(crate::components::icons::Lucide::Search)
                 .size(px(16.0))
-                .tint_color(move || theme().muted_foreground),
+                .text_color(move || theme().muted_foreground),
         )
         .child(
             input()
@@ -62,7 +62,7 @@ pub fn search_input(value: Signal<String>, placeholder: &'static str) -> impl In
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::X)
                                 .size(px(13.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         )
                         .into_element()
                 },

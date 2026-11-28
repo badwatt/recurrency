@@ -332,9 +332,9 @@ fn summary_card(
                         .text_color(move || theme().muted_foreground),
                 )
                 .child(
-                    image(icon.into())
+                    nsh_icon::icon(icon.into())
                         .size(px(16.0))
-                        .tint_color(move || theme().muted_foreground),
+                        .text_color(move || theme().muted_foreground),
                 ),
         )
         .child(
@@ -592,7 +592,7 @@ fn category_donut(
                                     .child(
                                         nsh_icon::icon(crate::components::icons::Lucide::Tag)
                                             .size(px(16.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                            .text_color(move || theme().muted_foreground),
                                     )
                                     .child(
                                         text(name)
@@ -687,7 +687,7 @@ fn category_table(
                                     .child(
                                         nsh_icon::icon(crate::components::icons::Lucide::Tag)
                                             .size(px(16.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                            .text_color(move || theme().muted_foreground),
                                     )
                                     .child(
                                         text(category.category_name.clone())

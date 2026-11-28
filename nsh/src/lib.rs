@@ -173,7 +173,7 @@ fn loading_screen() -> AnyElement {
         .child(
             nsh_icon::icon(LOGO)
                 .size(px(36.0))
-                .tint_color(move || theme().primary),
+                .text_color(move || theme().primary),
         )
         .child(
             text("Recurrency")
@@ -500,7 +500,13 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
         )
         .child(
             when(
-                move || compact.get() && !bottom_hidden.get() && route.get() != Route::Settings,
+                // A full-screen dialog covers the bar: it is its own screen.
+                move || {
+                    compact.get()
+                        && !bottom_hidden.get()
+                        && route.get() != Route::Settings
+                        && !modal.active()
+                },
                 move || {
                     view()
                         .absolute()

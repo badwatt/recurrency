@@ -21,9 +21,9 @@ pub fn empty_state(
         .bg(move || theme().card)
         .p(px(32.0))
         .child(
-            image(icon.into())
+            nsh_icon::icon(icon.into())
                 .size(px(40.0))
-                .tint_color(move || theme().muted_foreground),
+                .text_color(move || theme().muted_foreground),
         )
         .child(
             view()

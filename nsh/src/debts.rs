@@ -1538,7 +1538,7 @@ fn card(
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::HandCoins)
                                         .size(px(17.0))
-                                        .tint_color(move || rgb(parse_hex(&color_text))),
+                                        .text_color(move || rgb(parse_hex(&color_text))),
                                 ),
                         )
                         .child(

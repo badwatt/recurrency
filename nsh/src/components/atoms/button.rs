@@ -307,7 +307,7 @@ pub fn button(props: ButtonProps) -> impl IntoElement {
         .child(icon.map_or_else(
             || view().into_element(),
             |icon| {
-                image(icon)
+                nsh_icon::icon(icon)
                     .size(px(icon_size))
                     .pointer_events(PointerEvents::None)
                     .text_color(move || match variant {
@@ -335,11 +335,11 @@ pub fn button(props: ButtonProps) -> impl IntoElement {
         .child(trailing_icon.map_or_else(
             || view().into_element(),
             |icon| {
-                image(icon)
+                nsh_icon::icon(icon)
                     .size(px(icon_size))
                     .ml(px(6.0))
                     .pointer_events(PointerEvents::None)
-                    .tint_color(move || match variant {
+                    .text_color(move || match variant {
                         ButtonVariant::Primary => theme().primary_foreground,
                         _ => theme().muted_foreground,
                     })

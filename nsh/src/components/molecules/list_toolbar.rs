@@ -77,10 +77,10 @@ pub(crate) fn view_toggle(
         .accessibility_label(label)
         .on_press(on_press)
         .child(
-            image(icon.into())
+            nsh_icon::icon(icon.into())
                 .size(px(16.0))
                 .pointer_events(PointerEvents::None)
-                .tint_color(move || {
+                .text_color(move || {
                     if active() {
                         theme().foreground
                     } else {

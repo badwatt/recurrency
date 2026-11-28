@@ -661,9 +661,9 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                         .cursor_pointer()
                         .on_press(move || navigate(Route::Dashboard))
                         .child(
-                            image(crate::LOGO)
+                            nsh_icon::icon(crate::LOGO)
                                 .size(px(24.0))
-                                .tint_color(move || theme().primary),
+                                .text_color(move || theme().primary),
                         )
                         .child(
                             when(
@@ -744,9 +744,9 @@ fn theme_action() -> impl IntoElement {
             }
         })
         .child(
-            image(crate::components::icons::Lucide::Palette)
+            nsh_icon::icon(crate::components::icons::Lucide::Palette)
                 .size(px(19.0))
-                .tint_color(move || theme().muted_foreground),
+                .text_color(move || theme().muted_foreground),
         )
 }
 
@@ -764,7 +764,7 @@ fn ai_action(route: Signal<Route>, auth: AuthSession) -> impl IntoElement {
         .child(
             nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                 .size(px(19.0))
-                .tint_color(move || theme().muted_foreground),
+                .text_color(move || theme().muted_foreground),
         )
 }
 
@@ -830,13 +830,17 @@ fn nav_item(item: Route, route: Signal<Route>) -> impl IntoElement {
         })
         .active(|s| s.bg(move || theme().muted))
         .on_press(move || navigate(item))
-        .child(image(item.icon()).size(px(18.0)).tint_color(move || {
-            if active() {
-                theme().foreground
-            } else {
-                theme().muted_foreground
-            }
-        }))
+        .child(
+            nsh_icon::icon(item.icon())
+                .size(px(18.0))
+                .text_color(move || {
+                    if active() {
+                        theme().foreground
+                    } else {
+                        theme().muted_foreground
+                    }
+                }),
+        )
         .child(
             text(item.label())
                 .text_size(px(14.0))
@@ -878,13 +882,17 @@ pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
                 .justify_center()
                 .gap(px(2.0))
                 .on_press(move || navigate(item))
-                .child(image(item.icon()).size(px(18.0)).tint_color(move || {
-                    if active() {
-                        theme().foreground
-                    } else {
-                        theme().muted_foreground
-                    }
-                }))
+                .child(
+                    nsh_icon::icon(item.icon())
+                        .size(px(18.0))
+                        .text_color(move || {
+                            if active() {
+                                theme().foreground
+                            } else {
+                                theme().muted_foreground
+                            }
+                        }),
+                )
                 .child(
                     text(match item {
                         Route::Dashboard => "Home",

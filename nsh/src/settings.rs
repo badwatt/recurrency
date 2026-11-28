@@ -191,15 +191,17 @@ fn compact_nav(section: Signal<Section>, is_admin: bool) -> impl IntoElement {
                                         .flex_row()
                                         .items_center()
                                         .gap(px(6.0))
-                                        .child(image(item.icon()).size(px(16.0)).tint_color(
-                                            move || {
-                                                if active() {
-                                                    theme().muted_foreground
-                                                } else {
-                                                    theme().muted_foreground
-                                                }
-                                            },
-                                        ))
+                                        .child(
+                                            nsh_icon::icon(item.icon()).size(px(16.0)).text_color(
+                                                move || {
+                                                    if active() {
+                                                        theme().muted_foreground
+                                                    } else {
+                                                        theme().muted_foreground
+                                                    }
+                                                },
+                                            ),
+                                        )
                                         .child(
                                             text(item.label())
                                                 .text_size(px(14.0))
@@ -413,10 +415,10 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
                                                     .items_start()
                                                     .gap(px(8.0))
                                                     .child(
-                                                        image(item.icon())
+                                                        nsh_icon::icon(item.icon())
                                                             .size(px(16.0))
                                                             .mt(px(1.0))
-                                                            .tint_color(move || {
+                                                            .text_color(move || {
                                                                 theme().muted_foreground
                                                             }),
                                                     )
@@ -470,9 +472,9 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
                                 session.set(Session::SignedOut);
                             })
                             .child(
-                                image(crate::components::icons::Lucide::LogOut)
+                                nsh_icon::icon(crate::components::icons::Lucide::LogOut)
                                     .size(px(16.0))
-                                    .tint_color(move || theme().muted_foreground),
+                                    .text_color(move || theme().muted_foreground),
                             )
                             .child(
                                 text("Log out")
@@ -1413,7 +1415,7 @@ fn folder_sync_card(server: String, token: String) -> AnyElement {
                 .border(px(1.0))
                 .border_color(move || theme().border)
                 .bg(move || theme().background)
-                .child(nsh_icon::icon(crate::components::icons::Lucide::Database).size(px(20.0)).tint_color(move || theme().primary))
+                .child(nsh_icon::icon(crate::components::icons::Lucide::Database).size(px(20.0)).text_color(move || theme().primary))
                 .child(
                     view()
                         .flex_col()
@@ -1602,7 +1604,7 @@ fn data_card(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Download)
                                 .size(px(20.0))
-                                .tint_color(move || rgb(0x34d399)),
+                                .text_color(move || rgb(0x34d399)),
                         ),
                 )
                 .child(
@@ -1645,7 +1647,7 @@ fn data_card(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::NotebookPen)
                                 .size(px(18.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         ),
                 )
                 .child(
@@ -1698,7 +1700,7 @@ fn data_card(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Download)
                                 .size(px(14.0))
-                                .tint_color(move || theme().primary_foreground),
+                                .text_color(move || theme().primary_foreground),
                         )
                         .child(
                             text("Download backup")
@@ -1740,7 +1742,7 @@ fn data_card(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Upload)
                                 .size(px(20.0))
-                                .tint_color(move || theme().primary),
+                                .text_color(move || theme().primary),
                         ),
                 )
                 .child(
@@ -1820,7 +1822,7 @@ fn data_card(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Upload)
                                 .size(px(17.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         ),
                 )
                 .child(
@@ -1876,7 +1878,7 @@ fn data_card(
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                         .size(px(16.0))
-                                        .tint_color(move || theme().destructive),
+                                        .text_color(move || theme().destructive),
                                 )
                                 .child(
                                     text("Restore this backup?")
@@ -1958,7 +1960,7 @@ fn data_card(
                                         .child(
                                             nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                                 .size(px(22.0))
-                                                .tint_color(move || theme().primary),
+                                                .text_color(move || theme().primary),
                                         ),
                                 )
                                 .child(
@@ -2650,7 +2652,7 @@ fn ai_hero(configured: impl Fn() -> bool + 'static) -> AnyElement {
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                                 .size(px(28.0))
-                                .tint_color(move || theme().primary),
+                                .text_color(move || theme().primary),
                         ),
                 )
                 .child(
@@ -2870,7 +2872,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                         .child(
                                             nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                                                 .size(px(22.0))
-                                                .tint_color(move || theme().primary),
+                                                .text_color(move || theme().primary),
                                         ),
                                 )
                                 .child(
@@ -2989,7 +2991,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                         .size(px(13.0))
-                                        .tint_color(move || theme().muted_foreground),
+                                        .text_color(move || theme().muted_foreground),
                                 )
                                 .child(
                                     text("Encrypted at rest. Never sent back to the client.")
@@ -3018,7 +3020,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                         .child(
                                             nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                                                 .size(px(13.0))
-                                                .tint_color(move || theme().muted_foreground),
+                                                .text_color(move || theme().muted_foreground),
                                         )
                                         .child(
                                             text(move || {
@@ -3046,7 +3048,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                         .child(
                                             nsh_icon::icon(crate::components::icons::Lucide::Lock)
                                                 .size(px(14.0))
-                                                .tint_color(move || theme().primary_foreground),
+                                                .text_color(move || theme().primary_foreground),
                                         )
                                         .child(
                                             text("Save AI settings")
@@ -3073,7 +3075,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                 .child(
                     nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                         .size(px(14.0))
-                        .tint_color(move || theme().muted_foreground),
+                        .text_color(move || theme().muted_foreground),
                 )
                 .child(
                     view()
@@ -3140,7 +3142,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Mic)
                                 .size(px(24.0))
-                                .tint_color(move || rgb(0x38bdf8)),
+                                .text_color(move || rgb(0x38bdf8)),
                         ),
                 )
                 .child(
@@ -3176,7 +3178,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                 .size(px(11.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         )
                         .child(
                             text("Private by choice")
@@ -3259,9 +3261,9 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                                             }
                                         })
                                         .child(
-                                            image(icon(option))
+                                            nsh_icon::icon(icon(option))
                                                 .size(px(18.0))
-                                                .tint_color(move || {
+                                                .text_color(move || {
                                                     if active {
                                                         theme().primary
                                                     } else {
@@ -3332,7 +3334,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Cpu)
                                 .size(px(13.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         )
                         .child(
                             text("Provider transcription uses the same encrypted API key as chat. Browser and Android speech may use services provided by your operating system or browser.")
@@ -4018,7 +4020,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                 .size(px(15.0))
-                                .tint_color(move || theme().primary_foreground),
+                                .text_color(move || theme().primary_foreground),
                         )
                         .child(
                             text(move || {
@@ -4316,7 +4318,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                         .size(px(20.0))
-                                        .tint_color(move || theme().primary),
+                                        .text_color(move || theme().primary),
                                 ),
                         )
                         .child(
@@ -4450,7 +4452,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                                 .child(
                                                     nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                                         .size(px(16.0))
-                                                        .tint_color(move || theme().primary),
+                                                        .text_color(move || theme().primary),
                                                 ),
                                         )
                                         .child(

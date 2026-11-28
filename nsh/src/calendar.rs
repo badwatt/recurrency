@@ -266,7 +266,7 @@ fn month_picker(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> AnyE
                             crate::ui::close_menu();
                         })
                         .child(
-                            text(month_short(value))
+                            text(crate::components::icons::month_short(value))
                                 .text_size(px(12.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(move || {
@@ -302,24 +302,6 @@ fn month_picker(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> AnyE
                 ),
         )
         .into_element()
-}
-
-/// Three letters for the month picker.
-fn month_short(month: u32) -> &'static str {
-    match month {
-        1 => "Jan",
-        2 => "Feb",
-        3 => "Mar",
-        4 => "Apr",
-        5 => "May",
-        6 => "Jun",
-        7 => "Jul",
-        8 => "Aug",
-        9 => "Sep",
-        10 => "Oct",
-        11 => "Nov",
-        _ => "Dec",
-    }
 }
 
 fn content(
@@ -571,7 +553,7 @@ fn mobile_calendar(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                                 .size(px(20.0))
-                                .tint_color(move || theme().foreground),
+                                .text_color(move || theme().foreground),
                         )
                         .child(
                             text("Payments this month")
@@ -731,7 +713,7 @@ fn mobile_section(
                                             crate::components::icons::Lucide::CreditCard,
                                         )
                                         .size(px(16.0))
-                                        .tint_color(move || theme().muted_foreground),
+                                        .text_color(move || theme().muted_foreground),
                                     ),
                             )
                             .child(
@@ -1108,7 +1090,7 @@ fn day_cell(
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                     .size(px(11.0))
-                                    .tint_color(move || theme().muted_foreground),
+                                    .text_color(move || theme().muted_foreground),
                             ),
                     ),
             )
@@ -1150,7 +1132,7 @@ fn day_cell(
                                                 crate::components::icons::Lucide::CreditCard,
                                             )
                                             .size(px(16.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                            .text_color(move || theme().muted_foreground),
                                         )
                                         .child(
                                             text(entry.name)

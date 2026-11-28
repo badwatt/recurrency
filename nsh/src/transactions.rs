@@ -1133,7 +1133,7 @@ fn grid_card(
                             .otherwise(|| {
                                 nsh_icon::icon(crate::components::icons::Lucide::Receipt)
                                     .size(px(18.0))
-                                    .tint_color(move || theme().muted_foreground)
+                                    .text_color(move || theme().muted_foreground)
                                     .into_element()
                             }),
                         ),
@@ -1173,7 +1173,7 @@ fn grid_card(
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                                         .size(px(14.0))
-                                        .tint_color(move || {
+                                        .text_color(move || {
                                             rgb(crate::theme::parse_hex(&accent_icon))
                                         }),
                                 )
@@ -1296,7 +1296,7 @@ fn row(
                             .otherwise(|| {
                                 nsh_icon::icon(crate::components::icons::Lucide::Receipt)
                                     .size(px(16.0))
-                                    .tint_color(move || theme().muted_foreground)
+                                    .text_color(move || theme().muted_foreground)
                                     .into_element()
                             }),
                         ),
@@ -1334,7 +1334,7 @@ fn row(
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                                         .size(px(16.0))
-                                        .tint_color(move || {
+                                        .text_color(move || {
                                             rgb(crate::theme::parse_hex(&accent_icon))
                                         }),
                                 )

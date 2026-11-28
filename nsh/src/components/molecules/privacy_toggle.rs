@@ -17,16 +17,16 @@ pub fn privacy_toggle(active: Signal<bool>, on_press: impl Fn() + 'static) -> im
             when(
                 move || active.get(),
                 move || {
-                    image(crate::components::icons::Lucide::EyeOff)
+                    nsh_icon::icon(crate::components::icons::Lucide::EyeOff)
                         .size(px(19.0))
-                        .tint_color(move || theme().primary)
+                        .text_color(move || theme().primary)
                         .into_element()
                 },
             )
             .otherwise(move || {
-                image(crate::components::icons::Lucide::Eye)
+                nsh_icon::icon(crate::components::icons::Lucide::Eye)
                     .size(px(19.0))
-                    .tint_color(move || theme().muted_foreground)
+                    .text_color(move || theme().muted_foreground)
                     .into_element()
             }),
         )

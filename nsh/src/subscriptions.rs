@@ -1861,7 +1861,7 @@ fn card(
                             .otherwise(|| {
                                 nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                                     .size(px(22.0))
-                                    .tint_color(move || theme().muted_foreground)
+                                    .text_color(move || theme().muted_foreground)
                                     .into_element()
                             }),
                         ),
@@ -1914,7 +1914,7 @@ fn card(
                 .child(
                     nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                         .size(px(16.0))
-                        .tint_color(move || rgb(crate::theme::parse_hex(&accent_icon))),
+                        .text_color(move || rgb(crate::theme::parse_hex(&accent_icon))),
                 )
                 .child(
                     text(account)

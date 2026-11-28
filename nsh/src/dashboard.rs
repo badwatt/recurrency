@@ -264,7 +264,7 @@ fn actions(
                 .child(
                     nsh_icon::icon(crate::components::icons::Lucide::Plus)
                         .size(px(14.0))
-                        .tint_color(move || theme().primary_foreground),
+                        .text_color(move || theme().primary_foreground),
                 )
                 .child(
                     text("Add")
@@ -689,7 +689,7 @@ fn upcoming_row(
                             .otherwise(|| {
                                 nsh_icon::icon(crate::components::icons::Lucide::Receipt)
                                     .size(px(16.0))
-                                    .tint_color(move || theme().muted_foreground)
+                                    .text_color(move || theme().muted_foreground)
                                     .into_element()
                             }),
                         ),
@@ -1015,7 +1015,7 @@ fn account_row(
                 .child(
                     nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                         .size(px(16.0))
-                        .tint_color(move || rgb(crate::theme::parse_hex(&color_icon))),
+                        .text_color(move || rgb(crate::theme::parse_hex(&color_icon))),
                 ),
         )
         .child(

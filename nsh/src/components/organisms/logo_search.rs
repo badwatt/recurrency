@@ -7,7 +7,7 @@ use nsh_base::{button, input, theme};
 use nsh_core::element::AutoFill;
 use nsh_core::prelude::*;
 
-const PAGE_SIZE: usize = 8;
+const PAGE_SIZE: usize = 12;
 
 #[derive(Clone, Copy)]
 pub struct LogoSearchState {
@@ -150,7 +150,7 @@ pub fn logo_search(
                                     .otherwise(|| {
                                         nsh_icon::icon(crate::components::icons::Lucide::Tag)
                                             .size(px(18.0))
-                                            .tint_color(move || theme().muted_foreground)
+                                            .text_color(move || theme().muted_foreground)
                                             .into_element()
                                     }),
                                 ),
@@ -386,55 +386,63 @@ fn search_body(
             when(
                 move || !results.get().is_empty(),
                 move || {
-                    view()
+                    scroll()
                         .w_full()
                         .flex_grow(1.0)
                         .basis(px(0.0))
                         .min_h(px(0.0))
-                        .grid()
-                        .grid_template_columns(SharedString::from("repeat(4, minmax(0, 1fr))"))
-                        .gap(px(12.0))
-                        .child(each(
-                            move || {
-                                let items = results.get();
-                                let pages = page_count(items.len());
-                                let current = page.get().min(pages.saturating_sub(1));
-                                let (start, end) = page_bounds(current, items.len());
-                                items[start..end].to_vec()
-                            },
-                            |(url, thumbnail)| format!("{url}-{thumbnail}"),
-                            move |item, _| {
-                                let (url, thumbnail) = item.get();
-                                let chosen = if thumbnail.is_empty() {
-                                    url.clone()
+                        .child(
+                            view()
+                                .w_full()
+                                .grid()
+                                .grid_template_columns(SharedString::from(if compact {
+                                    "repeat(3, minmax(0, 1fr))"
                                 } else {
-                                    thumbnail.clone()
-                                };
-                                button()
-                                    .cursor_pointer()
-                                    .h(px(72.0))
-                                    .w_full()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(6.0))
-                                    .border(px(1.0))
-                                    .border_color(move || theme().border)
-                                    .bg(move || theme().card)
-                                    .on_press(move || {
-                                        logo_url.set(chosen.clone());
-                                        ui::close_logo_modal();
-                                    })
-                                    .child(
-                                        image(if thumbnail.is_empty() {
+                                    "repeat(4, minmax(0, 1fr))"
+                                }))
+                                .gap(px(if compact { 8.0 } else { 12.0 }))
+                                .child(each(
+                                    move || {
+                                        let items = results.get();
+                                        let pages = page_count(items.len());
+                                        let current = page.get().min(pages.saturating_sub(1));
+                                        let (start, end) = page_bounds(current, items.len());
+                                        items[start..end].to_vec()
+                                    },
+                                    |(url, thumbnail)| format!("{url}-{thumbnail}"),
+                                    move |item, _| {
+                                        let (url, thumbnail) = item.get();
+                                        let chosen = if thumbnail.is_empty() {
                                             url.clone()
                                         } else {
                                             thumbnail.clone()
-                                        })
-                                        .size(px(48.0)),
-                                    )
-                                    .into_element()
-                            },
-                        ))
+                                        };
+                                        button()
+                                            .cursor_pointer()
+                                            .h(px(if compact { 84.0 } else { 72.0 }))
+                                            .w_full()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded(px(6.0))
+                                            .border(px(1.0))
+                                            .border_color(move || theme().border)
+                                            .bg(move || theme().card)
+                                            .on_press(move || {
+                                                logo_url.set(chosen.clone());
+                                                ui::close_logo_modal();
+                                            })
+                                            .child(
+                                                image(if thumbnail.is_empty() {
+                                                    url.clone()
+                                                } else {
+                                                    thumbnail.clone()
+                                                })
+                                                .size(px(48.0)),
+                                            )
+                                            .into_element()
+                                    },
+                                )),
+                        )
                         .into_element()
                 },
             )
@@ -509,11 +517,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn logo_pages_hold_eight_tiles() {
+    fn logo_pages_hold_twelve_tiles() {
         assert_eq!(page_count(0), 1);
-        assert_eq!(page_count(8), 1);
-        assert_eq!(page_count(9), 2);
-        assert_eq!(page_bounds(1, 9), (8, 9));
+        assert_eq!(page_count(PAGE_SIZE), 1);
+        assert_eq!(page_count(PAGE_SIZE + 1), 2);
+        assert_eq!(page_bounds(1, PAGE_SIZE + 1), (PAGE_SIZE, PAGE_SIZE + 1));
     }
 
     #[test]

@@ -276,7 +276,7 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::X)
                                         .size(px(18.0))
-                                        .tint_color(move || nsh_base::theme().muted_foreground),
+                                        .text_color(move || nsh_base::theme().muted_foreground),
                                 ),
                         ),
                 ),

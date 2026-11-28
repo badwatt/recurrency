@@ -140,7 +140,7 @@ pub fn toast_overlay() -> AnyElement {
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::X)
                                         .size(px(12.0))
-                                        .tint_color(move || theme().muted_foreground),
+                                        .text_color(move || theme().muted_foreground),
                                 ),
                         )
                         .into_element()

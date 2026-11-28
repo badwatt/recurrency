@@ -394,6 +394,10 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                             } else {
                                                 crate::ui::close_menu();
                                             }
+                                            // Choosing from the panel must not send
+                                            // the dialog back to the top.
+                                            #[cfg(target_arch = "wasm32")]
+                                            crate::web_files::restore_dialog_scrolls();
                                         })
                                         .child(
                                             text(label)
@@ -408,7 +412,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                                     crate::components::icons::Lucide::Check,
                                                 )
                                                 .size(px(16.0))
-                                                .tint_color(move || theme().primary),
+                                                .text_color(move || theme().primary),
                                             )
                                         })
                                 },
@@ -446,7 +450,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                     .size(px(14.0))
-                                    .tint_color(move || theme().primary),
+                                    .text_color(move || theme().primary),
                             )
                             .child(
                                 text(move || format!("{} “{}”", title, query.get().trim()))
@@ -551,7 +555,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::X)
                                         .size(px(12.0))
-                                        .tint_color(move || theme().muted_foreground),
+                                        .text_color(move || theme().muted_foreground),
                                 ),
                         )
                     })
@@ -559,7 +563,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                 .child(
                     nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                         .size(px(13.0))
-                        .tint_color(move || theme().muted_foreground),
+                        .text_color(move || theme().muted_foreground),
                 ),
         )
         .child(

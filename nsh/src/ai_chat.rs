@@ -262,7 +262,7 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                                         .child(
                                             nsh_icon::icon(crate::components::icons::Lucide::X)
                                                 .size(px(14.0))
-                                                .tint_color(move || theme().muted_foreground),
+                                                .text_color(move || theme().muted_foreground),
                                         ),
                                 ),
                         ),

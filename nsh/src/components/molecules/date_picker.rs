@@ -31,26 +31,25 @@ fn days_in_month(date: NaiveDate) -> u32 {
 }
 
 fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyElement {
+    let picking = signal(false);
     let cells = move || {
         let first = month.get();
-        let leading = if crate::format::week_starts_sunday() {
-            first.weekday().num_days_from_sunday() as usize
-        } else {
-            first.weekday().num_days_from_monday() as usize
-        };
-        let total = days_in_month(first) as usize;
         let selected = parse_date(&value.get());
         let today = Local::now().date_naive();
-        let mut items = Vec::with_capacity(leading + total);
-        for _ in 0..leading {
-            items.push(view().h(px(32.0)).into_element());
-        }
-        for day in 1..=total {
-            let date =
-                NaiveDate::from_ymd_opt(first.year(), first.month(), day as u32).unwrap_or(first);
-            let is_selected = selected == Some(date);
-            let is_today = date == today;
-            items.push(
+        let leading = if crate::format::week_starts_sunday() {
+            first.weekday().num_days_from_sunday() as i64
+        } else {
+            first.weekday().num_days_from_monday() as i64
+        };
+        // Six weeks always: the weeks before and after the month show their
+        // own days, so a date outside it can still be picked.
+        let start = first - chrono::Duration::days(leading);
+        (0..42)
+            .map(|index| {
+                let date = start + chrono::Duration::days(index);
+                let in_month = date.month() == first.month() && date.year() == first.year();
+                let is_selected = selected == Some(date);
+                let is_today = date == today;
                 button()
                     .cursor_pointer()
                     .h(px(32.0))
@@ -72,7 +71,7 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                         crate::ui::close_menu();
                     })
                     .child(
-                        text(day.to_string())
+                        text(date.day().to_string())
                             .text_size(px(12.0))
                             .font_weight(if is_selected {
                                 FontWeight::SEMIBOLD
@@ -82,15 +81,109 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                             .text_color(move || {
                                 if is_selected {
                                     theme().primary_foreground
-                                } else {
+                                } else if in_month {
                                     theme().foreground
+                                } else {
+                                    theme().muted_foreground
                                 }
                             }),
                     )
-                    .into_element(),
-            );
-        }
-        items
+                    .into_element()
+            })
+            .collect::<Vec<_>>()
+    };
+    let month_grid = move || {
+        view()
+            .w_full()
+            .flex_col()
+            .gap(px(6.0))
+            .child(
+                view()
+                    .w_full()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        button()
+                            .cursor_pointer()
+                            .h(px(26.0))
+                            .w(px(26.0))
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(5.0))
+                            .on_press(move || month.set(shift_month(month.get(), -12)))
+                            .child(
+                                nsh_icon::icon(crate::components::icons::Lucide::ChevronLeft)
+                                    .size(px(14.0))
+                                    .text_color(move || theme().muted_foreground),
+                            ),
+                    )
+                    .child(
+                        text(move || month.get().format("%Y").to_string())
+                            .text_size(px(14.0))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(move || theme().foreground),
+                    )
+                    .child(
+                        button()
+                            .cursor_pointer()
+                            .h(px(26.0))
+                            .w(px(26.0))
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(5.0))
+                            .on_press(move || month.set(shift_month(month.get(), 12)))
+                            .child(
+                                nsh_icon::icon(crate::components::icons::Lucide::ChevronRight)
+                                    .size(px(14.0))
+                                    .text_color(move || theme().muted_foreground),
+                            ),
+                    ),
+            )
+            .child(
+                view()
+                    .w_full()
+                    .grid()
+                    .grid_template_columns(SharedString::from("repeat(3, minmax(0, 1fr))"))
+                    .gap(px(4.0))
+                    .children((1..=12u32).map(|month_number| {
+                        let active = move || month.get().month() == month_number;
+                        button()
+                            .cursor_pointer()
+                            .h(px(30.0))
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(6.0))
+                            .bg(move || {
+                                if active() {
+                                    theme().primary
+                                } else {
+                                    theme().muted.opacity(0.3)
+                                }
+                            })
+                            .on_press(move || {
+                                let current = month.get();
+                                if let Some(next) =
+                                    NaiveDate::from_ymd_opt(current.year(), month_number, 1)
+                                {
+                                    month.set(next);
+                                }
+                                picking.set(false);
+                            })
+                            .child(
+                                text(crate::components::icons::month_short(month_number))
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(move || {
+                                        if active() {
+                                            theme().primary_foreground
+                                        } else {
+                                            theme().foreground
+                                        }
+                                    }),
+                            )
+                    })),
+            )
     };
     view()
         .w(px(288.0))
@@ -125,14 +218,33 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::ChevronLeft)
                                 .size(px(16.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         ),
                 )
                 .child(
-                    text(move || month.get().format("%B %Y").to_string())
-                        .text_size(px(14.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().foreground),
+                    // The month and the year open the chooser: no run of
+                    // arrows to reach a far date.
+                    button()
+                        .cursor_pointer()
+                        .px(px(6.0))
+                        .h(px(26.0))
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(5.0))
+                        .bg(move || theme().muted.opacity(0.3))
+                        .on_press(move || picking.set(!picking.get()))
+                        .child(
+                            text(move || {
+                                format!(
+                                    "{} {}",
+                                    crate::components::icons::month_short(month.get().month()),
+                                    month.get().year()
+                                )
+                            })
+                            .text_size(px(14.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().foreground),
+                        ),
                 )
                 .child(
                     button()
@@ -146,43 +258,50 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::ChevronRight)
                                 .size(px(16.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         ),
                 ),
         )
-        .child(
+        .child(when(move || picking.get(), month_grid).otherwise(move || {
             view()
                 .w_full()
-                .grid()
-                .grid_template_columns(SharedString::from("repeat(7, minmax(0, 1fr))"))
-                .gap(px(1.0))
-                .children({
-                    let labels: [&'static str; 7] = if crate::format::week_starts_sunday() {
-                        ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
-                    } else {
-                        WEEKDAYS
-                    };
-                    labels
-                        .into_iter()
-                        .map(|day| {
-                            view().items_center().justify_center().py(px(2.0)).child(
-                                text(day)
-                                    .text_size(px(10.0))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(move || theme().muted_foreground),
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                }),
-        )
-        .child(
-            view()
-                .w_full()
-                .grid()
-                .grid_template_columns(SharedString::from("repeat(7, minmax(0, 1fr))"))
-                .gap(px(1.0))
-                .children(cells()),
-        )
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    view()
+                        .w_full()
+                        .grid()
+                        .grid_template_columns(SharedString::from("repeat(7, minmax(0, 1fr))"))
+                        .gap(px(1.0))
+                        .children({
+                            let labels: [&'static str; 7] = if crate::format::week_starts_sunday() {
+                                ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+                            } else {
+                                WEEKDAYS
+                            };
+                            labels
+                                .into_iter()
+                                .map(|day| {
+                                    view().items_center().justify_center().py(px(2.0)).child(
+                                        text(day)
+                                            .text_size(px(10.0))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(move || theme().muted_foreground),
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        }),
+                )
+                .child(
+                    view()
+                        .w_full()
+                        .grid()
+                        .grid_template_columns(SharedString::from("repeat(7, minmax(0, 1fr))"))
+                        .gap(px(1.0))
+                        .children(cells()),
+                )
+                .into_element()
+        }))
         .child(
             view()
                 .w_full()
@@ -347,7 +466,7 @@ pub fn date_picker(value: Signal<String>) -> impl IntoElement {
                                 nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                                     .size(px(15.0))
                                     .pointer_events(PointerEvents::None)
-                                    .tint_color(move || theme().muted_foreground),
+                                    .text_color(move || theme().muted_foreground),
                             ),
                     ),
                 )
@@ -412,7 +531,7 @@ pub fn date_picker(value: Signal<String>) -> impl IntoElement {
                                             crate::components::icons::Lucide::ChevronLeft,
                                         )
                                         .size(px(14.0))
-                                        .tint_color(move || theme().muted_foreground),
+                                        .text_color(move || theme().muted_foreground),
                                     ),
                             )
                             .child(
@@ -435,7 +554,7 @@ pub fn date_picker(value: Signal<String>) -> impl IntoElement {
                                             crate::components::icons::Lucide::ChevronRight,
                                         )
                                         .size(px(14.0))
-                                        .tint_color(move || theme().muted_foreground),
+                                        .text_color(move || theme().muted_foreground),
                                     ),
                             ),
                     )

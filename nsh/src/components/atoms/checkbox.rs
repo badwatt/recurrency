@@ -43,7 +43,7 @@ pub fn checkbox(checked: Signal<bool>, label: String) -> impl IntoElement {
                         move || {
                             nsh_icon::icon(crate::components::icons::Lucide::Check)
                                 .size(px(11.0))
-                                .tint_color(move || theme().primary_foreground)
+                                .text_color(move || theme().primary_foreground)
                                 .into_element()
                         },
                     )

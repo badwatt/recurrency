@@ -34,7 +34,7 @@ pub fn optional_date(
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                 .size(px(13.0))
-                                .tint_color(move || theme().primary),
+                                .text_color(move || theme().primary),
                         )
                         .child(
                             text(add_label)

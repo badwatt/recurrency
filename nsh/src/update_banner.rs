@@ -108,7 +108,7 @@ pub fn update_banner() -> AnyElement {
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::Download)
                                     .size(px(18.0))
-                                    .tint_color(move || theme().primary),
+                                    .text_color(move || theme().primary),
                             ),
                     )
                     .child(
@@ -189,7 +189,7 @@ pub fn update_banner() -> AnyElement {
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::X)
                                     .size(px(13.0))
-                                    .tint_color(move || theme().muted_foreground),
+                                    .text_color(move || theme().muted_foreground),
                             ),
                     ),
             )

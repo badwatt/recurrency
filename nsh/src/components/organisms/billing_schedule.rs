@@ -163,7 +163,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                     .child(
                         nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                             .size(px(20.0))
-                            .tint_color(move || theme().primary),
+                            .text_color(move || theme().primary),
                     ),
             )
             .child(
@@ -218,7 +218,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                                     .size(px(16.0))
-                                    .tint_color(move || theme().primary),
+                                    .text_color(move || theme().primary),
                             ),
                     )
                     .child(
@@ -288,7 +288,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::Clock)
                                     .size(px(16.0))
-                                    .tint_color(move || theme().foreground),
+                                    .text_color(move || theme().foreground),
                             ),
                     )
                     .child(
@@ -459,7 +459,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::Info)
                                     .size(px(14.0))
-                                    .tint_color(move || theme().primary),
+                                    .text_color(move || theme().primary),
                             )
                             .child(
                                 text("Charges every selected number of days from the activation date.")
@@ -581,7 +581,7 @@ fn annual_dates_editor(dates: Signal<Vec<AnnualDate>>) -> impl IntoElement {
                 .child(
                     nsh_icon::icon(crate::components::icons::Lucide::Plus)
                         .size(px(14.0))
-                        .tint_color(move || theme().primary),
+                        .text_color(move || theme().primary),
                 )
                 .child(
                     text("Add annual date")

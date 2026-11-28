@@ -59,10 +59,10 @@ pub fn filter_menu(
                     );
                 })
                 .child(
-                    image(crate::components::icons::Lucide::Funnel)
+                    nsh_icon::icon(crate::components::icons::Lucide::Funnel)
                         .size(px(18.0))
                         .pointer_events(PointerEvents::None)
-                        .tint_color(move || {
+                        .text_color(move || {
                             if active_icon() > 0 {
                                 theme().primary
                             } else {

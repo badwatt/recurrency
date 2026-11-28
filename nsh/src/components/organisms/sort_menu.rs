@@ -76,7 +76,7 @@ pub fn sort_menu(
                                     .child(
                                         nsh_icon::icon(crate::components::icons::Lucide::X)
                                             .size(px(16.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                            .text_color(move || theme().muted_foreground),
                                     ),
                             ),
                     )
@@ -117,7 +117,7 @@ pub fn sort_menu(
                                 row.child(
                                     nsh_icon::icon(crate::components::icons::Lucide::Check)
                                         .size(px(16.0))
-                                        .tint_color(move || theme().primary),
+                                        .text_color(move || theme().primary),
                                 )
                             })
                     }))
@@ -149,7 +149,7 @@ pub fn sort_menu(
                             .child(
                                 nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                                     .size(px(16.0))
-                                    .tint_color(move || theme().muted_foreground),
+                                    .text_color(move || theme().muted_foreground),
                             ),
                     )
                     .child(
@@ -244,7 +244,7 @@ pub fn sort_menu(
                                     std::f32::consts::PI
                                 })
                             })
-                            .tint_color(move || theme().muted_foreground),
+                            .text_color(move || theme().muted_foreground),
                     ),
             )
             .into_element()
@@ -284,7 +284,7 @@ pub fn sort_menu(
                     nsh_icon::icon(crate::components::icons::Lucide::ArrowUpDown)
                         .size(px(18.0))
                         .pointer_events(PointerEvents::None)
-                        .tint_color(move || theme().muted_foreground),
+                        .text_color(move || theme().muted_foreground),
                 ),
         )
         .into_element()

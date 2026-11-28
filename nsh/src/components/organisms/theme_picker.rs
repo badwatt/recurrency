@@ -143,7 +143,7 @@ fn theme_card(
                     row.child(
                         nsh_icon::icon(crate::components::icons::Lucide::Check)
                             .size(px(15.0))
-                            .tint_color(move || theme().primary),
+                            .text_color(move || theme().primary),
                     )
                 }),
         )
@@ -380,7 +380,7 @@ pub fn theme_fullscreen() -> AnyElement {
                         .child(
                             nsh_icon::icon(crate::components::icons::Lucide::X)
                                 .size(px(18.0))
-                                .tint_color(move || theme().muted_foreground),
+                                .text_color(move || theme().muted_foreground),
                         ),
                 ),
         )

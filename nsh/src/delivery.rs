@@ -364,9 +364,9 @@ pub fn delivery_card(server: String, token: String) -> impl IntoElement {
                         .rounded(px(6.0))
                         .bg(rgba(color))
                         .child(
-                            image(provider_icon(id))
+                            nsh_icon::icon(provider_icon(id))
                                 .size(px(15.0))
-                                .tint_color(move || theme().primary_foreground),
+                                .text_color(move || theme().primary_foreground),
                         ),
                 )
                 .child(
