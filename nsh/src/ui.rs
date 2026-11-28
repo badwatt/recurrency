@@ -27,9 +27,6 @@ thread_local! {
     static DIALOG_VERSION: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
     static PENDING_CREATE: std::cell::Cell<Option<Create>> = const { std::cell::Cell::new(None) };
     static CREATE_TICK: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
-    /// The shell that was mounted last: only it draws the app-wide overlays,
-    /// or a rebuilt shell would draw a second dialog on top of the first.
-    static SHELL_TOKEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static DATA_REVISION: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
 }
 thread_local! {
@@ -45,18 +42,6 @@ thread_local! {
     /// The shell's owner: a form opened from anywhere makes its signals here,
     /// so they live as long as the shell instead of dying with the button.
     static SHELL_OWNER: RefCell<Option<Owner>> = const { RefCell::new(None) };
-}
-
-pub fn next_shell_token() -> u64 {
-    SHELL_TOKEN.with(|token| {
-        let next = token.get().wrapping_add(1).max(1);
-        token.set(next);
-        next
-    })
-}
-
-pub fn current_shell_token() -> u64 {
-    SHELL_TOKEN.with(std::cell::Cell::get)
 }
 
 pub fn init_shell_owner(owner: Owner) {
@@ -510,14 +495,12 @@ pub fn init_modal_host(host: crate::components::dialog::DialogHost) {
 }
 
 thread_local! {
-    /// Where the user came from, for the phone's back button.
-    static PREVIOUS_ROUTE: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
-    /// Whether the floating bar is tucked away because the page scrolled down.
-    static BOTTOM_HIDDEN: RefCell<Option<Signal<bool>>> = const { RefCell::new(None) };
     /// Where the open dialog's body is scrolled, and a tick to put it back
     /// after the panel of a select closes and the body is rebuilt.
     static DIALOG_SCROLL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     static SCROLL_TICK: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
+    /// Where the user came from, for the phone's back button.
+    static PREVIOUS_ROUTE: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
 }
 
 /// The phone's back button: closes what is open, else returns to the screen
@@ -955,38 +938,8 @@ fn nav_item(item: Route, route: Signal<Route>) -> impl IntoElement {
 /// Draws the floating bar only when it belongs on screen: signed in, on a
 /// phone, and with no full-screen dialog over the page.
 /// The floating bar hides while the page is scrolled down.
-pub fn bottom_hidden_signal() -> Signal<bool> {
-    BOTTOM_HIDDEN.with(|slot| {
-        if let Some(hidden) = *slot.borrow()
-            && hidden.try_get().is_some()
-        {
-            return hidden;
-        }
-        let hidden = signal(false);
-        *slot.borrow_mut() = Some(hidden);
-        hidden
-    })
-}
-
-pub fn bottom_hidden() -> bool {
-    BOTTOM_HIDDEN.with(|slot| {
-        slot.borrow()
-            .and_then(|hidden| hidden.try_get())
-            .unwrap_or(false)
-    })
-}
-
-pub fn set_bottom_hidden(hidden: bool) {
-    let flag = bottom_hidden_signal();
-    if flag.try_get() != Some(hidden) {
-        let _ = flag.try_set(hidden);
-    }
-}
 
 /// The bar's state lives at the app root (it outlives the shells).
-pub fn init_bar_hidden(hidden: Signal<bool>) {
-    BOTTOM_HIDDEN.with(|slot| *slot.borrow_mut() = Some(hidden));
-}
 
 pub fn scroll_tick() -> Signal<u64> {
     SCROLL_TICK.with(|slot| {
@@ -1021,14 +974,9 @@ pub fn restore_dialog_scroll() {
     }
 }
 
-pub fn bottom_bar_host(
-    route: Signal<Route>,
-    session: Signal<crate::Session>,
-    bar_hidden: Signal<bool>,
-) -> AnyElement {
+pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) -> AnyElement {
     let visible = move || {
-        !bar_hidden.get()
-            && crate::ui::compact_active()
+        crate::ui::compact_active()
             && route.get() != Route::Settings
             && matches!(session.get(), crate::Session::SignedIn(_))
             && !modal_host().active()

@@ -132,8 +132,6 @@ pub fn App() -> impl IntoElement {
     crate::web_files::install_inline_select_dismiss();
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_dialog_scroll_memory();
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_bar_autohide();
     crate::theme::apply(&crate::theme::saved());
     crate::format::init_date_format();
     ui::init_privacy();
@@ -146,10 +144,6 @@ pub fn App() -> impl IntoElement {
     let _ = ui::create_tick();
     ui::init_logo_modal();
     let route = signal(ui::stored_route());
-    // The bar slides away while the page scrolls down: the shell writes it,
-    // the root draws it.
-    let bar_hidden = signal(false);
-    ui::init_bar_hidden(bar_hidden);
     ui::init_route(route);
     effect(move || ui::persist_route(route.get()));
     let stored = auth::has_stored_session();
@@ -179,7 +173,7 @@ pub fn App() -> impl IntoElement {
                 _ => login::login_screen(session).into_element(),
             }),
         )
-        .child(ui::bottom_bar_host(route, session, bar_hidden))
+        .child(ui::bottom_bar_host(route, session))
         .into_element()
 }
 
@@ -262,11 +256,9 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let data_key = signal(0_u64);
     effect(move || data_key.set(ui::data_revision()));
     let fab_open = signal(false);
-    let last_scroll = stored(0.0_f32);
     let page_scroll = element_ref();
     effect(move || {
         let _ = route.get();
-        last_scroll.replace(0.0);
         page_scroll.scroll_to_offset(px(0.0), false);
     });
     view()
@@ -287,19 +279,6 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                 .flex_1()
                 .pr(move || if compact.get() { px(0.0) } else { px(10.0) })
                 .element_ref(&page_scroll)
-                .on_scroll(move |event: &ScrollEvent| {
-                    let offset = event.offset.y.0;
-                    let max = (event.content_size.height.0 - event.size.height.0).max(0.0);
-                    let last = last_scroll.with(|value| *value);
-                    if offset >= max - 8.0 {
-                        ui::set_bottom_hidden(false);
-                    } else if offset > last + 6.0 {
-                        ui::set_bottom_hidden(true);
-                    } else if offset < last - 6.0 {
-                        ui::set_bottom_hidden(false);
-                    }
-                    last_scroll.replace(offset);
-                })
                 .child(
                     view().w_full().items_center().child(
                         view()
