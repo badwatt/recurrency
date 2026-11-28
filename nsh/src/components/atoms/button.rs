@@ -111,8 +111,8 @@ pub struct ButtonProps {
     pub size: ButtonSize,
     pub align: ButtonAlign,
     pub radius: ButtonRadius,
-    pub icon: Option<ImageAsset>,
-    pub trailing_icon: Option<ImageAsset>,
+    pub icon: Option<nsh_core::element::ImageSrc>,
+    pub trailing_icon: Option<nsh_core::element::ImageSrc>,
     pub disabled: bool,
     pub selected: bool,
     pub selected_when: Option<Rc<dyn Fn() -> bool>>,
@@ -144,18 +144,18 @@ impl ButtonProps {
         }
     }
 
-    pub fn icon(mut self, icon: ImageAsset) -> Self {
-        self.icon = Some(icon);
+    pub fn icon(mut self, icon: impl Into<nsh_core::element::ImageSrc>) -> Self {
+        self.icon = Some(icon.into());
         self
     }
 
-    pub fn icon_opt(mut self, icon: Option<ImageAsset>) -> Self {
+    pub fn icon_opt(mut self, icon: Option<nsh_core::element::ImageSrc>) -> Self {
         self.icon = icon;
         self
     }
 
-    pub fn trailing_icon(mut self, icon: ImageAsset) -> Self {
-        self.trailing_icon = Some(icon);
+    pub fn trailing_icon(mut self, icon: impl Into<nsh_core::element::ImageSrc>) -> Self {
+        self.trailing_icon = Some(icon.into());
         self
     }
 
@@ -310,7 +310,7 @@ pub fn button(props: ButtonProps) -> impl IntoElement {
                 image(icon)
                     .size(px(icon_size))
                     .pointer_events(PointerEvents::None)
-                    .tint_color(move || match variant {
+                    .text_color(move || match variant {
                         ButtonVariant::Primary => theme().primary_foreground,
                         ButtonVariant::Outline
                             if !selected_icon.as_ref().map_or(selected, |check| check()) =>
@@ -349,14 +349,14 @@ pub fn button(props: ButtonProps) -> impl IntoElement {
 }
 
 pub fn icon_button(
-    icon: ImageAsset,
+    icon: impl Into<nsh_core::element::ImageSrc>,
     label: &'static str,
     active: bool,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
     button(
         ButtonProps::new("")
-            .icon(icon)
+            .icon(icon.into())
             .size(ButtonSize::Icon)
             .variant(ButtonVariant::Outline)
             .selected(active)
@@ -366,14 +366,14 @@ pub fn icon_button(
 }
 
 pub fn icon_button_when(
-    icon: ImageAsset,
+    icon: impl Into<nsh_core::element::ImageSrc>,
     label: &'static str,
     active: impl Fn() -> bool + 'static,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
     button(
         ButtonProps::new("")
-            .icon(icon)
+            .icon(icon.into())
             .size(ButtonSize::Icon)
             .variant(ButtonVariant::Outline)
             .selected_when(active)
@@ -383,7 +383,7 @@ pub fn icon_button_when(
 }
 
 pub fn icon_button_when_sized(
-    icon: ImageAsset,
+    icon: impl Into<nsh_core::element::ImageSrc>,
     label: &'static str,
     size: ButtonSize,
     active: impl Fn() -> bool + 'static,
@@ -391,7 +391,7 @@ pub fn icon_button_when_sized(
 ) -> impl IntoElement {
     button(
         ButtonProps::new("")
-            .icon(icon)
+            .icon(icon.into())
             .size(size)
             .variant(ButtonVariant::Outline)
             .selected_when(active)

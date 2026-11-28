@@ -1,5 +1,6 @@
 //! Unified money page: subscriptions, budgets, one-off payments and debts.
 
+use crate::components::icons::Lucide;
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 use rust_decimal::Decimal;
@@ -809,7 +810,7 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                 move || {
                     crate::components::button::button(
                         crate::components::button::ButtonProps::new("Add")
-                            .icon(asset!("icons/plus.svg"))
+                            .icon(crate::components::icons::Lucide::Plus)
                             .on_press(open_add.clone()),
                     )
                     .into_element()
@@ -830,7 +831,7 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                 .gap(px(8.0))
                 .child(search_input(search, "Search money"))
                 .child(crate::components::button::icon_button_when(
-                    asset!("icons/square.svg"),
+                    crate::components::icons::Lucide::SquareDashed,
                     "Select items",
                     move || bulk.get(),
                     move || {
@@ -860,13 +861,13 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                                 .items_center()
                                 .gap(px(4.0))
                                 .child(crate::components::list_toolbar::view_toggle(
-                                    asset!("icons/grid.svg"),
+                                    crate::components::icons::Lucide::LayoutGrid,
                                     "Grid view",
                                     move || !list_view.get(),
                                     move || list_view.set(false),
                                 ))
                                 .child(crate::components::list_toolbar::view_toggle(
-                                    asset!("icons/list.svg"),
+                                    crate::components::icons::Lucide::List,
                                     "List view",
                                     move || list_view.get(),
                                     move || list_view.set(true),
@@ -1023,12 +1024,12 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                         move || items().is_empty(),
                         move || {
                             empty_state(
-                                asset!("icons/wallet.svg"),
+                                crate::components::icons::Lucide::Wallet,
                                 "No money items yet",
                                 "Add a subscription, budget, one-off payment or debt.",
                                 crate::components::button::button(
                                     crate::components::button::ButtonProps::new("Add")
-                                        .icon(asset!("icons/plus.svg"))
+                                        .icon(crate::components::icons::Lucide::Plus)
                                         .on_press(open_filtered),
                                 )
                                 .into_element(),
@@ -1512,11 +1513,11 @@ fn build_items(
     items
 }
 
-fn kind_icon(kind: Kind) -> ImageAsset {
+fn kind_icon(kind: Kind) -> crate::components::icons::Icon {
     match kind {
-        Kind::Subscription | Kind::Budget => asset!("icons/subscriptions.svg"),
-        Kind::Transaction => asset!("icons/transactions.svg"),
-        Kind::Debt => asset!("icons/debts.svg"),
+        Kind::Subscription | Kind::Budget => Lucide::Repeat.into(),
+        Kind::Transaction => Lucide::ArrowLeftRight.into(),
+        Kind::Debt => Lucide::HandCoins.into(),
     }
 }
 
@@ -1649,28 +1650,28 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                 .gap(px(4.0))
                 .when(kind == Kind::Debt, |row| {
                     row.child(crate::ui::mini_icon_button(
-                        asset!("icons/card.svg"),
+                        crate::components::icons::Lucide::CreditCard,
                         false,
                         move || money_pay(kind, item_id),
                     ))
                 })
                 .child(crate::ui::mini_icon_button(
-                    asset!("icons/notes.svg"),
+                    crate::components::icons::Lucide::NotebookPen,
                     false,
                     move || money_notes(kind, item_id),
                 ))
                 .child(crate::ui::mini_icon_button(
-                    asset!("icons/pencil.svg"),
+                    crate::components::icons::Lucide::Pencil,
                     false,
                     move || money_edit(kind, item_id),
                 ))
                 .child(crate::ui::mini_icon_button(
-                    asset!("icons/copy.svg"),
+                    crate::components::icons::Lucide::Copy,
                     false,
                     move || money_duplicate(kind, item_id),
                 ))
                 .child(crate::ui::mini_icon_button(
-                    asset!("icons/trash.svg"),
+                    crate::components::icons::Lucide::Trash,
                     true,
                     move || money_delete(kind, item_id),
                 )),
@@ -1820,28 +1821,28 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
                         })
                         .when(kind == Kind::Debt, |row| {
                             row.child(crate::ui::mini_icon_button(
-                                asset!("icons/card.svg"),
+                                crate::components::icons::Lucide::CreditCard,
                                 false,
                                 move || money_pay(kind, item_id),
                             ))
                         })
                         .child(crate::ui::mini_icon_button(
-                            asset!("icons/notes.svg"),
+                            crate::components::icons::Lucide::NotebookPen,
                             false,
                             move || money_notes(kind, item_id),
                         ))
                         .child(crate::ui::mini_icon_button(
-                            asset!("icons/pencil.svg"),
+                            crate::components::icons::Lucide::Pencil,
                             false,
                             move || money_edit(kind, item_id),
                         ))
                         .child(crate::ui::mini_icon_button(
-                            asset!("icons/copy.svg"),
+                            crate::components::icons::Lucide::Copy,
                             false,
                             move || money_duplicate(kind, item_id),
                         ))
                         .child(crate::ui::mini_icon_button(
-                            asset!("icons/trash.svg"),
+                            crate::components::icons::Lucide::Trash,
                             true,
                             move || money_delete(kind, item_id),
                         )),
@@ -1878,7 +1879,7 @@ fn add_menu(auth: std::rc::Rc<AuthSession>, modal: ui::ModalHost) -> AnyElement 
         Filter::All => {}
     };
     let row = |kind: Filter,
-               icon: ImageAsset,
+               icon: crate::components::icons::Icon,
                description: &'static str,
                open: &std::rc::Rc<dyn Fn(Filter)>| {
         let open = open.clone();
@@ -1895,9 +1896,9 @@ fn add_menu(auth: std::rc::Rc<AuthSession>, modal: ui::ModalHost) -> AnyElement 
             .bg(move || theme().card)
             .on_press(move || open(kind))
             .child(
-                image(icon)
+                nsh_icon::icon(icon)
                     .size(px(20.0))
-                    .tint_color(move || theme().primary),
+                    .text_color(move || theme().primary),
             )
             .child(
                 view()
@@ -1933,25 +1934,25 @@ fn add_menu(auth: std::rc::Rc<AuthSession>, modal: ui::ModalHost) -> AnyElement 
                 .p(px(20.0))
                 .child(row(
                     Filter::Subscription,
-                    asset!("icons/subscriptions.svg"),
+                    crate::components::icons::Lucide::Repeat,
                     "A recurring service like Netflix.",
                     &open,
                 ))
                 .child(row(
                     Filter::Budget,
-                    asset!("icons/wallet.svg"),
+                    crate::components::icons::Lucide::Wallet,
                     "A recurring budget you plan for.",
                     &open,
                 ))
                 .child(row(
                     Filter::Transaction,
-                    asset!("icons/transactions.svg"),
+                    crate::components::icons::Lucide::ArrowLeftRight,
                     "A one-off payment.",
                     &open,
                 ))
                 .child(row(
                     Filter::Debt,
-                    asset!("icons/debts.svg"),
+                    crate::components::icons::Lucide::HandCoins,
                     "Money you owe and pay down.",
                     &open,
                 ))

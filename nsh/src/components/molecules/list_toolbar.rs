@@ -53,7 +53,7 @@ pub fn list_toolbar(
 }
 
 pub(crate) fn view_toggle(
-    icon: ImageAsset,
+    icon: impl Into<nsh_core::element::ImageSrc>,
     label: &'static str,
     active: impl Fn() -> bool + 'static,
     on_press: impl Fn() + 'static,
@@ -77,7 +77,7 @@ pub(crate) fn view_toggle(
         .accessibility_label(label)
         .on_press(on_press)
         .child(
-            image(icon)
+            image(icon.into())
                 .size(px(16.0))
                 .pointer_events(PointerEvents::None)
                 .tint_color(move || {

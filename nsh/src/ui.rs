@@ -1248,7 +1248,7 @@ pub fn modal_overlay(modal: ModalHost) -> AnyElement {
 }
 
 pub fn row_icon_button_labeled(
-    icon: ImageAsset,
+    icon: impl IntoReactive<nsh_core::element::ImageSrc>,
     label: &'static str,
     destructive: bool,
     on_press: impl Fn() + 'static,
@@ -1262,7 +1262,7 @@ pub fn row_icon_button_labeled(
         .w(px(36.0))
         .rounded(px(6.0))
         .on_press(on_press)
-        .child(image(icon).size(px(16.0)).tint_color(move || {
+        .child(nsh_icon::icon(icon).size(px(16.0)).text_color(move || {
             if destructive {
                 theme().destructive
             } else {
@@ -1272,7 +1272,7 @@ pub fn row_icon_button_labeled(
 }
 
 pub fn mini_icon_button_labeled(
-    icon: ImageAsset,
+    icon: impl IntoReactive<nsh_core::element::ImageSrc>,
     label: &'static str,
     destructive: bool,
     on_press: impl Fn() + 'static,
@@ -1286,7 +1286,7 @@ pub fn mini_icon_button_labeled(
         .w(px(32.0))
         .rounded(px(8.0))
         .on_press(on_press)
-        .child(image(icon).size(px(14.0)).tint_color(move || {
+        .child(nsh_icon::icon(icon).size(px(14.0)).text_color(move || {
             if destructive {
                 theme().destructive
             } else {
@@ -1296,7 +1296,7 @@ pub fn mini_icon_button_labeled(
 }
 
 pub fn mini_icon_button(
-    icon: ImageAsset,
+    icon: impl IntoReactive<nsh_core::element::ImageSrc>,
     destructive: bool,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
@@ -1309,7 +1309,7 @@ pub fn mini_icon_button(
         .w(px(32.0))
         .rounded(px(8.0))
         .on_press(on_press)
-        .child(image(icon).size(px(14.0)).tint_color(move || {
+        .child(nsh_icon::icon(icon).size(px(14.0)).text_color(move || {
             if destructive {
                 theme().destructive
             } else {

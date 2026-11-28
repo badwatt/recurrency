@@ -3,49 +3,9 @@
 
 use nsh_core::prelude::*;
 
-fn icon_for(name: &str) -> Option<ImageAsset> {
-    match name.trim().to_ascii_lowercase().as_str() {
-        "wallet" => Some(asset!("icons/wallet.svg")),
-        "tag" => Some(asset!("icons/tag.svg")),
-        "receipt" => Some(asset!("icons/receipt.svg")),
-        "card" => Some(asset!("icons/card.svg")),
-        "subscriptions" => Some(asset!("icons/subscriptions.svg")),
-        "transactions" => Some(asset!("icons/transactions.svg")),
-        "debts" => Some(asset!("icons/debts.svg")),
-        "calendar" => Some(asset!("icons/calendar.svg")),
-        "reports" => Some(asset!("icons/reports.svg")),
-        "settings" => Some(asset!("icons/settings.svg")),
-        "database" => Some(asset!("icons/database.svg")),
-        "bell" => Some(asset!("icons/bell.svg")),
-        "clock" => Some(asset!("icons/clock.svg")),
-        "trending" => Some(asset!("icons/trending.svg")),
-        "notes" => Some(asset!("icons/notes.svg")),
-        "bot" => Some(asset!("icons/bot.svg")),
-        "cloud" => Some(asset!("icons/cloud.svg")),
-        "cpu" => Some(asset!("icons/cpu.svg")),
-        "gamepad" => Some(asset!("icons/gamepad.svg")),
-        "globe" => Some(asset!("icons/globe.svg")),
-        "key" => Some(asset!("icons/key.svg")),
-        "lock" => Some(asset!("icons/lock.svg")),
-        "mail" => Some(asset!("icons/mail.svg")),
-        "mic" => Some(asset!("icons/mic.svg")),
-        "monitor" => Some(asset!("icons/monitor.svg")),
-        "smartphone" => Some(asset!("icons/smartphone.svg")),
-        "shield" => Some(asset!("icons/shield.svg")),
-        "star" => Some(asset!("icons/star.svg")),
-        "sun" => Some(asset!("icons/sun.svg")),
-        "upload" => Some(asset!("icons/upload.svg")),
-        "webhook" => Some(asset!("icons/webhook.svg")),
-        "sliders" => Some(asset!("icons/sliders.svg")),
-        "sparkles" => Some(asset!("icons/sparkles.svg")),
-        "hash" => Some(asset!("icons/hash.svg")),
-        "play" => Some(asset!("icons/play.svg")),
-        "pause" => Some(asset!("icons/pause.svg")),
-        "download" => Some(asset!("icons/download.svg")),
-        "server" => Some(asset!("icons/server.svg")),
-        "info" => Some(asset!("icons/info.svg")),
-        _ => None,
-    }
+/// The glyph an account or category stores by name, from the app's icon set.
+fn icon_for(name: &str) -> Option<crate::components::icons::Icon> {
+    crate::components::icons::AppIcons::get(&name.trim().to_ascii_lowercase())
 }
 
 const LIVE_ICONS: &[&str] = &[
@@ -100,10 +60,10 @@ pub fn entity_icon_live(name: Signal<String>, color: Signal<String>, size: f32) 
             when(
                 move || name.get().eq_ignore_ascii_case(key),
                 move || {
-                    image(icon)
+                    nsh_icon::icon(icon)
                         .size(px(size))
                         .pointer_events(PointerEvents::None)
-                        .tint_color(move || rgba(color_value(&color.get())))
+                        .text_color(move || rgba(color_value(&color.get())))
                         .into_element()
                 },
             )
@@ -120,10 +80,10 @@ pub fn entity_icon_colored(name: &str, color: Signal<String>, size: f32) -> AnyE
             .items_center()
             .justify_center()
             .child(
-                image(icon)
+                nsh_icon::icon(icon)
                     .size(px(size))
                     .pointer_events(PointerEvents::None)
-                    .tint_color(move || rgba(color_value(&color.get()))),
+                    .text_color(move || rgba(color_value(&color.get()))),
             )
             .into_element(),
         None => view()
@@ -146,7 +106,11 @@ pub fn entity_icon(name: &str, color: u32, size: f32) -> AnyElement {
         Some(icon) => view()
             .items_center()
             .justify_center()
-            .child(image(icon).size(px(size)).tint_color(move || rgba(color)))
+            .child(
+                nsh_icon::icon(icon)
+                    .size(px(size))
+                    .text_color(move || rgba(color)),
+            )
             .into_element(),
         None => view()
             .h(px(size * 0.7))

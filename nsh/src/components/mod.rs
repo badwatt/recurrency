@@ -4,6 +4,7 @@
 //! inputs, cards, dialogs or selects.
 
 pub mod atoms;
+pub mod icons;
 pub mod molecules;
 pub mod organisms;
 

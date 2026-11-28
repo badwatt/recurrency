@@ -4,7 +4,7 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 pub fn empty_state(
-    icon: ImageAsset,
+    icon: impl Into<nsh_core::element::ImageSrc>,
     title: &'static str,
     description: &'static str,
     action: AnyElement,
@@ -21,7 +21,7 @@ pub fn empty_state(
         .bg(move || theme().card)
         .p(px(32.0))
         .child(
-            image(icon)
+            image(icon.into())
                 .size(px(40.0))
                 .tint_color(move || theme().muted_foreground),
         )

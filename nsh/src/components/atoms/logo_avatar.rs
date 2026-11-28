@@ -6,7 +6,7 @@ use nsh_core::prelude::*;
 
 pub fn logo_avatar(
     logo: Option<String>,
-    fallback: ImageAsset,
+    fallback: impl Into<nsh_core::element::ImageSrc> + Copy,
     size: f32,
     round: bool,
 ) -> impl IntoElement {
@@ -25,9 +25,9 @@ pub fn logo_avatar(
         })
         .when(!has_logo, move |view| {
             view.child(
-                image(fallback)
+                image(fallback.into())
                     .size(px(size * 0.44))
-                    .tint_color(move || theme().muted_foreground),
+                    .text_color(move || theme().muted_foreground),
             )
         })
 }
