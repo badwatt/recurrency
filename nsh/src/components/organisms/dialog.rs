@@ -42,6 +42,9 @@ impl DialogHost {
     }
 
     pub fn open(&self, build: impl Fn() -> AnyElement + 'static) {
+        // A fresh dialog starts at the top, not where the last one was left.
+        #[cfg(target_arch = "wasm32")]
+        crate::web_files::clear_dialog_scroll("none");
         SLOTS.with(|slots| {
             slots.borrow_mut().insert(self.id, Rc::new(build));
         });
@@ -208,6 +211,10 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
     });
     let close = on_close.clone();
     let compact = crate::ui::compact_active();
+    // A re-render (a select closing, a picker opening) rebuilds the body:
+    // the offset the user had is put back.
+    #[cfg(target_arch = "wasm32")]
+    effect(move || crate::web_files::restore_dialog_scrolls());
     let body_scroll = element_ref();
     let full = nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(1.0));
     view()

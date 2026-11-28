@@ -120,7 +120,7 @@ pub fn install_dialog_scroll_memory() {
         let Some(id) = scroller.get_attribute("data-testid") else {
             return;
         };
-        if !id.starts_with("dialog-scroll:") || id == "dialog-scroll:none" {
+        if !id.starts_with("dialog-scroll:") {
             return;
         }
         if let Some(storage) =
@@ -159,9 +159,6 @@ fn apply_saved_dialog_scrolls() {
         let Some(id) = element.get_attribute("data-testid") else {
             continue;
         };
-        if id == "dialog-scroll:none" {
-            continue;
-        }
         let Ok(Some(value)) = storage.get_item(&format!("recurrency.dialog.{id}")) else {
             continue;
         };
@@ -179,13 +176,15 @@ fn apply_saved_dialog_scrolls() {
 /// user left it once the new DOM exists.
 pub fn restore_dialog_scrolls() {
     apply_saved_dialog_scrolls();
-    let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
-    if let Some(window) = web_sys::window() {
-        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
-            closure.as_ref().unchecked_ref(),
-            60,
-        );
-        closure.forget();
+    for delay in [40, 160, 400] {
+        let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
+        if let Some(window) = web_sys::window() {
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+                closure.as_ref().unchecked_ref(),
+                delay,
+            );
+            closure.forget();
+        }
     }
 }
 
