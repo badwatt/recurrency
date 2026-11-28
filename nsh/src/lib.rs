@@ -135,6 +135,7 @@ pub fn App() -> impl IntoElement {
     crate::theme::apply(&crate::theme::saved());
     crate::format::init_date_format();
     ui::init_privacy();
+    let _ = ui::compact_signal();
     let _ = ui::dialog_version();
     let _ = ui::create_tick();
     ui::init_logo_modal();
@@ -206,7 +207,6 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let creator_auth = auth.clone();
     let auth_signal = signal(auth);
     let compact = ui::compact_signal();
-    ui::init_compact(compact);
     ui::init_shell_owner(nsh_core::element::Owner::current());
     ui::init_selects();
     let modal = ui::modal_host();
@@ -257,7 +257,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
         .flex_1()
         .on_layout(
             move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
-                compact.set(bounds.size.width.0 < ui::COMPACT_BELOW);
+                ui::set_compact(bounds.size.width.0 < ui::COMPACT_BELOW);
             },
         )
         .bg(move || theme().background)

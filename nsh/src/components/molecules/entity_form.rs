@@ -8,22 +8,115 @@ use crate::components::color_picker::color_picker;
 use crate::components::field::{FieldProps, field};
 use crate::components::input::text_input;
 
+/// Everything an account or category can wear: the picker searches these.
 pub const ENTITY_ICONS: &[&str] = &[
     "wallet",
     "tag",
     "receipt",
     "card",
+    "credit-card",
+    "banknote",
+    "piggy-bank",
+    "coins",
+    "dollar-sign",
+    "euro",
+    "pound-sterling",
+    "landmark",
     "subscriptions",
     "transactions",
     "debts",
+    "hand-coins",
     "calendar",
-    "reports",
-    "settings",
-    "database",
-    "bell",
+    "calendar-days",
     "clock",
+    "alarm-clock",
+    "timer",
+    "reports",
+    "chart-column",
+    "chart-pie",
+    "chart-line",
     "trending",
+    "settings",
+    "sliders",
+    "database",
+    "server",
+    "cloud",
+    "hard-drive",
+    "bell",
+    "mail",
+    "send",
+    "phone",
+    "smartphone",
+    "monitor",
+    "laptop",
+    "cpu",
+    "gamepad",
+    "tv",
+    "music",
+    "headphones",
+    "mic",
+    "camera",
+    "image",
+    "film",
+    "book",
+    "notebook-pen",
     "notes",
+    "file-text",
+    "folder",
+    "briefcase",
+    "building",
+    "house",
+    "store",
+    "shopping-bag",
+    "shopping-cart",
+    "package",
+    "truck",
+    "car",
+    "bike",
+    "plane",
+    "train",
+    "map-pin",
+    "globe",
+    "compass",
+    "rocket",
+    "zap",
+    "flame",
+    "droplet",
+    "leaf",
+    "tree",
+    "sun",
+    "moon",
+    "star",
+    "heart",
+    "sparkles",
+    "gift",
+    "ticket",
+    "key",
+    "lock",
+    "shield",
+    "fingerprint",
+    "user",
+    "users",
+    "baby",
+    "paw-print",
+    "dumbbell",
+    "activity",
+    "stethoscope",
+    "pill",
+    "graduation-cap",
+    "palette",
+    "brush",
+    "scissors",
+    "wrench",
+    "hammer",
+    "plug",
+    "battery",
+    "wifi",
+    "bot",
+    "info",
+    "hash",
+    "circle",
+    "square",
 ];
 
 pub struct EntityFormProps {
@@ -80,6 +173,15 @@ pub fn entity_form(props: EntityFormProps) -> AnyElement {
 
 fn entity_icon_field(icon: Signal<String>, color: Signal<String>) -> AnyElement {
     let open = signal(false);
+    let query = signal(String::new());
+    let matches = move || {
+        let needle = query.get().trim().to_lowercase();
+        ENTITY_ICONS
+            .iter()
+            .filter(|name| needle.is_empty() || name.contains(&needle))
+            .map(|name| (*name).to_string())
+            .collect::<Vec<_>>()
+    };
     view()
         .w_full()
         .flex_col()
@@ -148,19 +250,32 @@ fn entity_icon_field(icon: Signal<String>, color: Signal<String>) -> AnyElement 
                 move || {
                     view()
                         .w_full()
-                        .grid()
-                        .grid_template_columns(SharedString::from("repeat(8, minmax(0, 1fr))"))
-                        .gap(px(4.0))
+                        .flex_col()
+                        .gap(px(8.0))
                         .p(px(8.0))
                         .rounded(px(8.0))
                         .border(px(1.0))
                         .border_color(move || theme().border)
                         .bg(move || theme().background)
-                        .children(ENTITY_ICONS.iter().map(|name| {
-                            let value = (*name).to_string();
-                            let active_value = value.clone();
-                            let active = move || icon.get() == active_value;
-                            button()
+                        .child(text_input(query, "Search icons"))
+                        .child(
+                            scroll().max_h(px(220.0)).child(
+                                view()
+                                    .w_full()
+                                    .grid()
+                                    .grid_template_columns(SharedString::from(
+                                        "repeat(8, minmax(0, 1fr))",
+                                    ))
+                                    .gap(px(4.0))
+                                    .child(each(
+                                        matches,
+                                        |name| name.clone(),
+                                        move |name, _| {
+                                            let value = name.get();
+                                            let set_value = value.clone();
+                                            let active_value = value.clone();
+                                            let active = move || icon.get() == active_value;
+                                            button()
                                 .cursor_pointer()
                                 .h(px(32.0))
                                 .w_full()
@@ -175,12 +290,15 @@ fn entity_icon_field(icon: Signal<String>, color: Signal<String>) -> AnyElement 
                                         theme().border
                                     }
                                 })
-                                .on_press(move || icon.set(value.clone()))
+                                .on_press(move || icon.set(set_value.clone()))
                                 .child(crate::components::entity_icon::entity_icon_colored(
-                                    name, color, 16.0,
+                                    &value, color, 16.0,
                                 ))
                                 .into_element()
-                        }))
+                                        },
+                                    )),
+                            ),
+                        )
                         .into_element()
                 },
             )

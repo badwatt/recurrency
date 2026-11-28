@@ -613,12 +613,6 @@ pub fn compact_signal() -> Signal<bool> {
     })
 }
 
-/// Points the app-wide lookup at the shell that is rendering. Called on every
-/// shell render: a rebuilt shell registers the signal its tree actually reads.
-pub fn init_compact(compact: Signal<bool>) {
-    COMPACT.with(|slot| *slot.borrow_mut() = Some(compact));
-}
-
 /// Whether the surface is a phone or a tablet. The shell sets the flag from
 /// its own layout; the ambient window size covers the first render and
 /// anything opened before a layout runs. Either saying "compact" wins.
@@ -629,6 +623,17 @@ pub fn compact_active() -> bool {
             .unwrap_or(false)
     });
     by_layout || window().width.0 < COMPACT_BELOW
+}
+
+/// The width the shell last laid out at: the one thing that decides whether a
+/// screen is a phone's.
+pub fn set_compact(compact: bool) {
+    let flag = compact_signal();
+    if let Some(current) = flag.try_get()
+        && current != compact
+    {
+        let _ = flag.try_set(compact);
+    }
 }
 
 pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> impl IntoElement {
@@ -857,60 +862,81 @@ fn nav_item(item: Route, route: Signal<Route>) -> impl IntoElement {
 }
 
 pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
-    view()
-        .w_full()
-        .h(px(60.0))
-        .flex_row()
-        .items_center()
-        .justify_around()
-        .border_t(px(1.0))
-        .border_color(move || theme().border)
-        .bg(move || theme().card)
-        .children(Route::NAV.iter().map(|item| {
-            let item = *item;
-            let active = move || route.get() == item;
-            button()
-                .cursor_pointer()
-                .cursor_pointer()
-                .items_center()
-                .justify_center()
-                .h(px(48.0))
-                .px(px(6.0))
-                .rounded(px(8.0))
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(2.0))
-                .on_press(move || navigate(item))
-                .child(
-                    nsh_icon::icon(item.icon())
-                        .size(px(18.0))
+    // A floating pill: inset from the edges and lifted off the content, so the
+    // page reads as one surface instead of a bar cut out of it.
+    view().w_full().px(px(16.0)).pb(px(12.0)).child(
+        view()
+            .w_full()
+            .h(px(60.0))
+            .flex_row()
+            .items_center()
+            .justify_around()
+            .p(px(6.0))
+            .rounded(px(20.0))
+            .border(px(1.0))
+            .border_color(move || theme().border.opacity(0.7))
+            .bg(move || theme().card.opacity(0.94))
+            .shadow([BoxShadow {
+                offset_y: px(10.0),
+                blur: px(28.0),
+                color: rgba(0x00000066).into(),
+                ..BoxShadow::default()
+            }])
+            .children(Route::NAV.iter().map(|item| {
+                let item = *item;
+                let active = move || route.get() == item;
+                button()
+                    .cursor_pointer()
+                    .items_center()
+                    .justify_center()
+                    .flex_1()
+                    .h(px(48.0))
+                    .rounded(px(16.0))
+                    .flex_col()
+                    .gap(px(3.0))
+                    .bg(move || {
+                        if active() {
+                            theme().primary.opacity(0.14)
+                        } else {
+                            theme().card.opacity(0.0)
+                        }
+                    })
+                    .on_press(move || navigate(item))
+                    .child(
+                        nsh_icon::icon(item.icon())
+                            .size(px(20.0))
+                            .text_color(move || {
+                                if active() {
+                                    theme().primary
+                                } else {
+                                    theme().muted_foreground
+                                }
+                            }),
+                    )
+                    .child(
+                        text(match item {
+                            Route::Dashboard => "Home",
+                            Route::Subscriptions => "Subs",
+                            Route::Transactions => "Trans",
+                            Route::Calendar => "Cal",
+                            _ => item.label(),
+                        })
+                        .text_size(px(9.0))
+                        .font_weight(if active() {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::NORMAL
+                        })
                         .text_color(move || {
                             if active() {
-                                theme().foreground
+                                theme().primary
                             } else {
                                 theme().muted_foreground
                             }
                         }),
-                )
-                .child(
-                    text(match item {
-                        Route::Dashboard => "Home",
-                        Route::Subscriptions => "Subs",
-                        Route::Transactions => "Trans",
-                        Route::Calendar => "Cal",
-                        _ => item.label(),
-                    })
-                    .text_size(px(9.0))
-                    .text_color(move || {
-                        if active() {
-                            theme().foreground
-                        } else {
-                            theme().muted_foreground
-                        }
-                    }),
-                )
-        }))
+                    )
+            })),
+    )
 }
 
 pub fn page_header(title: &'static str, subtitle: &'static str) -> impl IntoElement {

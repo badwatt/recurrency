@@ -123,16 +123,11 @@ fn navigation(
         .h(px(38.0))
         .p(px(2.0))
         .gap(px(4.0))
+        .flex_grow(if compact { 1.0 } else { 0.0 })
         .rounded(px(8.0))
-        .border(px(if compact { 0.0 } else { 1.0 }))
+        .border(px(1.0))
         .border_color(move || theme().border)
-        .bg(move || {
-            if compact {
-                theme().background.opacity(0.0)
-            } else {
-                theme().card
-            }
-        })
+        .bg(move || theme().card)
         .child(nav_arrow(
             crate::components::icons::Lucide::ChevronLeft,
             "Previous month",
@@ -147,7 +142,9 @@ fn navigation(
             // away instead of a run of arrows.
             view()
                 .cursor_pointer()
-                .w(px(if compact { 120.0 } else { 200.0 }))
+                .flex_grow(1.0)
+                .items_center()
+                .justify_center()
                 .on_press(move |event: &PressEvent| {
                     let page = event.page_position;
                     let local = event.position;
@@ -181,6 +178,7 @@ fn navigation(
         .flex_row()
         .items_center()
         .justify_between()
+        .gap(px(8.0))
         .p(if compact { px(0.0) } else { px(16.0) })
         .border_b(px(if compact { 0.0 } else { 1.0 }))
         .border_color(move || theme().border)
