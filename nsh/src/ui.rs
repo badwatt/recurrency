@@ -27,6 +27,9 @@ thread_local! {
     static DIALOG_VERSION: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
     static PENDING_CREATE: std::cell::Cell<Option<Create>> = const { std::cell::Cell::new(None) };
     static CREATE_TICK: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
+    /// The shell that was mounted last: only it draws the app-wide overlays,
+    /// or a rebuilt shell would draw a second dialog on top of the first.
+    static SHELL_TOKEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static DATA_REVISION: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
 }
 thread_local! {
@@ -42,6 +45,18 @@ thread_local! {
     /// The shell's owner: a form opened from anywhere makes its signals here,
     /// so they live as long as the shell instead of dying with the button.
     static SHELL_OWNER: RefCell<Option<Owner>> = const { RefCell::new(None) };
+}
+
+pub fn next_shell_token() -> u64 {
+    SHELL_TOKEN.with(|token| {
+        let next = token.get().wrapping_add(1).max(1);
+        token.set(next);
+        next
+    })
+}
+
+pub fn current_shell_token() -> u64 {
+    SHELL_TOKEN.with(std::cell::Cell::get)
 }
 
 pub fn init_shell_owner(owner: Owner) {

@@ -352,7 +352,15 @@ fn content(
             .map(|entry| snapshot.rates.convert(entry.amount, &entry.currency))
             .sum::<Decimal>()
     };
-    let cells = move || cells_for(year.get(), month.get());
+    // Cells carry the month they belong to: rows keyed only by the index keep
+    // the date they were first built with.
+    let cells = move || {
+        let (year, month) = (year.get(), month.get());
+        cells_for(year, month)
+            .into_iter()
+            .map(|(index, day)| (index, day, year, month))
+            .collect::<Vec<_>>()
+    };
     let mobile_currency = currency.clone();
     let mobile_server = server.clone();
     let mobile_token = token.clone();
@@ -431,9 +439,9 @@ fn content(
                                     })
                                     .child(each(
                                         cells,
-                                        |(index, _)| *index,
+                                        |(index, _, year, month)| (*index, *year, *month),
                                         move |cell, _| {
-                                            let (_, day) = cell.get();
+                                            let (_, day, _, _) = cell.get();
                                             day_cell(
                                                 day,
                                                 data,
@@ -1022,28 +1030,6 @@ fn day_cell(
                 theme().muted.opacity(0.15)
             }
         })
-        // The handler goes on the cell itself: a `when` here would only
-        // style it and the press would never arrive.
-        .cursor_pointer()
-        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
-        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
-        .on_press(move || {
-            let Some(date) = cell_date else { return };
-            if entries().is_empty() {
-                crate::ui::create_subscription(Some(date));
-            } else {
-                open_day_dialog(
-                    date,
-                    data,
-                    press_currency_1.clone(),
-                    today,
-                    day_modal,
-                    press_server_1.clone(),
-                    press_token_1.clone(),
-                    subscriptions,
-                );
-            }
-        })
         .when(day.is_some(), move |cell| {
             cell.child(
                 view()
@@ -1198,6 +1184,28 @@ fn day_cell(
                         .otherwise(|| view().h(px(0.0))),
                     ),
             )
+        })
+        // The handler goes on the cell itself: a `when` here would only
+        // style it and the press would never arrive.
+        .cursor_pointer()
+        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
+        .on_press(move || {
+            let Some(date) = cell_date else { return };
+            if entries().is_empty() {
+                crate::ui::create_subscription(Some(date));
+            } else {
+                open_day_dialog(
+                    date,
+                    data,
+                    press_currency_1.clone(),
+                    today,
+                    day_modal,
+                    press_server_1.clone(),
+                    press_token_1.clone(),
+                    subscriptions,
+                );
+            }
         })
 }
 

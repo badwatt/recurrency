@@ -515,8 +515,11 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
             .otherwise(|| view().h(px(0.0))),
         )
         .child(
-            when(move || modal.active(), move || ui::modal_overlay(modal))
-                .otherwise(|| view().h(px(0.0))),
+            when(
+                move || modal.active() && modal.should_render(),
+                move || ui::modal_overlay(modal),
+            )
+            .otherwise(|| view().h(px(0.0))),
         )
         .child(
             when(

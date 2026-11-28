@@ -18,13 +18,20 @@ thread_local! {
 #[derive(Clone, Copy)]
 pub struct DialogHost {
     version: Signal<u64>,
+    token: u64,
 }
 
 impl DialogHost {
     pub fn new() -> Self {
         Self {
             version: crate::ui::dialog_version(),
+            token: crate::ui::next_shell_token(),
         }
+    }
+
+    /// Only the shell mounted last draws the dialog.
+    pub fn should_render(&self) -> bool {
+        crate::ui::current_shell_token() == self.token
     }
 
     fn bump(&self) {
