@@ -235,15 +235,16 @@ pub fn install_bar_autohide() {
         };
         let hide = offset > previous + 6.0 && offset < max - 8.0;
         let show = offset < previous - 6.0 || offset >= max - 8.0;
-        let current = bar.class_name();
-        let classes = current
-            .split_whitespace()
-            .filter(|class| *class != "nsh-bar-hidden")
-            .collect::<Vec<_>>();
+        // An inline transform, not a class: NSH owns the class list.
+        let Ok(element) = bar.dyn_into::<web_sys::HtmlElement>() else {
+            return;
+        };
+        let style = element.style();
+        let _ = style.set_property("transition", "transform 180ms ease");
         if hide {
-            let _ = bar.set_class_name(&format!("{} nsh-bar-hidden", classes.join(" ")));
+            let _ = style.set_property("transform", "translateY(140%)");
         } else if show {
-            let _ = bar.set_class_name(&classes.join(" "));
+            let _ = style.set_property("transform", "");
         }
     });
     let _ = listener_document.add_event_listener_with_callback_and_bool(
