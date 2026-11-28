@@ -212,7 +212,6 @@ pub fn install_bar_autohide() {
     let Ok(document) = document() else { return };
     let listener_document = document.clone();
     let hidden = std::rc::Rc::new(std::cell::Cell::new(false));
-    let last = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let on_scroll = {
         let hidden = hidden.clone();
         Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
@@ -227,12 +226,10 @@ pub fn install_bar_autohide() {
             }
             let offset = target.scroll_top() as f64;
             let max = (target.scroll_height() - target.client_height()) as f64;
-            let previous = last.get();
-            last.set(offset);
-            if offset >= max - 8.0 || offset < previous - 6.0 || offset <= 0.0 {
-                hidden.set(false);
-            } else if offset > previous + 6.0 {
-                hidden.set(true);
+            // Away as soon as the page is scrolled down, back at the top or at
+            // the end of it.
+            if max > 24.0 {
+                hidden.set(offset > 24.0 && offset < max - 24.0);
             }
         })
     };
@@ -248,6 +245,9 @@ pub fn install_bar_autohide() {
     let tick = {
         let hidden = hidden.clone();
         Closure::<dyn FnMut()>::new(move || {
+            if let Some(body) = document.body() {
+                let _ = body.set_attribute("data-bar-tick", "1");
+            }
             let Some(bar) = document
                 .query_selector("[data-testid='nsh-bottom-bar']")
                 .ok()
