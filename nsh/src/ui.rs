@@ -514,6 +514,10 @@ thread_local! {
     static PREVIOUS_ROUTE: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
     /// Whether the floating bar is tucked away because the page scrolled down.
     static BOTTOM_HIDDEN: RefCell<Option<Signal<bool>>> = const { RefCell::new(None) };
+    /// Where the open dialog's body is scrolled, and a tick to put it back
+    /// after the panel of a select closes and the body is rebuilt.
+    static DIALOG_SCROLL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+    static SCROLL_TICK: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
 }
 
 /// The phone's back button: closes what is open, else returns to the screen
@@ -982,6 +986,39 @@ pub fn set_bottom_hidden(hidden: bool) {
 /// The bar's state lives at the app root (it outlives the shells).
 pub fn init_bar_hidden(hidden: Signal<bool>) {
     BOTTOM_HIDDEN.with(|slot| *slot.borrow_mut() = Some(hidden));
+}
+
+pub fn scroll_tick() -> Signal<u64> {
+    SCROLL_TICK.with(|slot| {
+        if let Some(tick) = *slot.borrow()
+            && tick.try_get().is_some()
+        {
+            return tick;
+        }
+        let tick = signal(0);
+        *slot.borrow_mut() = Some(tick);
+        tick
+    })
+}
+
+pub fn save_dialog_scroll(offset: f32) {
+    DIALOG_SCROLL.with(|slot| slot.set(offset));
+}
+
+pub fn dialog_scroll() -> f32 {
+    DIALOG_SCROLL.with(std::cell::Cell::get)
+}
+
+pub fn reset_dialog_scroll() {
+    save_dialog_scroll(0.0);
+}
+
+/// The body of a dialog was rebuilt: put it back where the user had it.
+pub fn restore_dialog_scroll() {
+    let tick = scroll_tick();
+    if let Some(value) = tick.try_get() {
+        let _ = tick.try_set(value.wrapping_add(1));
+    }
 }
 
 pub fn bottom_bar_host(

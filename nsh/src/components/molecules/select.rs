@@ -396,8 +396,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                             }
                                             // Choosing from the panel must not send
                                             // the dialog back to the top.
-                                            #[cfg(target_arch = "wasm32")]
-                                            crate::web_files::restore_dialog_scrolls();
+                                            crate::ui::restore_dialog_scroll();
                                         })
                                         .child(
                                             text(label)
@@ -506,6 +505,9 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                     },
                 )
                 .on_press(move |event: &PressEvent| {
+                    // Opening or closing the panel rebuilds the dialog body:
+                    // its scroll is put back afterwards.
+                    crate::ui::restore_dialog_scroll();
                     if crate::ui::menu_open() {
                         crate::ui::claim_select(select_id);
                         inline_open.update(|open| *open = !*open);

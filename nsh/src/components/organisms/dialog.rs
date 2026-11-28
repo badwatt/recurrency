@@ -199,13 +199,21 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
     CURRENT_CLOSE.with(|slot| {
         *slot.borrow_mut() = Some(on_close.clone());
     });
+    crate::ui::reset_dialog_scroll();
     let close = on_close.clone();
     let compact = !crate::ui::room_for(width);
+    let body_scroll = element_ref();
     // A re-render (a select closing, a picker opening) rebuilds the body:
     // the offset the user had is put back.
-    #[cfg(target_arch = "wasm32")]
-    effect(move || crate::web_files::restore_dialog_scrolls());
-    let body_scroll = element_ref();
+    effect(move || {
+        let _ = crate::ui::scroll_tick().get();
+        let offset = crate::ui::dialog_scroll();
+        if offset > 0.5 {
+            spawn(async move {
+                body_scroll.scroll_to_offset(px(offset), false);
+            });
+        }
+    });
     let full = nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(1.0));
     view()
         .w_full()
@@ -300,6 +308,12 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                     nsh_core::geometry::Length::Auto
                 } else {
                     nsh_core::geometry::Length::from(px(593.0))
+                })
+                .on_scroll(move |event: &ScrollEvent| {
+                    let offset = event.offset.y.0;
+                    if offset > 0.5 {
+                        crate::ui::save_dialog_scroll(offset);
+                    }
                 })
                 .child(
                     view()

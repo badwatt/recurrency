@@ -222,6 +222,9 @@ pub fn install_bar_autohide() {
         if target.get_attribute("data-testid").is_some() {
             return;
         }
+        if let Some(body) = document.body() {
+            let _ = body.set_attribute("data-bar-probe", "1");
+        }
         let offset = target.scroll_top() as f64;
         let max = (target.scroll_height() - target.client_height()) as f64;
         let previous = last.get();
@@ -302,15 +305,6 @@ pub fn install_inline_select_dismiss() {
                 {
                     let _ = trigger.dispatch_event(synthetic.as_ref());
                 }
-            }
-            // Dismissing the panel must not send the dialog back to the top.
-            let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
-            if let Some(window) = web_sys::window() {
-                let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
-                    closure.as_ref().unchecked_ref(),
-                    16,
-                );
-                closure.forget();
             }
         });
     let _ = document
