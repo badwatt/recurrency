@@ -428,24 +428,41 @@ fn verification_dialog(
                 )
                 .into_element(),
         )
-        .footer(
-            view()
-                .w_full()
-                .flex_row()
-                .flex_wrap()
-                .justify_end()
-                .gap(px(8.0))
-                .child(crate::ui::action_button("Back", false, move || {
-                    verification.set(None)
-                }))
-                .child(crate::ui::action_button("Resend code", false, resend))
-                .child(crate::ui::action_button(
-                    if busy.get() { "Verifying…" } else { "Verify" },
-                    false,
-                    verify,
-                ))
-                .into_element(),
-        ),
+        .footer({
+            let back = crate::ui::action_button("Back", false, move || verification.set(None))
+                .into_element();
+            let resend = crate::ui::action_button("Resend code", false, resend).into_element();
+            let confirm = crate::ui::action_button(
+                if busy.get() { "Verifying…" } else { "Verify" },
+                true,
+                verify,
+            )
+            .into_element();
+            if crate::ui::compact_active() {
+                // The way out at the bottom, the action right above it.
+                crate::ui::footer_layout(
+                    view()
+                        .w_full()
+                        .flex_col()
+                        .gap(px(8.0))
+                        .child(back)
+                        .child(resend)
+                        .into_element(),
+                    confirm,
+                )
+            } else {
+                view()
+                    .w_full()
+                    .flex_row()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap(px(8.0))
+                    .child(back)
+                    .child(resend)
+                    .child(confirm)
+                    .into_element()
+            }
+        }),
     )
 }
 

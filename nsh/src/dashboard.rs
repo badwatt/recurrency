@@ -368,7 +368,7 @@ fn hero(
                     nsh_core::geometry::Length::Auto
                 }
             })
-            .p(move || if compact.get() { px(24.0) } else { px(32.0) })
+            .p(move || if compact.get() { px(18.0) } else { px(32.0) })
             .child(
                 text(format!("PLAN FOR {month}"))
                     .text_size(px(12.0))
@@ -380,12 +380,12 @@ fn hero(
                 text("Transfer this month")
                     .text_size(px(14.0))
                     .text_color(move || theme().muted_foreground)
-                    .mt(px(21.0)),
+                    .mt(move || if compact.get() { px(12.0) } else { px(21.0) }),
             )
             .child(
                 text(move || format_currency(budget(), &currency_budget))
-                    .text_size(px(60.0))
-                    .line_height(px(60.0))
+                    .text_size(move || if compact.get() { px(40.0) } else { px(60.0) })
+                    .line_height(move || if compact.get() { px(44.0) } else { px(60.0) })
                     .letter_spacing(px(-1.5))
                     .font_family(crate::theme::MONO)
                     .font_weight(FontWeight::BOLD)
@@ -403,7 +403,7 @@ fn hero(
                     .flex_row()
                     .flex_wrap()
                     .gap(px(20.0))
-                    .mt(px(26.0))
+                    .mt(move || if compact.get() { px(14.0) } else { px(26.0) })
                     .child(stat_dot(move || format!("{} accounts", count())))
                     .child(stat(move || format!("{} active subscriptions", active())))
                     .child(stat(move || format!("{} manual payments", manual_count()))),
@@ -426,7 +426,7 @@ fn hero(
                     nsh_core::geometry::Length::Auto
                 }
             })
-            .p(move || if compact.get() { px(24.0) } else { px(32.0) })
+            .p(move || if compact.get() { px(18.0) } else { px(32.0) })
             .border_l(move || if compact.get() { px(0.0) } else { px(1.0) })
             .border_t(move || if compact.get() { px(1.0) } else { px(0.0) })
             .border_color(move || theme().border.opacity(0.6))
@@ -441,13 +441,13 @@ fn hero(
             )
             .child(
                 text(move || format_currency(pending(), &currency_pending))
-                    .text_size(px(36.0))
-                    .line_height(px(40.0))
+                    .text_size(move || if compact.get() { px(28.0) } else { px(36.0) })
+                    .line_height(move || if compact.get() { px(32.0) } else { px(40.0) })
                     .letter_spacing(px(-0.9))
                     .font_family(crate::theme::MONO)
                     .font_weight(FontWeight::BOLD)
                     .text_color(move || theme().muted_foreground)
-                    .mt(px(25.0)),
+                    .mt(move || if compact.get() { px(12.0) } else { px(25.0) }),
             )
             .child(
                 text(pending_note)
@@ -464,7 +464,7 @@ fn hero(
                     .bg(move || theme().muted)
                     .overflow_hidden()
                     .flex_row()
-                    .mt(px(18.0))
+                    .mt(move || if compact.get() { px(10.0) } else { px(18.0) })
                     .child(
                         view()
                             .h_full()
