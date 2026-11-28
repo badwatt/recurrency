@@ -619,12 +619,16 @@ pub fn init_compact(compact: Signal<bool>) {
     COMPACT.with(|slot| *slot.borrow_mut() = Some(compact));
 }
 
+/// Whether the surface is a phone or a tablet. The shell sets the flag from
+/// its own layout; the ambient window size covers the first render and
+/// anything opened before a layout runs. Either saying "compact" wins.
 pub fn compact_active() -> bool {
-    COMPACT.with(|slot| {
+    let by_layout = COMPACT.with(|slot| {
         slot.borrow()
             .and_then(|compact| compact.try_get())
             .unwrap_or(false)
-    })
+    });
+    by_layout || window().width.0 < COMPACT_BELOW
 }
 
 pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> impl IntoElement {

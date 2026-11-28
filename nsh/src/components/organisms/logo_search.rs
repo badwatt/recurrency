@@ -8,6 +8,9 @@ use nsh_core::element::AutoFill;
 use nsh_core::prelude::*;
 
 const PAGE_SIZE: usize = 8;
+/// Space above the logo search field on a phone while there is nothing to
+/// show, so it sits under the thumb instead of at the top.
+const EMPTY_TOP_GAP: f32 = 220.0;
 
 #[derive(Clone, Copy)]
 pub struct LogoSearchState {
