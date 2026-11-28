@@ -211,51 +211,73 @@ pub fn clear_dialog_scroll(id: &str) {
 pub fn install_bar_autohide() {
     let Ok(document) = document() else { return };
     let listener_document = document.clone();
+    let hidden = std::rc::Rc::new(std::cell::Cell::new(false));
     let last = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
-    let on_scroll = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
-        let Some(target) = event
-            .target()
-            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
-        else {
-            return;
-        };
-        if target.get_attribute("data-testid").is_some() {
-            return;
-        }
-        if let Some(body) = document.body() {
-            let _ = body.set_attribute("data-bar-probe", "1");
-        }
-        let offset = target.scroll_top() as f64;
-        let max = (target.scroll_height() - target.client_height()) as f64;
-        let previous = last.get();
-        last.set(offset);
-        let Some(bar) = document
-            .query_selector("[data-testid='nsh-bottom-bar']")
-            .ok()
-            .flatten()
-        else {
-            return;
-        };
-        let hide = offset > previous + 6.0 && offset < max - 8.0;
-        let show = offset < previous - 6.0 || offset >= max - 8.0;
-        // An inline transform, not a class: NSH owns the class list.
-        let Ok(element) = bar.dyn_into::<web_sys::HtmlElement>() else {
-            return;
-        };
-        let style = element.style();
-        let _ = style.set_property("transition", "transform 180ms ease");
-        if hide {
-            let _ = style.set_property("transform", "translateY(140%)");
-        } else if show {
-            let _ = style.set_property("transform", "none");
-        }
-    });
+    let on_scroll = {
+        let hidden = hidden.clone();
+        Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+            let Some(target) = event
+                .target()
+                .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+            else {
+                return;
+            };
+            if target.get_attribute("data-testid").is_some() {
+                return;
+            }
+            let offset = target.scroll_top() as f64;
+            let max = (target.scroll_height() - target.client_height()) as f64;
+            let previous = last.get();
+            last.set(offset);
+            if offset >= max - 8.0 || offset < previous - 6.0 || offset <= 0.0 {
+                hidden.set(false);
+            } else if offset > previous + 6.0 {
+                hidden.set(true);
+            }
+        })
+    };
     let _ = listener_document.add_event_listener_with_callback_and_bool(
         "scroll",
         on_scroll.as_ref().unchecked_ref(),
         true,
     );
     on_scroll.forget();
+
+    // NSH rewrites an element's style on every render, so the slide is put
+    // back a few times a second while the bar is meant to be away.
+    let tick = {
+        let hidden = hidden.clone();
+        Closure::<dyn FnMut()>::new(move || {
+            let Some(bar) = document
+                .query_selector("[data-testid='nsh-bottom-bar']")
+                .ok()
+                .flatten()
+            else {
+                return;
+            };
+            let Ok(element) = bar.dyn_into::<web_sys::HtmlElement>() else {
+                return;
+            };
+            let style = element.style();
+            let transform = if hidden.get() {
+                "translateY(140%)"
+            } else {
+                "none"
+            };
+            let current = style.get_property_value("transform").unwrap_or_default();
+            if current != transform {
+                let _ = style.set_property("transition", "transform 180ms ease");
+                let _ = style.set_property("transform", transform);
+            }
+        })
+    };
+    if let Some(window) = web_sys::window() {
+        let _ = window.set_interval_with_callback_and_timeout_and_arguments_0(
+            tick.as_ref().unchecked_ref(),
+            100,
+        );
+    }
+    tick.forget();
 }
 
 pub fn install_inline_select_dismiss() {
