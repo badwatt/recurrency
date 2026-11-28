@@ -209,7 +209,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     ui::init_compact(compact);
     ui::init_shell_owner(nsh_core::element::Owner::current());
     ui::init_selects();
-    let modal = ui::ModalHost::new();
+    let modal = ui::modal_host();
     ui::init_modal_host(modal);
     effect(move || {
         let _ = ui::create_tick().get();
@@ -515,11 +515,8 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
             .otherwise(|| view().h(px(0.0))),
         )
         .child(
-            when(
-                move || modal.active() && modal.should_render(),
-                move || ui::modal_overlay(modal),
-            )
-            .otherwise(|| view().h(px(0.0))),
+            when(move || modal.active(), move || ui::modal_overlay(modal))
+                .otherwise(|| view().h(px(0.0))),
         )
         .child(
             when(

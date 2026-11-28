@@ -192,6 +192,18 @@ pub fn init_logo_modal() {
     });
 }
 
+/// The shell's dialog host, made once so it survives a re-render.
+pub fn modal_host() -> crate::components::dialog::DialogHost {
+    MODAL_HOST.with(|slot| {
+        if let Some(host) = *slot.borrow() {
+            return host;
+        }
+        let host = crate::components::dialog::DialogHost::new();
+        *slot.borrow_mut() = Some(host);
+        host
+    })
+}
+
 pub fn open_logo_modal(build: impl Fn() -> AnyElement + 'static) {
     LOGO_MODAL.with(|slot| {
         if let Some(modal) = *slot.borrow() {

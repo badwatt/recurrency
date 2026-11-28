@@ -7,31 +7,32 @@ use std::rc::Rc;
 pub type ModalBuilder = Rc<dyn Fn() -> AnyElement>;
 
 thread_local! {
-    /// The open dialog's builder. It lives beside the component tree, so a
-    /// shell that renders again keeps the dialog instead of losing it.
-    static SLOT: std::cell::RefCell<Option<ModalBuilder>> = const {
-        std::cell::RefCell::new(None)
-    };
+    /// One slot per host, kept beside the component tree: a shell that
+    /// renders again keeps the dialog it opened, and the form and the logo
+    /// picker do not fight over the same slot.
+    static SLOTS: std::cell::RefCell<std::collections::HashMap<u64, ModalBuilder>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+    static NEXT_ID: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// The host every screen opens its dialogs on.
 #[derive(Clone, Copy)]
 pub struct DialogHost {
+    id: u64,
     version: Signal<u64>,
-    token: u64,
 }
 
 impl DialogHost {
     pub fn new() -> Self {
+        let id = NEXT_ID.with(|next| {
+            let id = next.get().wrapping_add(1).max(1);
+            next.set(id);
+            id
+        });
         Self {
+            id,
             version: crate::ui::dialog_version(),
-            token: crate::ui::next_shell_token(),
         }
-    }
-
-    /// Only the shell mounted last draws the dialog.
-    pub fn should_render(&self) -> bool {
-        crate::ui::current_shell_token() == self.token
     }
 
     fn bump(&self) {
@@ -41,7 +42,9 @@ impl DialogHost {
     }
 
     pub fn open(&self, build: impl Fn() -> AnyElement + 'static) {
-        SLOT.with(|slot| *slot.borrow_mut() = Some(Rc::new(build)));
+        SLOTS.with(|slots| {
+            slots.borrow_mut().insert(self.id, Rc::new(build));
+        });
         self.bump();
     }
 
@@ -49,17 +52,19 @@ impl DialogHost {
         // Anything the dialog opened (a menu, a picker) captured its signals:
         // it goes before they do.
         crate::ui::close_menu();
-        SLOT.with(|slot| *slot.borrow_mut() = None);
+        SLOTS.with(|slots| {
+            slots.borrow_mut().remove(&self.id);
+        });
         self.bump();
     }
 
     pub fn active(&self) -> bool {
         let _ = self.version.try_get();
-        SLOT.with(|slot| slot.borrow().is_some())
+        SLOTS.with(|slots| slots.borrow().contains_key(&self.id))
     }
 
     pub fn render(&self) -> AnyElement {
-        let build = SLOT.with(|slot| slot.borrow().clone());
+        let build = SLOTS.with(|slots| slots.borrow().get(&self.id).cloned());
         build.map_or_else(|| view().h(px(0.0)).into_element(), |build| build())
     }
 }
