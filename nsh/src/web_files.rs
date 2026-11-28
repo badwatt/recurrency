@@ -244,7 +244,7 @@ pub fn install_bar_autohide() {
         if hide {
             let _ = style.set_property("transform", "translateY(140%)");
         } else if show {
-            let _ = style.set_property("transform", "");
+            let _ = style.set_property("transform", "none");
         }
     });
     let _ = listener_document.add_event_listener_with_callback_and_bool(
