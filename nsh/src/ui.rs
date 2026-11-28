@@ -993,6 +993,7 @@ pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) ->
     };
     when(visible, move || {
         view()
+            .test_id("nsh-bottom-bar")
             .absolute()
             .left(px(0.0))
             .right(px(0.0))

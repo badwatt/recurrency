@@ -59,9 +59,11 @@ pub fn install_layout_css() {
     let Ok(style) = document.create_element("style") else {
         return;
     };
-    style.set_text_content(Some(
+    style.set_text_content(Some(concat!(
         "@media (max-width: 900px){*{scrollbar-width:none}*::-webkit-scrollbar{display:none}}",
-    ));
+        "[data-testid='nsh-bottom-bar']{transition:transform 180ms ease}",
+        "[data-testid='nsh-bottom-bar'].nsh-bar-hidden{transform:translateY(140%)}",
+    )));
     if let Some(body) = document.body() {
         let _ = body.append_child(&style);
     }
@@ -204,6 +206,54 @@ pub fn clear_dialog_scroll(id: &str) {
 /// Close an inline select when the pointer goes down outside its panel and
 /// field. The document listener presses the panel's own trigger, so the toggle
 /// runs through NSH's event loop instead of writing signals from JavaScript.
+/// Slide the floating bar away while the page scrolls down, and back as soon
+/// as it scrolls up or reaches the end.
+pub fn install_bar_autohide() {
+    let Ok(document) = document() else { return };
+    let listener_document = document.clone();
+    let last = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
+    let on_scroll = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let Some(target) = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        else {
+            return;
+        };
+        if target.get_attribute("data-testid").is_some() {
+            return;
+        }
+        let offset = target.scroll_top() as f64;
+        let max = (target.scroll_height() - target.client_height()) as f64;
+        let previous = last.get();
+        last.set(offset);
+        let Some(bar) = document
+            .query_selector("[data-testid='nsh-bottom-bar']")
+            .ok()
+            .flatten()
+        else {
+            return;
+        };
+        let hide = offset > previous + 6.0 && offset < max - 8.0;
+        let show = offset < previous - 6.0 || offset >= max - 8.0;
+        let current = bar.class_name();
+        let classes = current
+            .split_whitespace()
+            .filter(|class| *class != "nsh-bar-hidden")
+            .collect::<Vec<_>>();
+        if hide {
+            let _ = bar.set_class_name(&format!("{} nsh-bar-hidden", classes.join(" ")));
+        } else if show {
+            let _ = bar.set_class_name(&classes.join(" "));
+        }
+    });
+    let _ = listener_document.add_event_listener_with_callback_and_bool(
+        "scroll",
+        on_scroll.as_ref().unchecked_ref(),
+        true,
+    );
+    on_scroll.forget();
+}
+
 pub fn install_inline_select_dismiss() {
     let Ok(document) = document() else { return };
     let document_for_pointer = document.clone();

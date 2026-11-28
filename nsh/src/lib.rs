@@ -132,6 +132,8 @@ pub fn App() -> impl IntoElement {
     crate::web_files::install_inline_select_dismiss();
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_dialog_scroll_memory();
+    #[cfg(target_arch = "wasm32")]
+    crate::web_files::install_bar_autohide();
     crate::theme::apply(&crate::theme::saved());
     crate::format::init_date_format();
     ui::init_privacy();
