@@ -176,7 +176,7 @@ fn apply_saved_dialog_scrolls() {
 /// user left it once the new DOM exists.
 pub fn restore_dialog_scrolls() {
     apply_saved_dialog_scrolls();
-    for delay in [40, 160, 400] {
+    for delay in [16] {
         let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
         if let Some(window) = web_sys::window() {
             let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
@@ -246,6 +246,15 @@ pub fn install_inline_select_dismiss() {
                 {
                     let _ = trigger.dispatch_event(synthetic.as_ref());
                 }
+            }
+            // Dismissing the panel must not send the dialog back to the top.
+            let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
+            if let Some(window) = web_sys::window() {
+                let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+                    closure.as_ref().unchecked_ref(),
+                    16,
+                );
+                closure.forget();
             }
         });
     let _ = document
@@ -390,6 +399,12 @@ pub fn install_backup_drop(callback: impl Fn(String) + 'static) {
     DROP_CALLBACKS.with(|slot| {
         *slot.borrow_mut() = Some((over, drop, callback));
     });
+}
+
+/// The browser viewport's width in CSS pixels: what the user actually sees.
+pub fn page_width() -> Option<f32> {
+    let window = web_sys::window()?;
+    window.inner_width().ok()?.as_f64().map(|w| w as f32)
 }
 
 /// The hostname the page is served from, without its port.

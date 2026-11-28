@@ -310,11 +310,15 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
         let auth = auth.clone();
         move || open_money_add(auth.clone(), modal)
     };
+    // Created by the shell's effect: a form made straight from here would
+    // build its state in a scope that closes with the button.
     let open_filtered = move || match filter.get() {
-        Filter::Budget => crate::ui::create_budget(None),
-        Filter::Transaction => crate::ui::create_transaction(None),
-        Filter::Debt => crate::ui::create_debt(None),
-        Filter::All | Filter::Subscription => crate::ui::create_subscription(None),
+        Filter::Budget => crate::ui::request_create(crate::ui::Create::Budget),
+        Filter::Transaction => crate::ui::request_create(crate::ui::Create::Transaction),
+        Filter::Debt => crate::ui::request_create(crate::ui::Create::Debt),
+        Filter::All | Filter::Subscription => {
+            crate::ui::request_create(crate::ui::Create::Subscription)
+        }
     };
     let edit_action = {
         let edit_currency = currency.clone();

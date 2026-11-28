@@ -332,6 +332,9 @@ pub fn open_menu(placement: MenuPlacement, build: impl Fn() -> AnyElement + 'sta
 
 /// Whether the app-wide menu host currently owns an open surface.
 pub fn menu_open() -> bool {
+    // Reading the version subscribes the caller: the floating bar disappears
+    // as soon as a menu opens.
+    let _ = MENU_VERSION.with(|slot| slot.borrow().map(|version| version.get()));
     MENU_STATE.with(|slot| slot.borrow().is_some())
 }
 
@@ -665,6 +668,10 @@ pub fn compact_signal() -> Signal<bool> {
 /// its own layout; the ambient window size covers the first render and
 /// anything opened before a layout runs. Either saying "compact" wins.
 pub fn compact_active() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(width) = crate::web_files::page_width() {
+        return width < COMPACT_BELOW;
+    }
     let by_layout = COMPACT.with(|slot| {
         slot.borrow()
             .and_then(|compact| compact.try_get())
