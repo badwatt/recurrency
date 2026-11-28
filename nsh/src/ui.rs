@@ -512,6 +512,8 @@ pub fn init_modal_host(host: crate::components::dialog::DialogHost) {
 thread_local! {
     /// Where the user came from, for the phone's back button.
     static PREVIOUS_ROUTE: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
+    /// Whether the floating bar is tucked away because the page scrolled down.
+    static BOTTOM_HIDDEN: RefCell<Option<Signal<bool>>> = const { RefCell::new(None) };
 }
 
 /// The phone's back button: closes what is open, else returns to the screen
@@ -948,9 +950,39 @@ fn nav_item(item: Route, route: Signal<Route>) -> impl IntoElement {
 
 /// Draws the floating bar only when it belongs on screen: signed in, on a
 /// phone, and with no full-screen dialog over the page.
+/// The floating bar hides while the page is scrolled down.
+pub fn bottom_hidden_signal() -> Signal<bool> {
+    BOTTOM_HIDDEN.with(|slot| {
+        if let Some(hidden) = *slot.borrow()
+            && hidden.try_get().is_some()
+        {
+            return hidden;
+        }
+        let hidden = signal(false);
+        *slot.borrow_mut() = Some(hidden);
+        hidden
+    })
+}
+
+pub fn bottom_hidden() -> bool {
+    BOTTOM_HIDDEN.with(|slot| {
+        slot.borrow()
+            .and_then(|hidden| hidden.try_get())
+            .unwrap_or(false)
+    })
+}
+
+pub fn set_bottom_hidden(hidden: bool) {
+    let flag = bottom_hidden_signal();
+    if flag.try_get() != Some(hidden) {
+        let _ = flag.try_set(hidden);
+    }
+}
+
 pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) -> AnyElement {
     let visible = move || {
-        crate::ui::compact_active()
+        !bottom_hidden()
+            && crate::ui::compact_active()
             && route.get() != Route::Settings
             && matches!(session.get(), crate::Session::SignedIn(_))
             && !modal_host().active()

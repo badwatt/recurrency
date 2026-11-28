@@ -255,12 +255,10 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let data_key = signal(0_u64);
     effect(move || data_key.set(ui::data_revision()));
     let fab_open = signal(false);
-    let bottom_hidden = signal(false);
     let last_scroll = stored(0.0_f32);
     let page_scroll = element_ref();
     effect(move || {
         let _ = route.get();
-        bottom_hidden.set(false);
         last_scroll.replace(0.0);
         page_scroll.scroll_to_offset(px(0.0), false);
     });
@@ -287,11 +285,11 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                     let max = (event.content_size.height.0 - event.size.height.0).max(0.0);
                     let last = last_scroll.with(|value| *value);
                     if offset >= max - 8.0 {
-                        bottom_hidden.set(false);
+                        ui::set_bottom_hidden(false);
                     } else if offset > last + 6.0 {
-                        bottom_hidden.set(true);
+                        ui::set_bottom_hidden(true);
                     } else if offset < last - 6.0 {
-                        bottom_hidden.set(false);
+                        ui::set_bottom_hidden(false);
                     }
                     last_scroll.replace(offset);
                 })

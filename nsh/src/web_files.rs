@@ -123,6 +123,11 @@ pub fn install_dialog_scroll_memory() {
         if !id.starts_with("dialog-scroll:") {
             return;
         }
+        // A rebuilt body reads as 0 for a moment: that is not the user's
+        // position, so it never overwrites it.
+        if scroller.scroll_top() == 0 {
+            return;
+        }
         if let Some(storage) =
             web_sys::window().and_then(|window| window.local_storage().ok().flatten())
         {
@@ -176,7 +181,7 @@ fn apply_saved_dialog_scrolls() {
 /// user left it once the new DOM exists.
 pub fn restore_dialog_scrolls() {
     apply_saved_dialog_scrolls();
-    for delay in [16] {
+    for delay in [16, 120] {
         let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
         if let Some(window) = web_sys::window() {
             let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
