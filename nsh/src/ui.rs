@@ -861,6 +861,29 @@ fn nav_item(item: Route, route: Signal<Route>) -> impl IntoElement {
         )
 }
 
+/// Draws the floating bar only when it belongs on screen: signed in, on a
+/// phone, and with no full-screen dialog over the page.
+pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) -> AnyElement {
+    let visible = move || {
+        crate::ui::compact_active()
+            && route.get() != Route::Settings
+            && matches!(session.get(), crate::Session::SignedIn(_))
+            && !modal_host().active()
+    };
+    when(visible, move || {
+        view()
+            .absolute()
+            .left(px(0.0))
+            .right(px(0.0))
+            .bottom(px(0.0))
+            .z_index(300)
+            .child(bottom_bar(route))
+            .into_element()
+    })
+    .otherwise(|| view().h(px(0.0)).into_element())
+    .into_element()
+}
+
 pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
     // A floating pill: inset from the edges and lifted off the content, so the
     // page reads as one surface instead of a bar cut out of it.
@@ -875,7 +898,7 @@ pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
             .rounded(px(20.0))
             .border(px(1.0))
             .border_color(move || theme().border.opacity(0.7))
-            .bg(move || theme().card.opacity(0.94))
+            .bg(move || theme().card)
             .shadow([BoxShadow {
                 offset_y: px(10.0),
                 blur: px(28.0),

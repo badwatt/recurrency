@@ -152,15 +152,25 @@ pub fn App() -> impl IntoElement {
         spawn(async move { session.set(auth::restore_session().await) });
     }
 
-    when(
-        move || matches!(session.get(), Session::SignedIn(_)),
-        move || app_shell(route, session),
-    )
-    .otherwise(move || match session.get() {
-        Session::Loading => loading_screen(),
-        _ => login::login_screen(session).into_element(),
-    })
-    .into_element()
+    // The bar lives at the root, after every screen: nothing the pages draw
+    // can cover it.
+    view()
+        .relative()
+        .flex_1()
+        .w_full()
+        .flex_col()
+        .child(
+            when(
+                move || matches!(session.get(), Session::SignedIn(_)),
+                move || app_shell(route, session),
+            )
+            .otherwise(move || match session.get() {
+                Session::Loading => loading_screen(),
+                _ => login::login_screen(session).into_element(),
+            }),
+        )
+        .child(ui::bottom_bar_host(route, session))
+        .into_element()
 }
 
 fn loading_screen() -> AnyElement {
@@ -494,28 +504,6 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                         ],
                     )
                     .into_element()
-                },
-            )
-            .otherwise(|| view().h(px(0.0))),
-        )
-        .child(
-            when(
-                // A full-screen dialog covers the bar: it is its own screen.
-                move || {
-                    compact.get()
-                        && !bottom_hidden.get()
-                        && route.get() != Route::Settings
-                        && !modal.active()
-                },
-                move || {
-                    view()
-                        .absolute()
-                        .left(px(0.0))
-                        .right(px(0.0))
-                        .bottom(px(0.0))
-                        .z_index(90)
-                        .child(ui::bottom_bar(route))
-                        .into_element()
                 },
             )
             .otherwise(|| view().h(px(0.0))),
