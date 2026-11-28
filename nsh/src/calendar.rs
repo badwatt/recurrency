@@ -1022,70 +1022,70 @@ fn day_cell(
                 theme().muted.opacity(0.15)
             }
         })
+        // The handler goes on the cell itself: a `when` here would only
+        // style it and the press would never arrive.
+        .cursor_pointer()
+        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
+        .on_press(move || {
+            let Some(date) = cell_date else { return };
+            if entries().is_empty() {
+                crate::ui::create_subscription(Some(date));
+            } else {
+                open_day_dialog(
+                    date,
+                    data,
+                    press_currency_1.clone(),
+                    today,
+                    day_modal,
+                    press_server_1.clone(),
+                    press_token_1.clone(),
+                    subscriptions,
+                );
+            }
+        })
         .when(day.is_some(), move |cell| {
-            cell.cursor_pointer()
-                .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
-                .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
-                .on_press(move || {
-                    let Some(date) = cell_date else { return };
-                    if entries().is_empty() {
-                        crate::ui::create_subscription(Some(date));
-                    } else {
-                        open_day_dialog(
-                            date,
-                            data,
-                            press_currency_1.clone(),
-                            today,
-                            day_modal,
-                            press_server_1.clone(),
-                            press_token_1.clone(),
-                            subscriptions,
-                        );
-                    }
-                })
-                .child(
-                    view()
-                        .w_full()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .cursor_pointer()
-                        .on_press(move || {
-                            let Some(date) = cell_date else { return };
-                            if entries().is_empty() {
-                                crate::ui::create_subscription(Some(date));
-                            } else {
-                                open_day_dialog(
-                                    date,
-                                    data,
-                                    press_currency_2.clone(),
-                                    today,
-                                    day_modal,
-                                    press_server_2.clone(),
-                                    press_token_2.clone(),
-                                    subscriptions,
-                                );
-                            }
-                        })
-                        .child(
-                            view()
-                                .h(px(28.0))
-                                .w(px(28.0))
-                                .mb(px(4.0))
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(999.0))
-                                .bg(move || {
-                                    if is_today {
-                                        theme().primary
-                                    } else {
-                                        theme().card.opacity(0.0)
-                                    }
-                                })
-                                .child(
-                                    text(move || {
-                                        day.map_or_else(String::new, |day| day.to_string())
-                                    })
+            cell.child(
+                view()
+                    .w_full()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .cursor_pointer()
+                    .on_press(move || {
+                        let Some(date) = cell_date else { return };
+                        if entries().is_empty() {
+                            crate::ui::create_subscription(Some(date));
+                        } else {
+                            open_day_dialog(
+                                date,
+                                data,
+                                press_currency_2.clone(),
+                                today,
+                                day_modal,
+                                press_server_2.clone(),
+                                press_token_2.clone(),
+                                subscriptions,
+                            );
+                        }
+                    })
+                    .child(
+                        view()
+                            .h(px(28.0))
+                            .w(px(28.0))
+                            .mb(px(4.0))
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(999.0))
+                            .bg(move || {
+                                if is_today {
+                                    theme().primary
+                                } else {
+                                    theme().card.opacity(0.0)
+                                }
+                            })
+                            .child(
+                                text(move || day.map_or_else(String::new, |day| day.to_string()))
                                     .text_size(px(14.0))
                                     .line_height(px(20.0))
                                     .font_weight(if is_today {
@@ -1100,104 +1100,104 @@ fn day_cell(
                                             theme().foreground
                                         }
                                     }),
-                                ),
-                        )
-                        .child(
-                            button()
-                                .cursor_pointer()
-                                .opacity(move || if hovered.get() { 1.0_f32 } else { 0.0_f32 })
-                                .h(px(16.0))
-                                .w(px(16.0))
+                            ),
+                    )
+                    .child(
+                        button()
+                            .cursor_pointer()
+                            .opacity(move || if hovered.get() { 1.0_f32 } else { 0.0_f32 })
+                            .h(px(16.0))
+                            .w(px(16.0))
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(4.0))
+                            .accessibility_label("Add subscription on this day")
+                            .on_press(move || {
+                                if let Some(date) = cell_date {
+                                    crate::ui::create_subscription(Some(date));
+                                }
+                            })
+                            .child(
+                                image(asset!("icons/plus.svg"))
+                                    .size(px(11.0))
+                                    .tint_color(move || theme().muted_foreground),
+                            ),
+                    ),
+            )
+            .child(
+                view()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(each(
+                        truncated,
+                        |entry| entry.key.clone(),
+                        move |entry, _| {
+                            let entry = entry.get();
+                            let amount = format_currency(
+                                data.get()
+                                    .unwrap_or_default()
+                                    .rates
+                                    .convert(entry.amount, &entry.currency),
+                                &currency,
+                            );
+                            view()
+                                .w_full()
+                                .h(px(20.0))
+                                .flex_row()
                                 .items_center()
-                                .justify_center()
+                                .justify_between()
+                                .gap(px(4.0))
+                                .px(px(4.0))
+                                .py(px(2.0))
                                 .rounded(px(4.0))
-                                .accessibility_label("Add subscription on this day")
-                                .on_press(move || {
-                                    if let Some(date) = cell_date {
-                                        crate::ui::create_subscription(Some(date));
-                                    }
-                                })
+                                .bg(move || theme().primary.opacity(0.1))
                                 .child(
-                                    image(asset!("icons/plus.svg"))
-                                        .size(px(11.0))
-                                        .tint_color(move || theme().muted_foreground),
-                                ),
-                        ),
-                )
-                .child(
-                    view()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .child(each(
-                            truncated,
-                            |entry| entry.key.clone(),
-                            move |entry, _| {
-                                let entry = entry.get();
-                                let amount = format_currency(
-                                    data.get()
-                                        .unwrap_or_default()
-                                        .rates
-                                        .convert(entry.amount, &entry.currency),
-                                    &currency,
-                                );
-                                view()
-                                    .w_full()
-                                    .h(px(20.0))
-                                    .flex_row()
-                                    .items_center()
-                                    .justify_between()
-                                    .gap(px(4.0))
-                                    .px(px(4.0))
-                                    .py(px(2.0))
-                                    .rounded(px(4.0))
-                                    .bg(move || theme().primary.opacity(0.1))
-                                    .child(
-                                        view()
-                                            .flex_row()
-                                            .items_center()
-                                            .gap(px(4.0))
-                                            .min_w(px(0.0))
-                                            .child(
-                                                image(asset!("icons/card.svg"))
-                                                    .size(px(16.0))
-                                                    .tint_color(move || theme().muted_foreground),
-                                            )
-                                            .child(
-                                                text(entry.name)
-                                                    .text_size(px(12.0))
-                                                    .line_height(px(16.0))
-                                                    .text_color(move || theme().foreground)
-                                                    .number_of_lines(1),
-                                            ),
-                                    )
-                                    .child(
-                                        text(move || {
-                                            if crate::ui::privacy_active() {
-                                                "••••".to_string()
-                                            } else {
-                                                amount.clone()
-                                            }
-                                        })
-                                        .text_size(px(12.0))
-                                        .line_height(px(16.0))
-                                        .font_family(design::MONO)
-                                        .text_color(move || theme().muted_foreground),
-                                    )
+                                    view()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .min_w(px(0.0))
+                                        .child(
+                                            image(asset!("icons/card.svg"))
+                                                .size(px(16.0))
+                                                .tint_color(move || theme().muted_foreground),
+                                        )
+                                        .child(
+                                            text(entry.name)
+                                                .text_size(px(12.0))
+                                                .line_height(px(16.0))
+                                                .text_color(move || theme().foreground)
+                                                .number_of_lines(1),
+                                        ),
+                                )
+                                .child(
+                                    text(move || {
+                                        if crate::ui::privacy_active() {
+                                            "••••".to_string()
+                                        } else {
+                                            amount.clone()
+                                        }
+                                    })
+                                    .text_size(px(12.0))
+                                    .line_height(px(16.0))
+                                    .font_family(design::MONO)
+                                    .text_color(move || theme().muted_foreground),
+                                )
+                        },
+                    ))
+                    .child(
+                        when(
+                            move || entries().len() > 3,
+                            move || {
+                                text(format!("+{} more", entries().len().saturating_sub(3)))
+                                    .text_size(px(9.0))
+                                    .line_height(px(16.0))
+                                    .text_color(move || theme().muted_foreground)
                             },
-                        ))
-                        .child(
-                            when(
-                                move || entries().len() > 3,
-                                move || {
-                                    text(format!("+{} more", entries().len().saturating_sub(3)))
-                                        .text_size(px(9.0))
-                                        .line_height(px(16.0))
-                                        .text_color(move || theme().muted_foreground)
-                                },
-                            )
-                            .otherwise(|| view().h(px(0.0))),
-                        ),
-                )
+                        )
+                        .otherwise(|| view().h(px(0.0))),
+                    ),
+            )
         })
 }
 

@@ -38,8 +38,22 @@ thread_local! {
     static SELECT_COUNTER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+thread_local! {
+    /// The shell's owner: a form opened from anywhere makes its signals here,
+    /// so they live as long as the shell instead of dying with the button.
+    static SHELL_OWNER: RefCell<Option<Owner>> = const { RefCell::new(None) };
+}
+
+pub fn init_shell_owner(owner: Owner) {
+    SHELL_OWNER.with(|slot| *slot.borrow_mut() = Some(owner));
+}
+
 fn run_dialog(create: impl FnOnce()) {
-    Owner::detached().run(create);
+    let owner = SHELL_OWNER.with(|slot| *slot.borrow());
+    match owner {
+        Some(owner) if owner.is_live() => owner.run(create),
+        _ => Owner::detached().run(create),
+    }
 }
 
 thread_local! {

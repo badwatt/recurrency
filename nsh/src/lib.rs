@@ -207,6 +207,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let auth_signal = signal(auth);
     let compact = ui::compact_signal();
     ui::init_compact(compact);
+    ui::init_shell_owner(nsh_core::element::Owner::current());
     ui::init_selects();
     let modal = ui::ModalHost::new();
     ui::init_modal_host(modal);
