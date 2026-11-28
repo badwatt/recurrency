@@ -272,12 +272,21 @@ fn search_body(
     let compact = crate::ui::compact_active();
     let body = view()
         .w_full()
-        .when(compact, |body| {
-            body.h_full().pb(px(20.0)).flex_col_reverse()
-        })
-        .when(!compact, |body| body.flex_col())
+        .when(compact, |body| body.h_full().pb(px(20.0)))
+        .flex_col()
         .p(if compact { px(16.0) } else { px(24.0) })
         .gap(px(16.0))
+        // On a phone with nothing found yet, the field waits at the bottom
+        // where the thumb is; the results take the space above it.
+        .child(view().w_full().h(px(0.0)).when(compact, |spacer| {
+            spacer.flex_grow(move || {
+                if results.get().is_empty() && error.get().is_empty() && !loading.get() {
+                    1.0_f32
+                } else {
+                    0.0_f32
+                }
+            })
+        }))
         .child(
             view()
                 .w_full()
