@@ -19,8 +19,15 @@ component library are compared against the same demo account in both apps.
 
 ```sh
 nsh check nsh
-nsh run nsh
+nsh run nsh                 # native host
+nsh package nsh --target web --out target/nsh-web   # web build
 ```
+
+The web *development* host (`nsh run nsh --target web`) needs the app's wasm
+linked with `--emit-relocs`; with nsh 0.7 and the Nix toolchain it fails with
+`the web runtime has no linking section`. Use `nsh package --target web` and
+serve the result (the packaged build links fine), or run the native host until
+that is solved upstream.
 
 Linux needs GTK 4.14+, WebKitGTK 6.0 and GStreamer; the repository dev shell now
 provides their development packages. The `nsh` CLI itself is installed separately
