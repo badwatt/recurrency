@@ -6,10 +6,15 @@ own buttons, inputs, cards, dialogs or selects.
 
 ```
 components/
+├── icons.rs     the Lucide vocabulary: which glyph means what
 ├── atoms/       smallest styled primitives
 ├── molecules/   atoms composed into one interaction
 └── organisms/   complete surfaces and flows
 ```
+
+Icons come from `nsh-icon` (`nsh-icon-lucide` set) through `components::icons`:
+screens use `nsh_icon::icon(Lucide::…)` or `AppIcons::get(name)` for the glyph an
+account or category stores, never a loose SVG asset.
 
 ## Atoms — `components/atoms/`
 
@@ -57,6 +62,7 @@ components/
 | `billing_schedule` | interval/unit, weekly, monthly, yearly and day schedule; `Monthly` mode for debts |
 | `confirm` | destructive confirmation row and dialog |
 | `dialog` + `ModalHost` | one shell for every form and destructive flow |
+| `ui::dialog_actions` / `ui::footer_layout` | dialog footers: stacked and full width on phones (action on top, cancel below), side by side on wide screens |
 | `dropdown_menu` | labelled action menu |
 | `fab_menu` | mobile quick-action menu |
 | `filter_menu` | filter trigger, active count and popover |
