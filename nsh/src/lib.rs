@@ -141,11 +141,15 @@ pub fn App() -> impl IntoElement {
     // Android's back button: the app handles it while there is somewhere to go.
     nsh_core::element::on_back_press(ui::go_back);
     let _ = ui::compact_signal();
-    let _ = ui::bottom_hidden_signal();
+
     let _ = ui::dialog_version();
     let _ = ui::create_tick();
     ui::init_logo_modal();
     let route = signal(ui::stored_route());
+    // The bar slides away while the page scrolls down: the shell writes it,
+    // the root draws it.
+    let bar_hidden = signal(false);
+    ui::init_bar_hidden(bar_hidden);
     ui::init_route(route);
     effect(move || ui::persist_route(route.get()));
     let stored = auth::has_stored_session();
@@ -175,7 +179,7 @@ pub fn App() -> impl IntoElement {
                 _ => login::login_screen(session).into_element(),
             }),
         )
-        .child(ui::bottom_bar_host(route, session))
+        .child(ui::bottom_bar_host(route, session, bar_hidden))
         .into_element()
 }
 

@@ -979,9 +979,18 @@ pub fn set_bottom_hidden(hidden: bool) {
     }
 }
 
-pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) -> AnyElement {
+/// The bar's state lives at the app root (it outlives the shells).
+pub fn init_bar_hidden(hidden: Signal<bool>) {
+    BOTTOM_HIDDEN.with(|slot| *slot.borrow_mut() = Some(hidden));
+}
+
+pub fn bottom_bar_host(
+    route: Signal<Route>,
+    session: Signal<crate::Session>,
+    bar_hidden: Signal<bool>,
+) -> AnyElement {
     let visible = move || {
-        !bottom_hidden()
+        !bar_hidden.get()
             && crate::ui::compact_active()
             && route.get() != Route::Settings
             && matches!(session.get(), crate::Session::SignedIn(_))
