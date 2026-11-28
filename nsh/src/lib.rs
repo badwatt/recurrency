@@ -135,6 +135,9 @@ pub fn App() -> impl IntoElement {
     crate::theme::apply(&crate::theme::saved());
     crate::format::init_date_format();
     ui::init_privacy();
+    ui::init_shell_owner(nsh_core::element::Owner::current());
+    // Android's back button: the app handles it while there is somewhere to go.
+    nsh_core::element::on_back_press(ui::go_back);
     let _ = ui::compact_signal();
     let _ = ui::dialog_version();
     let _ = ui::create_tick();
@@ -217,7 +220,6 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let creator_auth = auth.clone();
     let auth_signal = signal(auth);
     let compact = ui::compact_signal();
-    ui::init_shell_owner(nsh_core::element::Owner::current());
     ui::init_selects();
     let modal = ui::modal_host();
     ui::init_modal_host(modal);

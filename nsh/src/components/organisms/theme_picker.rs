@@ -416,13 +416,15 @@ pub fn theme_fullscreen() -> AnyElement {
                         .items_center()
                         .justify_center()
                         .rounded(px(8.0))
-                        .bg(move || theme().primary)
+                        .border(px(1.0))
+                        .border_color(move || theme().border)
+                        .bg(move || theme().card)
                         .on_press(crate::ui::close_menu)
                         .child(
                             text("Close")
                                 .text_size(px(14.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(move || theme().primary_foreground),
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(move || theme().foreground),
                         ),
                 ),
         )

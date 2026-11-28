@@ -32,24 +32,30 @@ fn days_in_month(date: NaiveDate) -> u32 {
 
 fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyElement {
     let picking = signal(false);
-    let cells = move || {
+    // The six weeks the panel shows, as dates: `each` rebuilds them when the
+    // month changes, so a day picked after the arrows is that month's day.
+    let dates = move || {
         let first = month.get();
-        let selected = parse_date(&value.get());
-        let today = Local::now().date_naive();
         let leading = if crate::format::week_starts_sunday() {
             first.weekday().num_days_from_sunday() as i64
         } else {
             first.weekday().num_days_from_monday() as i64
         };
-        // Six weeks always: the weeks before and after the month show their
-        // own days, so a date outside it can still be picked.
         let start = first - chrono::Duration::days(leading);
         (0..42)
-            .map(|index| {
-                let date = start + chrono::Duration::days(index);
-                let in_month = date.month() == first.month() && date.year() == first.year();
-                let is_selected = selected == Some(date);
-                let is_today = date == today;
+            .map(|index| start + chrono::Duration::days(index))
+            .collect::<Vec<_>>()
+    };
+    let day_cells = move || {
+        let shown = month.get();
+        each(
+            dates,
+            |date| date.to_string(),
+            move |date, _| {
+                let date = date.get();
+                let in_month = date.month() == shown.month() && date.year() == shown.year();
+                let is_selected = parse_date(&value.get()) == Some(date);
+                let is_today = date == Local::now().date_naive();
                 button()
                     .cursor_pointer()
                     .h(px(32.0))
@@ -89,8 +95,8 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                             }),
                     )
                     .into_element()
-            })
-            .collect::<Vec<_>>()
+            },
+        )
     };
     let month_grid = move || {
         view()
@@ -298,7 +304,7 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                         .grid()
                         .grid_template_columns(SharedString::from("repeat(7, minmax(0, 1fr))"))
                         .gap(px(1.0))
-                        .children(cells()),
+                        .child(day_cells()),
                 )
                 .into_element()
         }))

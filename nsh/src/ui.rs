@@ -506,6 +506,50 @@ pub fn init_modal_host(host: crate::components::dialog::DialogHost) {
     MODAL_HOST.with(|slot| *slot.borrow_mut() = Some(host));
 }
 
+thread_local! {
+    /// Where the user came from, for the phone's back button.
+    static PREVIOUS_ROUTE: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
+}
+
+/// The phone's back button: closes what is open, else returns to the screen
+/// the user came from (Dashboard when there is none). False lets the system
+/// leave the app.
+pub fn go_back() -> bool {
+    if menu_open() {
+        close_menu();
+        return true;
+    }
+    if logo_modal_active() {
+        close_logo_modal();
+        return true;
+    }
+    if notifications_open() {
+        close_notifications();
+        return true;
+    }
+    if ai_chat_open() {
+        close_ai_chat();
+        return true;
+    }
+    let Some(current) = ROUTE.with(|slot| *slot.borrow()) else {
+        return false;
+    };
+    if modal_host().active() {
+        modal_host().close();
+        return true;
+    }
+    let here = current.get();
+    if here != Route::Dashboard {
+        let previous = PREVIOUS_ROUTE.with(std::cell::Cell::get);
+        let target = previous
+            .filter(|route| *route != here)
+            .unwrap_or(Route::Dashboard);
+        navigate(target);
+        return true;
+    }
+    false
+}
+
 pub fn navigate(route: Route) {
     // A menu or dialog left open would keep building the page it came from:
     // its signals die with the route and reading them panics.
@@ -517,6 +561,10 @@ pub fn navigate(route: Route) {
     });
     ROUTE.with(|slot| {
         if let Some(current) = *slot.borrow() {
+            let here = current.get();
+            if here != route {
+                PREVIOUS_ROUTE.with(|previous| previous.set(Some(here)));
+            }
             current.set(route);
         }
     });
@@ -869,6 +917,10 @@ pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) ->
             && route.get() != Route::Settings
             && matches!(session.get(), crate::Session::SignedIn(_))
             && !modal_host().active()
+            && !menu_open()
+            && !logo_modal_active()
+            && !ai_chat_open()
+            && !notifications_open()
     };
     when(visible, move || {
         view()
