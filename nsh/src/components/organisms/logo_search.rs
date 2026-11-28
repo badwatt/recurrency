@@ -269,11 +269,15 @@ fn search_body(
             loading.set(false);
         });
     };
-    view()
+    let compact = crate::ui::compact_active();
+    let body = view()
         .w_full()
-        .p(px(24.0))
+        .when(compact, |body| {
+            body.h_full().pb(px(20.0)).flex_col_reverse()
+        })
+        .when(!compact, |body| body.flex_col())
+        .p(if compact { px(16.0) } else { px(24.0) })
         .gap(px(16.0))
-        .flex_col()
         .child(
             view()
                 .w_full()
@@ -373,6 +377,9 @@ fn search_body(
                 move || {
                     view()
                         .w_full()
+                        .when(crate::ui::compact_active(), |area| {
+                            area.flex_grow(1.0).basis(px(0.0)).min_h(px(0.0))
+                        })
                         .grid()
                         .grid_template_columns(SharedString::from("repeat(4, minmax(0, 1fr))"))
                         .gap(px(12.0))
@@ -482,8 +489,8 @@ fn search_body(
                 },
             )
             .otherwise(|| view().h(px(0.0)).into_element()),
-        )
-        .into_element()
+        );
+    body.into_element()
 }
 
 #[cfg(test)]
