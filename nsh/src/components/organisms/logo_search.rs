@@ -147,7 +147,7 @@ pub fn logo_search(
                                         },
                                     )
                                     .otherwise(|| {
-                                        image(asset!("icons/tag.svg"))
+                                        nsh_icon::icon(crate::components::icons::Lucide::Tag)
                                             .size(px(18.0))
                                             .tint_color(move || theme().muted_foreground)
                                             .into_element()

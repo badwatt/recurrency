@@ -32,7 +32,7 @@ pub fn optional_date(
                         .bg(move || theme().primary.opacity(0.05))
                         .on_press(move || value.set(Local::now().date_naive().to_string()))
                         .child(
-                            image(asset!("icons/plus.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                 .size(px(13.0))
                                 .tint_color(move || theme().primary),
                         )

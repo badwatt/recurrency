@@ -319,7 +319,7 @@ fn header(on_add: impl Fn() + 'static, compact: Signal<bool>) -> impl IntoElemen
             .gap(px(8.0))
             .child(shared_button(
                 ButtonProps::new("Add Transaction")
-                    .icon(asset!("icons/plus.svg"))
+                    .icon(crate::components::icons::Lucide::Plus)
                     .min_width(155.0)
                     .on_press(on_add),
             ))
@@ -832,7 +832,7 @@ fn toolbar(
                 ],
             ))
             .child(crate::components::button::icon_button(
-                asset!("icons/square.svg"),
+                crate::components::icons::Lucide::SquareDashed,
                 "Enter selection mode",
                 false,
                 open_bulk,
@@ -887,12 +887,12 @@ fn content(
     let empty = move || data.get().unwrap_or_default().transactions.is_empty();
     when(empty, move || {
         empty_state(
-            asset!("icons/transactions.svg"),
+            crate::components::icons::Lucide::ArrowLeftRight,
             "No transactions yet",
             "Add your first one-time expense",
             shared_button(
                 ButtonProps::new("Add Transaction")
-                    .icon(asset!("icons/plus.svg"))
+                    .icon(crate::components::icons::Lucide::Plus)
                     .min_width(113.0)
                     .on_press(move || crate::ui::create_transaction(None)),
             )
@@ -1131,7 +1131,7 @@ fn grid_card(
                                     .into_element()
                             })
                             .otherwise(|| {
-                                image(asset!("icons/receipt.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Receipt)
                                     .size(px(18.0))
                                     .tint_color(move || theme().muted_foreground)
                                     .into_element()
@@ -1171,9 +1171,11 @@ fn grid_card(
                                     rgb(crate::theme::parse_hex(&accent_badge)).opacity(0.13)
                                 })
                                 .child(
-                                    image(asset!("icons/card.svg")).size(px(14.0)).tint_color(
-                                        move || rgb(crate::theme::parse_hex(&accent_icon)),
-                                    ),
+                                    nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
+                                        .size(px(14.0))
+                                        .tint_color(move || {
+                                            rgb(crate::theme::parse_hex(&accent_icon))
+                                        }),
                                 )
                                 .child(text(account).text_size(px(11.0)).text_color(move || {
                                     rgb(crate::theme::parse_hex(&accent_text))
@@ -1292,7 +1294,7 @@ fn row(
                                     .into_element()
                             })
                             .otherwise(|| {
-                                image(asset!("icons/receipt.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Receipt)
                                     .size(px(16.0))
                                     .tint_color(move || theme().muted_foreground)
                                     .into_element()
@@ -1330,9 +1332,11 @@ fn row(
                                     rgb(crate::theme::parse_hex(&accent_badge)).opacity(0.13)
                                 })
                                 .child(
-                                    image(asset!("icons/card.svg")).size(px(16.0)).tint_color(
-                                        move || rgb(crate::theme::parse_hex(&accent_icon)),
-                                    ),
+                                    nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
+                                        .size(px(16.0))
+                                        .tint_color(move || {
+                                            rgb(crate::theme::parse_hex(&accent_icon))
+                                        }),
                                 )
                                 .child(text(account).text_size(px(12.0)).text_color(move || {
                                     rgb(crate::theme::parse_hex(&accent_text))
@@ -1706,19 +1710,19 @@ fn transaction_actions(
             .flex_row()
             .gap(px(4.0))
             .child(ui::row_icon_button_labeled(
-                asset!("icons/notes.svg"),
+                crate::components::icons::Lucide::NotebookPen,
                 "Notes",
                 false,
                 open_notes,
             ))
             .child(ui::row_icon_button_labeled(
-                asset!("icons/pencil.svg"),
+                crate::components::icons::Lucide::Pencil,
                 "Edit transaction",
                 false,
                 edit,
             ))
             .child(ui::row_icon_button_labeled(
-                asset!("icons/trash.svg"),
+                crate::components::icons::Lucide::Trash,
                 "Delete transaction",
                 true,
                 move || {

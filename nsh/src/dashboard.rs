@@ -262,7 +262,7 @@ fn actions(
                 .gap(px(6.0))
                 .on_press(move || crate::money::open_money_add(auth.clone(), modal))
                 .child(
-                    image(asset!("icons/plus.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::Plus)
                         .size(px(14.0))
                         .tint_color(move || theme().primary_foreground),
                 )
@@ -687,7 +687,7 @@ fn upcoming_row(
                                     .into_element()
                             })
                             .otherwise(|| {
-                                image(asset!("icons/receipt.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Receipt)
                                     .size(px(16.0))
                                     .tint_color(move || theme().muted_foreground)
                                     .into_element()
@@ -1013,7 +1013,7 @@ fn account_row(
                 .rounded(px(8.0))
                 .bg(move || rgba((crate::theme::parse_hex(&color_bg) << 8) | 0x20))
                 .child(
-                    image(asset!("icons/card.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                         .size(px(16.0))
                         .tint_color(move || rgb(crate::theme::parse_hex(&color_icon))),
                 ),

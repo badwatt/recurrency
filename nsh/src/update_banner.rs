@@ -106,7 +106,7 @@ pub fn update_banner() -> AnyElement {
                             .rounded(px(8.0))
                             .bg(move || theme().primary.opacity(0.15))
                             .child(
-                                image(asset!("icons/download.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Download)
                                     .size(px(18.0))
                                     .tint_color(move || theme().primary),
                             ),
@@ -187,7 +187,7 @@ pub fn update_banner() -> AnyElement {
                                 dismissed.set(true);
                             })
                             .child(
-                                image(asset!("icons/x.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::X)
                                     .size(px(13.0))
                                     .tint_color(move || theme().muted_foreground),
                             ),

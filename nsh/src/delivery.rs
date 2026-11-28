@@ -205,19 +205,19 @@ fn load_from(
     enabled.set(channel.is_some_and(|channel| channel.enabled));
 }
 
-fn provider_icon(id: &str) -> ImageAsset {
+fn provider_icon(id: &str) -> crate::components::icons::Icon {
     match id {
-        "email" => asset!("icons/mail.svg"),
-        "ntfy" => asset!("icons/bell.svg"),
-        "telegram" => asset!("icons/send.svg"),
-        "discord" => asset!("icons/gamepad.svg"),
-        "gotify" => asset!("icons/bell.svg"),
-        "webhook" => asset!("icons/webhook.svg"),
-        "slack" => asset!("icons/hash.svg"),
-        "mattermost" => asset!("icons/bot.svg"),
-        "pushover" => asset!("icons/smartphone.svg"),
-        "pushplus" => asset!("icons/plus.svg"),
-        _ => asset!("icons/server.svg"),
+        "email" => crate::components::icons::Lucide::Mail,
+        "ntfy" => crate::components::icons::Lucide::Bell,
+        "telegram" => crate::components::icons::Lucide::Send,
+        "discord" => crate::components::icons::Lucide::Gamepad2,
+        "gotify" => crate::components::icons::Lucide::Bell,
+        "webhook" => crate::components::icons::Lucide::Webhook,
+        "slack" => crate::components::icons::Lucide::Hash,
+        "mattermost" => crate::components::icons::Lucide::Bot,
+        "pushover" => crate::components::icons::Lucide::Smartphone,
+        "pushplus" => crate::components::icons::Lucide::Plus,
+        _ => crate::components::icons::Lucide::Server,
     }
 }
 

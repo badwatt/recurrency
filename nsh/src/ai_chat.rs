@@ -260,7 +260,7 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                                         .rounded(px(5.0))
                                         .on_press(close)
                                         .child(
-                                            image(asset!("icons/x.svg"))
+                                            nsh_icon::icon(crate::components::icons::Lucide::X)
                                                 .size(px(14.0))
                                                 .tint_color(move || theme().muted_foreground),
                                         ),
@@ -313,7 +313,7 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                                         "Voice note"
                                     })
                                     .variant(crate::components::button::ButtonVariant::Outline)
-                                    .icon(asset!("icons/mic.svg"))
+                                    .icon(crate::components::icons::Lucide::Mic)
                                     .disabled(transcribing.get())
                                     .on_press(move || voice_press()),
                                 ))

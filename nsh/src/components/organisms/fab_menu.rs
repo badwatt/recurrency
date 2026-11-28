@@ -11,12 +11,16 @@ use std::rc::Rc;
 #[derive(Clone)]
 pub struct FabAction {
     pub label: String,
-    pub icon: ImageAsset,
+    pub icon: crate::components::icons::Icon,
     pub on_press: Rc<dyn Fn()>,
 }
 
 impl FabAction {
-    pub fn new(label: impl Into<String>, icon: ImageAsset, on_press: impl Fn() + 'static) -> Self {
+    pub fn new(
+        label: impl Into<String>,
+        icon: crate::components::icons::Icon,
+        on_press: impl Fn() + 'static,
+    ) -> Self {
         Self {
             label: label.into(),
             icon,
@@ -71,10 +75,10 @@ pub fn fab_menu(_open: Signal<bool>, actions: Vec<FabAction>) -> impl IntoElemen
                     crate::ui::open_menu(crate::ui::MenuPlacement::BottomRight, build);
                 })
                 .child(
-                    image(asset!("icons/plus.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::Plus)
                         .size(px(22.0))
                         .pointer_events(PointerEvents::None)
-                        .tint_color(move || theme().primary_foreground),
+                        .text_color(move || theme().primary_foreground),
                 ),
         )
 }

@@ -59,7 +59,7 @@ pub fn filter_menu(
                     );
                 })
                 .child(
-                    image(asset!("icons/filter.svg"))
+                    image(crate::components::icons::Lucide::Funnel)
                         .size(px(18.0))
                         .pointer_events(PointerEvents::None)
                         .tint_color(move || {

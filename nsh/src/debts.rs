@@ -609,7 +609,7 @@ fn header(on_add: impl Fn() + 'static, compact: Signal<bool>) -> impl IntoElemen
             .gap(px(8.0))
             .child(shared_button(
                 ButtonProps::new("Add Debt")
-                    .icon(asset!("icons/plus.svg"))
+                    .icon(crate::components::icons::Lucide::Plus)
                     .min_width(113.0)
                     .on_press(on_add),
             ))
@@ -1344,7 +1344,7 @@ fn toolbar(
             ],
         ))
         .child(crate::components::button::icon_button(
-            asset!("icons/square.svg"),
+            crate::components::icons::Lucide::SquareDashed,
             "Enter selection mode",
             false,
             open_bulk,
@@ -1377,12 +1377,12 @@ fn content(
             when(empty, move || {
                 let open_form = open_form.clone();
                 empty_state(
-                    asset!("icons/debts.svg"),
+                    crate::components::icons::Lucide::HandCoins,
                     "No debts yet",
                     "Add a manual debt or let an automatic debt pay itself month by month.",
                     shared_button(
                         ButtonProps::new("Add Debt")
-                            .icon(asset!("icons/plus.svg"))
+                            .icon(crate::components::icons::Lucide::Plus)
                             .min_width(113.0)
                             .on_press(move || open_form()),
                     )
@@ -1536,7 +1536,7 @@ fn card(
                                 .rounded(px(8.0))
                                 .bg(move || rgba((parse_hex(&color_bg) << 8) | 0x24))
                                 .child(
-                                    image(asset!("icons/debts.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::HandCoins)
                                         .size(px(17.0))
                                         .tint_color(move || rgb(parse_hex(&color_text))),
                                 ),
@@ -1784,7 +1784,7 @@ fn card_actions(
             .child(ui::action_button("Edit", false, edit))
             .child(ui::action_button("History", false, history.clone()))
             .child(ui::mini_icon_button(
-                asset!("icons/trash.svg"),
+                crate::components::icons::Lucide::Trash,
                 true,
                 move || {
                     confirm.set(Some(id));

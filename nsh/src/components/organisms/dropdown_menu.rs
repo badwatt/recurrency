@@ -23,7 +23,7 @@ impl MenuAction {
 
 pub fn dropdown_menu(
     label: &'static str,
-    icon: Option<ImageAsset>,
+    icon: Option<crate::components::icons::Icon>,
     actions: Vec<MenuAction>,
 ) -> impl IntoElement {
     let actions = Rc::new(actions);
@@ -76,9 +76,9 @@ pub fn dropdown_menu(
             );
         })
         .child(
-            image(icon.unwrap_or_else(|| asset!("icons/download.svg")))
+            nsh_icon::icon(icon.unwrap_or(crate::components::icons::Lucide::Download))
                 .size(px(15.0))
-                .tint_color(move || nsh_base::theme().muted_foreground),
+                .text_color(move || nsh_base::theme().muted_foreground),
         )
         .child(
             text(label)
@@ -87,9 +87,9 @@ pub fn dropdown_menu(
                 .text_color(move || nsh_base::theme().foreground),
         )
         .child(
-            image(asset!("icons/chevron-down.svg"))
+            nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                 .size(px(13.0))
-                .tint_color(move || nsh_base::theme().muted_foreground),
+                .text_color(move || nsh_base::theme().muted_foreground),
         )
 }
 

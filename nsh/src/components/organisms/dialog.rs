@@ -258,7 +258,7 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                                 .accessibility_label("Close dialog")
                                 .on_press(move || close())
                                 .child(
-                                    image(asset!("icons/x.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::X)
                                         .size(px(18.0))
                                         .tint_color(move || nsh_base::theme().muted_foreground),
                                 ),

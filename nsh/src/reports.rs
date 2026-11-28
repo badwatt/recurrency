@@ -163,7 +163,7 @@ fn content(
                 .gap(px(13.0))
                 .child(summary_card(
                     "Total Spending",
-                    asset!("icons/wallet.svg"),
+                    crate::components::icons::Lucide::Wallet,
                     total,
                     move || {
                         let summary = report().monthly_summary;
@@ -173,7 +173,7 @@ fn content(
                 ))
                 .child(summary_card(
                     "Subscriptions",
-                    asset!("icons/card.svg"),
+                    crate::components::icons::Lucide::CreditCard,
                     subscriptions,
                     move || {
                         let summary = report().monthly_summary;
@@ -189,7 +189,7 @@ fn content(
                 ))
                 .child(summary_card(
                     "One-time",
-                    asset!("icons/receipt.svg"),
+                    crate::components::icons::Lucide::Receipt,
                     transactions,
                     move || {
                         format!(
@@ -200,7 +200,7 @@ fn content(
                 ))
                 .child(summary_card(
                     "Avg / Month",
-                    asset!("icons/trending.svg"),
+                    crate::components::icons::Lucide::TrendingUp,
                     average,
                     move || format!("over {} months", report().recent_trends.len()),
                 )),
@@ -274,7 +274,7 @@ fn export_menu(data: Resource<ReportsData, String>, currency: &str) -> impl Into
     };
     dropdown_menu(
         "Export",
-        Some(asset!("icons/download.svg")),
+        Some(crate::components::icons::Lucide::Download),
         vec![
             MenuAction::new("Export CSV", csv),
             MenuAction::new("Export PDF", pdf),
@@ -305,7 +305,7 @@ pub(crate) fn month_name(month: u32) -> &'static str {
 
 fn summary_card(
     label: &'static str,
-    icon: ImageAsset,
+    icon: impl Into<nsh_core::element::ImageSrc>,
     value: impl Fn() -> String + 'static,
     caption: impl Fn() -> String + 'static,
 ) -> impl IntoElement {
@@ -332,7 +332,7 @@ fn summary_card(
                         .text_color(move || theme().muted_foreground),
                 )
                 .child(
-                    image(icon)
+                    image(icon.into())
                         .size(px(16.0))
                         .tint_color(move || theme().muted_foreground),
                 ),
@@ -590,7 +590,7 @@ fn category_donut(
                                             .bg(move || rgb(parse_hex(&color))),
                                     )
                                     .child(
-                                        image(asset!("icons/tag.svg"))
+                                        nsh_icon::icon(crate::components::icons::Lucide::Tag)
                                             .size(px(16.0))
                                             .tint_color(move || theme().muted_foreground),
                                     )
@@ -685,7 +685,7 @@ fn category_table(
                                             ),
                                     )
                                     .child(
-                                        image(asset!("icons/tag.svg"))
+                                        nsh_icon::icon(crate::components::icons::Lucide::Tag)
                                             .size(px(16.0))
                                             .tint_color(move || theme().muted_foreground),
                                     )

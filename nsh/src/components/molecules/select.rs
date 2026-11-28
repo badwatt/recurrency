@@ -404,9 +404,11 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                         )
                                         .when(active, |row| {
                                             row.child(
-                                                image(asset!("icons/check.svg"))
-                                                    .size(px(16.0))
-                                                    .tint_color(move || theme().primary),
+                                                nsh_icon::icon(
+                                                    crate::components::icons::Lucide::Check,
+                                                )
+                                                .size(px(16.0))
+                                                .tint_color(move || theme().primary),
                                             )
                                         })
                                 },
@@ -442,7 +444,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                 creating.set(true);
                             })
                             .child(
-                                image(asset!("icons/plus.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                     .size(px(14.0))
                                     .tint_color(move || theme().primary),
                             )
@@ -547,7 +549,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                                 .accessibility_label("Clear selection")
                                 .on_press(move || on_clear())
                                 .child(
-                                    image(asset!("icons/x.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::X)
                                         .size(px(12.0))
                                         .tint_color(move || theme().muted_foreground),
                                 ),
@@ -555,7 +557,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                     })
                 })
                 .child(
-                    image(asset!("icons/chevron-down.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                         .size(px(13.0))
                         .tint_color(move || theme().muted_foreground),
                 ),

@@ -17,14 +17,14 @@ pub fn privacy_toggle(active: Signal<bool>, on_press: impl Fn() + 'static) -> im
             when(
                 move || active.get(),
                 move || {
-                    image(asset!("icons/eye-off.svg"))
+                    image(crate::components::icons::Lucide::EyeOff)
                         .size(px(19.0))
                         .tint_color(move || theme().primary)
                         .into_element()
                 },
             )
             .otherwise(move || {
-                image(asset!("icons/eye.svg"))
+                image(crate::components::icons::Lucide::Eye)
                     .size(px(19.0))
                     .tint_color(move || theme().muted_foreground)
                     .into_element()

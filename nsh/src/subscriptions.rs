@@ -428,7 +428,7 @@ fn header(on_add: impl Fn() + 'static, compact: Signal<bool>) -> impl IntoElemen
                         .mb(px(-3.0))
                         .child(shared_button(
                             ButtonProps::new("Add Subscription")
-                                .icon(asset!("icons/plus.svg"))
+                                .icon(crate::components::icons::Lucide::Plus)
                                 .min_width(160.0)
                                 .on_press(move || on_add()),
                         ))
@@ -1222,7 +1222,7 @@ fn toolbar(
                     ],
                 ))
                 .child(crate::components::button::icon_button_when_sized(
-                    asset!("icons/square.svg"),
+                    crate::components::icons::Lucide::SquareDashed,
                     "Enter selection mode",
                     crate::components::button::ButtonSize::Icon,
                     || false,
@@ -1293,12 +1293,12 @@ fn content(
     let empty = move || data.get().unwrap_or_default().subscriptions.is_empty();
     when(empty, move || {
         empty_state(
-            asset!("icons/subscriptions.svg"),
+            crate::components::icons::Lucide::Repeat,
             "No subscriptions yet",
             "Add your first recurring expense",
             shared_button(
                 ButtonProps::new("Add Subscription")
-                    .icon(asset!("icons/plus.svg"))
+                    .icon(crate::components::icons::Lucide::Plus)
                     .min_width(113.0)
                     .on_press(move || crate::ui::create_subscription(None)),
             )
@@ -1640,7 +1640,7 @@ fn list_card(
                         .flex_1()
                         .child(crate::components::logo_avatar::logo_avatar(
                             logo.clone(),
-                            asset!("icons/card.svg"),
+                            crate::components::icons::Lucide::CreditCard,
                             36.0,
                             false,
                         ))
@@ -1859,7 +1859,7 @@ fn card(
                                     .into_element()
                             })
                             .otherwise(|| {
-                                image(asset!("icons/card.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                                     .size(px(22.0))
                                     .tint_color(move || theme().muted_foreground)
                                     .into_element()
@@ -1912,7 +1912,7 @@ fn card(
                 .border_color(move || rgb(crate::theme::parse_hex(&accent_border)).opacity(0.15))
                 .bg(move || rgb(crate::theme::parse_hex(&accent_fill)).opacity(0.08))
                 .child(
-                    image(asset!("icons/card.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::CreditCard)
                         .size(px(16.0))
                         .tint_color(move || rgb(crate::theme::parse_hex(&accent_icon))),
                 )
@@ -2446,22 +2446,22 @@ fn card_actions(
             .gap(px(2.0))
             .pt(px(4.0))
             .child(ui::mini_icon_button_labeled(
-                asset!("icons/copy.svg"),
+                crate::components::icons::Lucide::Copy,
                 "Duplicate subscription",
                 false,
                 duplicate,
             ))
             .child(ui::mini_icon_button_labeled(
-                asset!("icons/notes.svg"),
+                crate::components::icons::Lucide::NotebookPen,
                 "Subscription notes",
                 false,
                 open_notes,
             ))
             .child(ui::mini_icon_button_labeled(
                 if active {
-                    asset!("icons/pause.svg")
+                    crate::components::icons::Lucide::Pause
                 } else {
-                    asset!("icons/play.svg")
+                    crate::components::icons::Lucide::Play
                 },
                 if active {
                     "Pause subscription"
@@ -2472,13 +2472,13 @@ fn card_actions(
                 toggle,
             ))
             .child(ui::mini_icon_button_labeled(
-                asset!("icons/pencil.svg"),
+                crate::components::icons::Lucide::Pencil,
                 "Edit subscription",
                 false,
                 edit,
             ))
             .child(ui::mini_icon_button_labeled(
-                asset!("icons/trash.svg"),
+                crate::components::icons::Lucide::Trash,
                 "Delete subscription",
                 true,
                 move || confirm.set(Some(id)),
@@ -2628,7 +2628,7 @@ mod tests {
         let source = include_str!("components/organisms/sort_menu.rs");
         assert!(source.contains("Sort by"));
         assert!(source.contains("Ascending"));
-        assert!(source.contains("icons/sort.svg"));
+        assert!(source.contains("Lucide::ArrowUpDown"));
     }
 
     #[test]

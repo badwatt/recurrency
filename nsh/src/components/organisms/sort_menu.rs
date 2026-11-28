@@ -74,7 +74,7 @@ pub fn sort_menu(
                                     .bg(move || theme().muted.opacity(0.4))
                                     .on_press(crate::ui::close_menu)
                                     .child(
-                                        image(asset!("icons/x.svg"))
+                                        nsh_icon::icon(crate::components::icons::Lucide::X)
                                             .size(px(16.0))
                                             .tint_color(move || theme().muted_foreground),
                                     ),
@@ -115,7 +115,7 @@ pub fn sort_menu(
                             )
                             .when(active(), |row| {
                                 row.child(
-                                    image(asset!("icons/check.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::Check)
                                         .size(px(16.0))
                                         .tint_color(move || theme().primary),
                                 )
@@ -147,7 +147,7 @@ pub fn sort_menu(
                                 .text_color(move || theme().foreground),
                             )
                             .child(
-                                image(asset!("icons/chevron-down.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                                     .size(px(16.0))
                                     .tint_color(move || theme().muted_foreground),
                             ),
@@ -235,7 +235,7 @@ pub fn sort_menu(
                         .text_color(move || theme().foreground),
                     )
                     .child(
-                        image(asset!("icons/chevron-down.svg"))
+                        nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                             .size(px(14.0))
                             .rotate(move || {
                                 Radians::from(if descending.get() {
@@ -281,7 +281,7 @@ pub fn sort_menu(
                     );
                 })
                 .child(
-                    image(asset!("icons/sort.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::ArrowUpDown)
                         .size(px(18.0))
                         .pointer_events(PointerEvents::None)
                         .tint_color(move || theme().muted_foreground),

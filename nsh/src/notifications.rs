@@ -114,7 +114,7 @@ pub fn notifications_modal(auth: AuthSession) -> AnyElement {
                             ),
                     )
                     .child(crate::ui::mini_icon_button(
-                        asset!("icons/trash.svg"),
+                        crate::components::icons::Lucide::Trash,
                         true,
                         delete,
                     ))

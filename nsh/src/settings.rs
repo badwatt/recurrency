@@ -79,18 +79,18 @@ impl Section {
         }
     }
 
-    fn icon(self) -> ImageAsset {
+    fn icon(self) -> crate::components::icons::Icon {
         match self {
-            Section::Account => asset!("icons/settings.svg"),
-            Section::Appearance => asset!("icons/palette.svg"),
-            Section::General => asset!("icons/sun.svg"),
-            Section::Notifications => asset!("icons/bell.svg"),
-            Section::Ai => asset!("icons/sparkles.svg"),
-            Section::Money => asset!("icons/trending.svg"),
-            Section::Data => asset!("icons/notes.svg"),
-            Section::Server => asset!("icons/monitor.svg"),
-            Section::Admin => asset!("icons/shield.svg"),
-            Section::About => asset!("icons/info.svg"),
+            Section::Account => crate::components::icons::Lucide::Settings,
+            Section::Appearance => crate::components::icons::Lucide::Palette,
+            Section::General => crate::components::icons::Lucide::Sun,
+            Section::Notifications => crate::components::icons::Lucide::Bell,
+            Section::Ai => crate::components::icons::Lucide::Sparkles,
+            Section::Money => crate::components::icons::Lucide::TrendingUp,
+            Section::Data => crate::components::icons::Lucide::NotebookPen,
+            Section::Server => crate::components::icons::Lucide::Monitor,
+            Section::Admin => crate::components::icons::Lucide::Shield,
+            Section::About => crate::components::icons::Lucide::Info,
         }
     }
 
@@ -470,7 +470,7 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
                                 session.set(Session::SignedOut);
                             })
                             .child(
-                                image(asset!("icons/logout.svg"))
+                                image(crate::components::icons::Lucide::LogOut)
                                     .size(px(16.0))
                                     .tint_color(move || theme().muted_foreground),
                             )
@@ -1413,7 +1413,7 @@ fn folder_sync_card(server: String, token: String) -> AnyElement {
                 .border(px(1.0))
                 .border_color(move || theme().border)
                 .bg(move || theme().background)
-                .child(image(asset!("icons/database.svg")).size(px(20.0)).tint_color(move || theme().primary))
+                .child(nsh_icon::icon(crate::components::icons::Lucide::Database).size(px(20.0)).tint_color(move || theme().primary))
                 .child(
                     view()
                         .flex_col()
@@ -1600,7 +1600,7 @@ fn data_card(
                         .rounded(px(8.0))
                         .bg(move || rgb(0x10b981).opacity(0.12))
                         .child(
-                            image(asset!("icons/download.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Download)
                                 .size(px(20.0))
                                 .tint_color(move || rgb(0x34d399)),
                         ),
@@ -1643,7 +1643,7 @@ fn data_card(
                         .rounded(px(6.0))
                         .bg(move || theme().card)
                         .child(
-                            image(asset!("icons/notes.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::NotebookPen)
                                 .size(px(18.0))
                                 .tint_color(move || theme().muted_foreground),
                         ),
@@ -1696,7 +1696,7 @@ fn data_card(
                         .bg(move || theme().primary)
                         .on_press(export)
                         .child(
-                            image(asset!("icons/download.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Download)
                                 .size(px(14.0))
                                 .tint_color(move || theme().primary_foreground),
                         )
@@ -1738,7 +1738,7 @@ fn data_card(
                         .rounded(px(8.0))
                         .bg(move || theme().primary.opacity(0.14))
                         .child(
-                            image(asset!("icons/upload.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Upload)
                                 .size(px(20.0))
                                 .tint_color(move || theme().primary),
                         ),
@@ -1818,7 +1818,7 @@ fn data_card(
                         .rounded(px(999.0))
                         .bg(move || theme().background)
                         .child(
-                            image(asset!("icons/upload.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Upload)
                                 .size(px(17.0))
                                 .tint_color(move || theme().muted_foreground),
                         ),
@@ -1874,7 +1874,7 @@ fn data_card(
                                 .items_center()
                                 .gap(px(8.0))
                                 .child(
-                                    image(asset!("icons/shield.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                         .size(px(16.0))
                                         .tint_color(move || theme().destructive),
                                 )
@@ -1956,7 +1956,7 @@ fn data_card(
                                         .rounded(px(12.0))
                                         .bg(move || theme().primary.opacity(0.10))
                                         .child(
-                                            image(asset!("icons/shield.svg"))
+                                            nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                                 .size(px(22.0))
                                                 .tint_color(move || theme().primary),
                                         ),
@@ -2648,7 +2648,7 @@ fn ai_hero(configured: impl Fn() -> bool + 'static) -> AnyElement {
                         .rounded(px(16.0))
                         .bg(move || theme().primary.opacity(0.16))
                         .child(
-                            image(asset!("icons/sparkles.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                                 .size(px(28.0))
                                 .tint_color(move || theme().primary),
                         ),
@@ -2868,7 +2868,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                         .rounded(px(12.0))
                                         .bg(move || theme().primary.opacity(0.14))
                                         .child(
-                                            image(asset!("icons/sparkles.svg"))
+                                            nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                                                 .size(px(22.0))
                                                 .tint_color(move || theme().primary),
                                         ),
@@ -2987,7 +2987,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                 .items_center()
                                 .gap(px(6.0))
                                 .child(
-                                    image(asset!("icons/shield.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                         .size(px(13.0))
                                         .tint_color(move || theme().muted_foreground),
                                 )
@@ -3016,7 +3016,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                         .items_center()
                                         .gap(px(6.0))
                                         .child(
-                                            image(asset!("icons/sparkles.svg"))
+                                            nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                                                 .size(px(13.0))
                                                 .tint_color(move || theme().muted_foreground),
                                         )
@@ -3044,7 +3044,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                         .bg(move || theme().primary)
                                         .on_press(move || configure())
                                         .child(
-                                            image(asset!("icons/lock.svg"))
+                                            nsh_icon::icon(crate::components::icons::Lucide::Lock)
                                                 .size(px(14.0))
                                                 .tint_color(move || theme().primary_foreground),
                                         )
@@ -3071,7 +3071,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                 .border_color(move || theme().border.opacity(0.4))
                 .bg(move || theme().muted.opacity(0.2))
                 .child(
-                    image(asset!("icons/sparkles.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                         .size(px(14.0))
                         .tint_color(move || theme().muted_foreground),
                 )
@@ -3106,13 +3106,13 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
         },
     );
     let configured = move || ai.get().is_some_and(|settings| settings.configured);
-    let icon = |option: crate::voice::VoiceMode| -> ImageAsset {
+    let icon = |option: crate::voice::VoiceMode| -> crate::components::icons::Icon {
         match option {
-            crate::voice::VoiceMode::Auto => asset!("icons/sparkles.svg"),
-            crate::voice::VoiceMode::Native => asset!("icons/smartphone.svg"),
-            crate::voice::VoiceMode::Browser => asset!("icons/globe.svg"),
-            crate::voice::VoiceMode::Provider => asset!("icons/cloud.svg"),
-            crate::voice::VoiceMode::Local => asset!("icons/cpu.svg"),
+            crate::voice::VoiceMode::Auto => crate::components::icons::Lucide::Sparkles,
+            crate::voice::VoiceMode::Native => crate::components::icons::Lucide::Smartphone,
+            crate::voice::VoiceMode::Browser => crate::components::icons::Lucide::Globe,
+            crate::voice::VoiceMode::Provider => crate::components::icons::Lucide::Cloud,
+            crate::voice::VoiceMode::Local => crate::components::icons::Lucide::Cpu,
         }
     };
     ui::surface()
@@ -3138,7 +3138,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         .rounded(px(16.0))
                         .bg(move || rgb(0x0ea5e9).opacity(0.10))
                         .child(
-                            image(asset!("icons/mic.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Mic)
                                 .size(px(24.0))
                                 .tint_color(move || rgb(0x38bdf8)),
                         ),
@@ -3174,7 +3174,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         .border(px(1.0))
                         .border_color(move || theme().border.opacity(0.6))
                         .child(
-                            image(asset!("icons/shield.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                 .size(px(11.0))
                                 .tint_color(move || theme().muted_foreground),
                         )
@@ -3330,7 +3330,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         .border_color(move || theme().border.opacity(0.4))
                         .bg(move || theme().muted.opacity(0.2))
                         .child(
-                            image(asset!("icons/cpu.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Cpu)
                                 .size(px(13.0))
                                 .tint_color(move || theme().muted_foreground),
                         )
@@ -3844,14 +3844,14 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                         .when(!is_default, |actions| {
                             let mark_default = mark_default.clone();
                             actions.child(ui::row_icon_button_labeled(
-                                asset!("icons/star.svg"),
+                                crate::components::icons::Lucide::Star,
                                 "Set account as default",
                                 false,
                                 move || mark_default(id),
                             ))
                         })
                         .child(ui::row_icon_button_labeled(
-                            asset!("icons/pencil.svg"),
+                            crate::components::icons::Lucide::Pencil,
                             "Edit account",
                             false,
                             move || {
@@ -3866,7 +3866,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                         .when(!is_default, |actions| {
                             let remove = remove.clone();
                             actions.child(ui::row_icon_button_labeled(
-                                asset!("icons/trash.svg"),
+                                crate::components::icons::Lucide::Trash,
                                 "Delete account",
                                 true,
                                 move || remove(id),
@@ -3930,7 +3930,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                         .items_center()
                         .gap(px(4.0))
                         .child(ui::mini_icon_button(
-                            asset!("icons/pencil.svg"),
+                            crate::components::icons::Lucide::Pencil,
                             false,
                             move || {
                                 open_edit(
@@ -3942,7 +3942,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                             },
                         ))
                         .child(ui::mini_icon_button(
-                            asset!("icons/trash.svg"),
+                            crate::components::icons::Lucide::Trash,
                             true,
                             move || remove_for_delete(id),
                         ));
@@ -4016,7 +4016,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                             }
                         })
                         .child(
-                            image(asset!("icons/plus.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                 .size(px(15.0))
                                 .tint_color(move || theme().primary_foreground),
                         )
@@ -4314,7 +4314,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                 .rounded(px(10.0))
                                 .bg(move || theme().primary.opacity(0.1))
                                 .child(
-                                    image(asset!("icons/shield.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                         .size(px(20.0))
                                         .tint_color(move || theme().primary),
                                 ),
@@ -4448,7 +4448,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                                 .rounded(px(999.0))
                                                 .bg(move || theme().primary.opacity(0.1))
                                                 .child(
-                                                    image(asset!("icons/shield.svg"))
+                                                    nsh_icon::icon(crate::components::icons::Lucide::Shield)
                                                         .size(px(16.0))
                                                         .tint_color(move || theme().primary),
                                                 ),
@@ -4503,11 +4503,11 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                             )
                                             .variant(crate::components::button::ButtonVariant::Outline)
                                             .size(crate::components::button::ButtonSize::Sm)
-                                            .icon(asset!("icons/shield.svg"))
+                                            .icon(crate::components::icons::Lucide::Shield)
                                             .on_press(role),
                                         ))
                                         .child(ui::row_icon_button_labeled(
-                                            asset!("icons/trash.svg"),
+                                            crate::components::icons::Lucide::Trash,
                                             "Delete user",
                                             true,
                                             {
@@ -4561,7 +4561,9 @@ mod tests {
     #[test]
     fn every_settings_section_maps_to_an_icon() {
         let source = include_str!("settings.rs");
-        let start = source.find("fn icon(self) -> ImageAsset").unwrap();
+        let start = source
+            .find("fn icon(self) -> crate::components::icons::Icon")
+            .unwrap();
         let end = source[start..].find("fn title(self)").unwrap() + start;
         for section in Section::ALL {
             assert!(source[start..end].contains(&format!("Section::{section:?} =>")));

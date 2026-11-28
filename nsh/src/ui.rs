@@ -728,7 +728,7 @@ fn theme_action() -> impl IntoElement {
             }
         })
         .child(
-            image(asset!("icons/palette.svg"))
+            image(crate::components::icons::Lucide::Palette)
                 .size(px(19.0))
                 .tint_color(move || theme().muted_foreground),
         )
@@ -746,7 +746,7 @@ fn ai_action(route: Signal<Route>, auth: AuthSession) -> impl IntoElement {
         .accessibility_label("Configure AI assistant")
         .on_press(move || open_ai(route, auth.clone()))
         .child(
-            image(asset!("icons/sparkles.svg"))
+            nsh_icon::icon(crate::components::icons::Lucide::Sparkles)
                 .size(px(19.0))
                 .tint_color(move || theme().muted_foreground),
         )

@@ -138,7 +138,7 @@ pub fn toast_overlay() -> AnyElement {
                                 .accessibility_label("Dismiss notification")
                                 .on_press(move || dismiss(id))
                                 .child(
-                                    image(asset!("icons/x.svg"))
+                                    nsh_icon::icon(crate::components::icons::Lucide::X)
                                         .size(px(12.0))
                                         .tint_color(move || theme().muted_foreground),
                                 ),

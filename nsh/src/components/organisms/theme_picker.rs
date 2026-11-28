@@ -141,7 +141,7 @@ fn theme_card(
                 )
                 .when(active(), |row| {
                     row.child(
-                        image(asset!("icons/check.svg"))
+                        nsh_icon::icon(crate::components::icons::Lucide::Check)
                             .size(px(15.0))
                             .tint_color(move || theme().primary),
                     )
@@ -378,7 +378,7 @@ pub fn theme_fullscreen() -> AnyElement {
                         .accessibility_label("Close color themes")
                         .on_press(crate::ui::close_menu)
                         .child(
-                            image(asset!("icons/x.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::X)
                                 .size(px(18.0))
                                 .tint_color(move || theme().muted_foreground),
                         ),

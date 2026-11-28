@@ -37,13 +37,13 @@ pub fn list_toolbar(
                         .border_color(move || theme().border.opacity(0.6))
                         .bg(move || theme().muted.opacity(0.4))
                         .child(view_toggle(
-                            asset!("icons/grid.svg"),
+                            crate::components::icons::Lucide::LayoutGrid,
                             "Grid view",
                             move || !list_view.get(),
                             move || list_view.set(false),
                         ))
                         .child(view_toggle(
-                            asset!("icons/list.svg"),
+                            crate::components::icons::Lucide::List,
                             "List view",
                             move || list_view.get(),
                             move || list_view.set(true),
@@ -92,7 +92,7 @@ pub(crate) fn view_toggle(
 
 pub fn filter_button(active: Signal<bool>) -> impl IntoElement {
     icon_button_when(
-        asset!("icons/filter.svg"),
+        crate::components::icons::Lucide::Funnel,
         "Filter active",
         move || active.get(),
         move || active.set(!active.get()),
@@ -101,7 +101,7 @@ pub fn filter_button(active: Signal<bool>) -> impl IntoElement {
 
 pub fn sort_button(descending: Signal<bool>) -> impl IntoElement {
     icon_button_when(
-        asset!("icons/sort.svg"),
+        crate::components::icons::Lucide::ArrowUpDown,
         "Sort newest first",
         move || descending.get(),
         move || descending.set(!descending.get()),

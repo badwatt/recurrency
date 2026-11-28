@@ -123,7 +123,7 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                         .rounded(px(5.0))
                         .on_press(move || month.set(shift_month(month.get(), -1)))
                         .child(
-                            image(asset!("icons/chevron-left.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::ChevronLeft)
                                 .size(px(16.0))
                                 .tint_color(move || theme().muted_foreground),
                         ),
@@ -144,7 +144,7 @@ fn date_modal_panel(value: Signal<String>, month: Signal<NaiveDate>) -> AnyEleme
                         .rounded(px(5.0))
                         .on_press(move || month.set(shift_month(month.get(), 1)))
                         .child(
-                            image(asset!("icons/chevron-right.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::ChevronRight)
                                 .size(px(16.0))
                                 .tint_color(move || theme().muted_foreground),
                         ),
@@ -344,7 +344,7 @@ pub fn date_picker(value: Signal<String>) -> impl IntoElement {
                                 .text_color(move || theme().foreground),
                             )
                             .child(
-                                image(asset!("icons/calendar.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                                     .size(px(15.0))
                                     .pointer_events(PointerEvents::None)
                                     .tint_color(move || theme().muted_foreground),
@@ -408,9 +408,11 @@ pub fn date_picker(value: Signal<String>) -> impl IntoElement {
                                     .rounded(px(5.0))
                                     .on_press(move || month.set(shift_month(month.get(), -1)))
                                     .child(
-                                        image(asset!("icons/chevron-left.svg"))
-                                            .size(px(14.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                        nsh_icon::icon(
+                                            crate::components::icons::Lucide::ChevronLeft,
+                                        )
+                                        .size(px(14.0))
+                                        .tint_color(move || theme().muted_foreground),
                                     ),
                             )
                             .child(
@@ -429,9 +431,11 @@ pub fn date_picker(value: Signal<String>) -> impl IntoElement {
                                     .rounded(px(5.0))
                                     .on_press(move || month.set(shift_month(month.get(), 1)))
                                     .child(
-                                        image(asset!("icons/chevron-right.svg"))
-                                            .size(px(14.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                        nsh_icon::icon(
+                                            crate::components::icons::Lucide::ChevronRight,
+                                        )
+                                        .size(px(14.0))
+                                        .tint_color(move || theme().muted_foreground),
                                     ),
                             ),
                     )

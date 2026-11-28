@@ -134,7 +134,7 @@ fn navigation(
             }
         })
         .child(nav_arrow(
-            asset!("icons/chevron-left.svg"),
+            crate::components::icons::Lucide::ChevronLeft,
             "Previous month",
             move || {
                 let (next_year, next_month) = shift_month(year.get(), month.get(), -1);
@@ -168,7 +168,7 @@ fn navigation(
                 ),
         )
         .child(nav_arrow(
-            asset!("icons/chevron-right.svg"),
+            crate::components::icons::Lucide::ChevronRight,
             "Next month",
             move || {
                 let (next_year, next_month) = shift_month(year.get(), month.get(), 1);
@@ -224,7 +224,7 @@ fn month_picker(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> AnyE
                 .items_center()
                 .justify_between()
                 .child(nav_arrow(
-                    asset!("icons/chevron-left.svg"),
+                    crate::components::icons::Lucide::ChevronLeft,
                     "Previous year",
                     move || year.set(year.get() - 1),
                 ))
@@ -235,7 +235,7 @@ fn month_picker(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> AnyE
                         .text_color(move || theme().foreground),
                 )
                 .child(nav_arrow(
-                    asset!("icons/chevron-right.svg"),
+                    crate::components::icons::Lucide::ChevronRight,
                     "Next year",
                     move || year.set(year.get() + 1),
                 )),
@@ -569,7 +569,7 @@ fn mobile_calendar(
                         .items_center()
                         .gap(px(8.0))
                         .child(
-                            image(asset!("icons/calendar.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                                 .size(px(20.0))
                                 .tint_color(move || theme().foreground),
                         )
@@ -727,9 +727,11 @@ fn mobile_section(
                                     .rounded(px(999.0))
                                     .bg(move || theme().muted)
                                     .child(
-                                        image(asset!("icons/card.svg"))
-                                            .size(px(16.0))
-                                            .tint_color(move || theme().muted_foreground),
+                                        nsh_icon::icon(
+                                            crate::components::icons::Lucide::CreditCard,
+                                        )
+                                        .size(px(16.0))
+                                        .tint_color(move || theme().muted_foreground),
                                     ),
                             )
                             .child(
@@ -767,7 +769,7 @@ fn mobile_section(
 }
 
 fn nav_arrow(
-    icon: ImageAsset,
+    icon: crate::components::icons::Icon,
     label: &'static str,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
@@ -782,9 +784,9 @@ fn nav_arrow(
         .bg(move || theme().card.opacity(0.0))
         .on_press(on_press)
         .child(
-            image(icon)
+            nsh_icon::icon(icon)
                 .size(px(16.0))
-                .tint_color(move || theme().foreground),
+                .text_color(move || theme().foreground),
         )
 }
 
@@ -1104,7 +1106,7 @@ fn day_cell(
                                 }
                             })
                             .child(
-                                image(asset!("icons/plus.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Plus)
                                     .size(px(11.0))
                                     .tint_color(move || theme().muted_foreground),
                             ),
@@ -1144,9 +1146,11 @@ fn day_cell(
                                         .gap(px(4.0))
                                         .min_w(px(0.0))
                                         .child(
-                                            image(asset!("icons/card.svg"))
-                                                .size(px(16.0))
-                                                .tint_color(move || theme().muted_foreground),
+                                            nsh_icon::icon(
+                                                crate::components::icons::Lucide::CreditCard,
+                                            )
+                                            .size(px(16.0))
+                                            .tint_color(move || theme().muted_foreground),
                                         )
                                         .child(
                                             text(entry.name)

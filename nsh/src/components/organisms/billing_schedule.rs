@@ -161,7 +161,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                     .rounded(px(11.0))
                     .bg(move || theme().primary.opacity(0.12))
                     .child(
-                        image(asset!("icons/calendar.svg"))
+                        nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                             .size(px(20.0))
                             .tint_color(move || theme().primary),
                     ),
@@ -216,7 +216,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .rounded(px(8.0))
                             .bg(move || theme().primary.opacity(0.12))
                             .child(
-                                image(asset!("icons/calendar.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::CalendarDays)
                                     .size(px(16.0))
                                     .tint_color(move || theme().primary),
                             ),
@@ -286,7 +286,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .rounded(px(8.0))
                             .bg(move || theme().muted.opacity(0.6))
                             .child(
-                                image(asset!("icons/clock.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Clock)
                                     .size(px(16.0))
                                     .tint_color(move || theme().foreground),
                             ),
@@ -457,7 +457,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .border(px(1.0))
                             .border_color(move || theme().primary.opacity(0.16))
                             .child(
-                                image(asset!("icons/info.svg"))
+                                nsh_icon::icon(crate::components::icons::Lucide::Info)
                                     .size(px(14.0))
                                     .tint_color(move || theme().primary),
                             )
@@ -538,7 +538,7 @@ fn annual_dates_editor(dates: Signal<Vec<AnnualDate>>) -> impl IntoElement {
                         ))
                         .child(view().h(px(57.0)).pt(px(22.0)).flex_shrink_0().child(
                             ui::mini_icon_button_labeled(
-                                asset!("icons/trash.svg"),
+                                crate::components::icons::Lucide::Trash,
                                 "Remove annual date",
                                 true,
                                 move || {
@@ -579,7 +579,7 @@ fn annual_dates_editor(dates: Signal<Vec<AnnualDate>>) -> impl IntoElement {
                     dates.set(next);
                 })
                 .child(
-                    image(asset!("icons/plus.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::Plus)
                         .size(px(14.0))
                         .tint_color(move || theme().primary),
                 )

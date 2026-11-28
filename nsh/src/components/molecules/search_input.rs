@@ -19,7 +19,7 @@ pub fn search_input(value: Signal<String>, placeholder: &'static str) -> impl In
         .basis(px(220.0))
         .min_w(px(0.0))
         .child(
-            image(asset!("icons/search.svg"))
+            nsh_icon::icon(crate::components::icons::Lucide::Search)
                 .size(px(16.0))
                 .tint_color(move || theme().muted_foreground),
         )
@@ -60,7 +60,7 @@ pub fn search_input(value: Signal<String>, placeholder: &'static str) -> impl In
                         .rounded(px(5.0))
                         .on_press(move || value.set(String::new()))
                         .child(
-                            image(asset!("icons/x.svg"))
+                            nsh_icon::icon(crate::components::icons::Lucide::X)
                                 .size(px(13.0))
                                 .tint_color(move || theme().muted_foreground),
                         )

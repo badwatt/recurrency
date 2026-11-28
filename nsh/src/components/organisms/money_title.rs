@@ -9,7 +9,7 @@ struct Choice {
     key: &'static str,
     label: &'static str,
     description: &'static str,
-    icon: ImageAsset,
+    icon: crate::components::icons::Icon,
 }
 
 fn choices() -> [Choice; 4] {
@@ -18,25 +18,25 @@ fn choices() -> [Choice; 4] {
             key: "subscription",
             label: "Subscription",
             description: "A recurring service like Netflix.",
-            icon: asset!("icons/subscriptions.svg"),
+            icon: crate::components::icons::Lucide::Repeat,
         },
         Choice {
             key: "budget",
             label: "Budget",
             description: "A recurring expense you plan for.",
-            icon: asset!("icons/wallet.svg"),
+            icon: crate::components::icons::Lucide::Wallet,
         },
         Choice {
             key: "transaction",
             label: "One-off payment",
             description: "A single charge.",
-            icon: asset!("icons/transactions.svg"),
+            icon: crate::components::icons::Lucide::ArrowLeftRight,
         },
         Choice {
             key: "debt",
             label: "Debt",
             description: "Money you owe.",
-            icon: asset!("icons/debts.svg"),
+            icon: crate::components::icons::Lucide::HandCoins,
         },
     ]
 }
@@ -79,9 +79,9 @@ pub fn money_title(
                                 .rounded(px(8.0))
                                 .bg(move || theme().primary.opacity(0.12))
                                 .child(
-                                    image(choice.icon)
+                                    nsh_icon::icon(choice.icon)
                                         .size(px(16.0))
-                                        .tint_color(move || theme().primary),
+                                        .text_color(move || theme().primary),
                                 ),
                         )
                         .child(
@@ -149,9 +149,9 @@ pub fn money_title(
                         .text_color(move || theme().primary),
                 )
                 .child(
-                    image(asset!("icons/chevron-down.svg"))
+                    nsh_icon::icon(crate::components::icons::Lucide::ChevronDown)
                         .size(px(14.0))
-                        .tint_color(move || theme().primary),
+                        .text_color(move || theme().primary),
                 ),
         )
         .into_element()

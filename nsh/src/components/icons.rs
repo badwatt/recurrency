@@ -49,6 +49,14 @@ nsh_icon::icon_set!(
         Lucide::House,
         Lucide::Repeat,
         Lucide::ArrowLeftRight,
-        Lucide::HandCoins
+        Lucide::HandCoins,
+        Lucide::Eye,
+        Lucide::EyeOff,
+        Lucide::Funnel,
+        Lucide::LogOut,
+        Lucide::Palette,
+        Lucide::Send,
+        Lucide::LayoutGrid,
+        Lucide::SquareDashed
     ]
 );

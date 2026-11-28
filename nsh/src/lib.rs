@@ -100,21 +100,21 @@ impl Route {
         }
     }
 
-    pub(crate) fn icon(self) -> ImageAsset {
+    pub(crate) fn icon(self) -> crate::components::icons::Icon {
         match self {
-            Route::Dashboard => asset!("icons/dashboard.svg"),
-            Route::Money => asset!("icons/wallet.svg"),
-            Route::Subscriptions => asset!("icons/subscriptions.svg"),
-            Route::Transactions => asset!("icons/transactions.svg"),
-            Route::Debts => asset!("icons/debts.svg"),
-            Route::Calendar => asset!("icons/calendar.svg"),
-            Route::Reports => asset!("icons/reports.svg"),
-            Route::Settings => asset!("icons/reports.svg"),
+            Route::Dashboard => crate::components::icons::Lucide::LayoutGrid,
+            Route::Money => crate::components::icons::Lucide::Wallet,
+            Route::Subscriptions => crate::components::icons::Lucide::Repeat,
+            Route::Transactions => crate::components::icons::Lucide::ArrowLeftRight,
+            Route::Debts => crate::components::icons::Lucide::HandCoins,
+            Route::Calendar => crate::components::icons::Lucide::CalendarDays,
+            Route::Reports => crate::components::icons::Lucide::ChartColumn,
+            Route::Settings => crate::components::icons::Lucide::ChartColumn,
         }
     }
 }
 
-const LOGO: ImageAsset = asset!("icons/clock.svg");
+const LOGO: crate::components::icons::Icon = crate::components::icons::Lucide::Clock;
 
 #[native_module("recurrency/native")]
 fn native(registry: &mut Registry) {
@@ -171,7 +171,7 @@ fn loading_screen() -> AnyElement {
         .bg(move || theme().background)
         .gap(px(12.0))
         .child(
-            image(LOGO)
+            nsh_icon::icon(LOGO)
                 .size(px(36.0))
                 .tint_color(move || theme().primary),
         )
@@ -461,17 +461,17 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                         vec![
                             crate::components::fab_menu::FabAction::new(
                                 "AI assistant",
-                                asset!("icons/sparkles.svg"),
+                                crate::components::icons::Lucide::Sparkles,
                                 move || ui::open_ai(ai_route, ai_auth.get()),
                             ),
                             crate::components::fab_menu::FabAction::new(
                                 "New subscription",
-                                asset!("icons/receipt.svg"),
+                                crate::components::icons::Lucide::Receipt,
                                 move || ui::create_subscription(None),
                             ),
                             crate::components::fab_menu::FabAction::new(
                                 "New budget",
-                                asset!("icons/wallet.svg"),
+                                crate::components::icons::Lucide::Wallet,
                                 move || {
                                     crate::subscriptions::open_create_dialog_kind(
                                         auth_signal.get(),
@@ -483,12 +483,12 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                             ),
                             crate::components::fab_menu::FabAction::new(
                                 "New transaction",
-                                asset!("icons/wallet.svg"),
+                                crate::components::icons::Lucide::Wallet,
                                 move || ui::create_transaction(None),
                             ),
                             crate::components::fab_menu::FabAction::new(
                                 "New debt",
-                                asset!("icons/notes.svg"),
+                                crate::components::icons::Lucide::NotebookPen,
                                 move || ui::create_debt(None),
                             ),
                         ],
