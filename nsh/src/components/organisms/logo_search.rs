@@ -8,9 +8,6 @@ use nsh_core::element::AutoFill;
 use nsh_core::prelude::*;
 
 const PAGE_SIZE: usize = 8;
-/// Space above the logo search field on a phone while there is nothing to
-/// show, so it sits under the thumb instead of at the top.
-const EMPTY_TOP_GAP: f32 = 220.0;
 
 #[derive(Clone, Copy)]
 pub struct LogoSearchState {
@@ -275,7 +272,6 @@ fn search_body(
     let compact = crate::ui::compact_active();
     let body = view()
         .w_full()
-        .when(compact, |body| body.h_full().pb(px(20.0)))
         .flex_col()
         .p(if compact { px(16.0) } else { px(24.0) })
         .gap(px(16.0))
