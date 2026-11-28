@@ -95,6 +95,7 @@ pub fn logo_search(
                 DialogProps::new("Search Logo", "", move || ui::close_logo_modal())
                     .width(512.0)
                     .footer_visible(false)
+                    .body_fills()
                     .body(search_body(
                         server, query, results, loading, error, page, logo_url,
                     )),
@@ -272,9 +273,11 @@ fn search_body(
     let compact = crate::ui::compact_active();
     let body = view()
         .w_full()
+        .h_full()
         .flex_col()
         .p(if compact { px(16.0) } else { px(24.0) })
         .gap(px(16.0))
+        .justify_end()
         // On a phone with nothing found yet, the field waits at the bottom
         // where the thumb is; the results take the space above it.
         .child(view().w_full().h(px(0.0)).when(compact, |spacer| {
@@ -385,9 +388,9 @@ fn search_body(
                 move || {
                     view()
                         .w_full()
-                        .when(crate::ui::compact_active(), |area| {
-                            area.flex_grow(1.0).basis(px(0.0)).min_h(px(0.0))
-                        })
+                        .flex_grow(1.0)
+                        .basis(px(0.0))
+                        .min_h(px(0.0))
                         .grid()
                         .grid_template_columns(SharedString::from("repeat(4, minmax(0, 1fr))"))
                         .gap(px(12.0))

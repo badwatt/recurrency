@@ -128,6 +128,9 @@ pub struct DialogProps {
     pub show_footer: bool,
     pub on_close: Rc<dyn Fn()>,
     pub scroll_id: Option<&'static str>,
+    /// Whether the body scrolls as one block (default) or fills the sheet and
+    /// scrolls whatever it lays out itself.
+    pub body_scroll: bool,
 }
 
 impl DialogProps {
@@ -146,6 +149,7 @@ impl DialogProps {
             show_footer: true,
             on_close: Rc::new(on_close),
             scroll_id: None,
+            body_scroll: true,
         }
     }
 
@@ -161,6 +165,12 @@ impl DialogProps {
 
     pub fn scroll_id(mut self, id: &'static str) -> Self {
         self.scroll_id = Some(id);
+        self
+    }
+
+    /// The body fills the sheet: it must lay out its own scrolling.
+    pub fn body_fills(mut self) -> Self {
+        self.body_scroll = false;
         self
     }
 
@@ -191,6 +201,7 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
         show_footer,
         on_close,
         scroll_id,
+        body_scroll: body_fills,
     } = dialog;
     CURRENT_CLOSE.with(|slot| {
         *slot.borrow_mut() = Some(on_close.clone());
@@ -270,7 +281,7 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                         ),
                 ),
         )
-        .child(
+        .child(if body_fills {
             scroll()
                 .element_ref(&body_scroll)
                 .test_id(scroll_id.map_or("dialog-scroll:none", |id| {
@@ -311,8 +322,17 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                             )
                         })
                         .child(body),
-                ),
-        )
+                )
+                .into_element()
+        } else {
+            view()
+                .w_full()
+                .flex_grow(1.0)
+                .basis(px(0.0))
+                .min_h(px(0.0))
+                .child(body)
+                .into_element()
+        })
         .when(show_footer, |card| {
             card.child(
                 view()
