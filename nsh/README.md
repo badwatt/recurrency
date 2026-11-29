@@ -43,6 +43,16 @@ nsh package nsh --target web --out target/nsh-web \
 
 The web package is a static site; under a Content-Security-Policy it needs
 `script-src 'self' 'wasm-unsafe-eval'` and `img-src 'self' blob: data:`.
+
+Every asset ships next to a `.br` and a `.gz` twin, and the wasm is 8.4 MB
+raw: serve them with `Content-Encoding` (Caddy, nginx, or any static server
+with precompression) or the first visit downloads all 8.4 MB.
+`python3 -m http.server` ignores them.
+
+The page picks its backend from the host it is served on: `http://zenon.lan:8791`
+talks to `http://zenon.lan:8080`. A LAN name over plain HTTP is not a secure
+context, so the microphone and the clipboard are unavailable there; `localhost`
+and HTTPS are.
 Android packaging uses the separate `nsh-android` shell, which provides a
 Rust toolchain with the Android targets, JDK 17, GTK/GStreamer host build
 dependencies and the SDK/NDK environment. It requires SDK platform 35 and
