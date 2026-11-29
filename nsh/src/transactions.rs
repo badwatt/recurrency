@@ -333,6 +333,11 @@ fn header(on_add: impl Fn() + 'static, compact: Signal<bool>) -> impl IntoElemen
 #[allow(clippy::too_many_arguments)]
 /// Opens the full transaction form over whichever page requested it.
 pub fn open_create_dialog(auth: AuthSession, modal: ui::ModalHost, date: Option<NaiveDate>) {
+    // The form owns a resource: it must outlive the button that opened it.
+    crate::ui::run_in_shell(move || open_create_dialog_builder(auth, modal, date));
+}
+
+fn open_create_dialog_builder(auth: AuthSession, modal: ui::ModalHost, date: Option<NaiveDate>) {
     let server = crate::auth::stored_server();
     let token = auth.token.clone();
     let currency = if auth.user.currency.is_empty() {

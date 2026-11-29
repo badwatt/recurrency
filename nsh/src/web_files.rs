@@ -105,10 +105,15 @@ pub fn install_search_escape() {
     }
 }
 
-/// Remember the scroll offset of a named dialog so a remount (for example
-/// while a nested logo picker opens) does not send the form back to the top.
-pub fn install_dialog_scroll_memory() {
+/// Keep the open dialog where the user left it.
+///
+/// NSH rebuilds a dialog body on many interactions (a select opening or
+/// closing, a re-render) and the new node starts at the top. The offset is
+/// remembered here and written back whenever the body reads as 0, unless the
+/// user is the one scrolling: their own wheel or touch clears it.
+pub fn install_dialog_scroll_guard() {
     let Ok(document) = document() else { return };
+    let guard_document = document.clone();
     let on_scroll = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
         let Some(target) = event
             .target()
@@ -122,9 +127,6 @@ pub fn install_dialog_scroll_memory() {
         let Some(id) = scroller.get_attribute("data-testid") else {
             return;
         };
-        if !id.starts_with("dialog-scroll:") {
-            return;
-        }
         // A rebuilt body reads as 0 for a moment: that is not the user's
         // position, so it never overwrites it.
         if scroller.scroll_top() == 0 {
@@ -133,8 +135,10 @@ pub fn install_dialog_scroll_memory() {
         if let Some(storage) =
             web_sys::window().and_then(|window| window.local_storage().ok().flatten())
         {
-            let key = format!("recurrency.dialog.{id}");
-            let _ = storage.set_item(&key, &scroller.scroll_top().to_string());
+            let _ = storage.set_item(
+                &format!("recurrency.dialog.{id}"),
+                &scroller.scroll_top().to_string(),
+            );
         }
     });
     let _ = document.add_event_listener_with_callback_and_bool(
@@ -143,12 +147,49 @@ pub fn install_dialog_scroll_memory() {
         true,
     );
     on_scroll.forget();
+
+    // The user takes over: whatever was remembered stops being applied.
+    let take_over = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let Some(target) = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+        else {
+            return;
+        };
+        let Ok(Some(scroller)) = target.closest("[data-testid^='dialog-scroll:']") else {
+            return;
+        };
+        let Some(id) = scroller.get_attribute("data-testid") else {
+            return;
+        };
+        if let Some(storage) =
+            web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+        {
+            let _ = storage.remove_item(&format!("recurrency.dialog.{id}"));
+        }
+    });
+    for kind in ["wheel", "touchstart"] {
+        let _ = document.add_event_listener_with_callback_and_bool(
+            kind,
+            take_over.as_ref().unchecked_ref(),
+            true,
+        );
+    }
+    take_over.forget();
+
+    let tick = Closure::<dyn FnMut()>::new(move || {
+        apply_saved_dialog_scrolls(&guard_document);
+    });
+    if let Some(window) = web_sys::window() {
+        let _ = window.set_interval_with_callback_and_timeout_and_arguments_0(
+            tick.as_ref().unchecked_ref(),
+            50,
+        );
+    }
+    tick.forget();
 }
 
-fn apply_saved_dialog_scrolls() {
-    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
-        return;
-    };
+fn apply_saved_dialog_scrolls(document: &web_sys::Document) {
     let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten())
     else {
         return;
@@ -166,6 +207,9 @@ fn apply_saved_dialog_scrolls() {
         let Some(id) = element.get_attribute("data-testid") else {
             continue;
         };
+        if element.scroll_top() > 0 {
+            continue;
+        }
         let Ok(Some(value)) = storage.get_item(&format!("recurrency.dialog.{id}")) else {
             continue;
         };
@@ -178,21 +222,13 @@ fn apply_saved_dialog_scrolls() {
     }
 }
 
-/// Reapply saved offsets after a nested dialog closes. The subscription form
-/// can be rebuilt while the logo picker is open; this puts it back where the
-/// user left it once the new DOM exists.
+/// Put every open dialog body back where the user left it. The running guard
+/// does this by itself; this is the nudge after a select closes.
 pub fn restore_dialog_scrolls() {
-    apply_saved_dialog_scrolls();
-    for delay in [30, 150, 400] {
-        let closure = Closure::<dyn FnMut()>::new(apply_saved_dialog_scrolls);
-        if let Some(window) = web_sys::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
-                closure.as_ref().unchecked_ref(),
-                delay,
-            );
-            closure.forget();
-        }
-    }
+    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+        return;
+    };
+    apply_saved_dialog_scrolls(&document);
 }
 
 pub fn clear_dialog_scroll(id: &str) {
@@ -201,13 +237,81 @@ pub fn clear_dialog_scroll(id: &str) {
         return;
     };
     let _ = storage.remove_item(&format!("recurrency.dialog.dialog-scroll:{id}"));
+    // A dialog opening starts at the top whatever body drew before it.
+    let Ok(nodes) = storage.length() else { return };
+    let keys: Vec<String> = (0..nodes)
+        .filter_map(|index| storage.key(index).ok().flatten())
+        .filter(|key| key.starts_with("recurrency.dialog.dialog-scroll:"))
+        .collect();
+    for key in keys {
+        let _ = storage.remove_item(&key);
+    }
+}
+
+/// Slide the floating bar away while the page scrolls down, and back as soon
+/// as it is back at the top. NSH's own scroll event never reaches the app on
+/// the web host, so the page is watched here instead.
+pub fn install_bar_autohide() {
+    let Ok(document) = document() else { return };
+    let hidden = std::rc::Rc::new(std::cell::Cell::new(false));
+    let document_for_scroll = document.clone();
+    let on_scroll = {
+        let hidden = hidden.clone();
+        Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+            let offset = document_for_scroll
+                .query_selector(".nsh-scroll.nsh-oy")
+                .ok()
+                .flatten()
+                .map_or(0, |scroller| scroller.scroll_top());
+            hidden.set(offset > 24);
+        })
+    };
+    let _ = document.add_event_listener_with_callback_and_bool(
+        "scroll",
+        on_scroll.as_ref().unchecked_ref(),
+        true,
+    );
+    on_scroll.forget();
+
+    // NSH rewrites an element's style on every render, so the slide is put
+    // back a few times a second while the bar is meant to be away.
+    let tick = {
+        let hidden = hidden.clone();
+        Closure::<dyn FnMut()>::new(move || {
+            let Some(bar) = document
+                .query_selector("[data-testid='nsh-bottom-bar']")
+                .ok()
+                .flatten()
+            else {
+                return;
+            };
+            let Ok(element) = bar.dyn_into::<web_sys::HtmlElement>() else {
+                return;
+            };
+            let style = element.style();
+            let transform = if hidden.get() {
+                "translateY(140%)"
+            } else {
+                "none"
+            };
+            if style.get_property_value("transform").ok().as_deref() != Some(transform) {
+                let _ = style.set_property("transition", "transform 180ms ease");
+                let _ = style.set_property("transform", transform);
+            }
+        })
+    };
+    if let Some(window) = web_sys::window() {
+        let _ = window.set_interval_with_callback_and_timeout_and_arguments_0(
+            tick.as_ref().unchecked_ref(),
+            60,
+        );
+    }
+    tick.forget();
 }
 
 /// Close an inline select when the pointer goes down outside its panel and
 /// field. The document listener presses the panel's own trigger, so the toggle
 /// runs through NSH's event loop instead of writing signals from JavaScript.
-/// Slide the floating bar away while the page scrolls down, and back as soon
-/// as it scrolls up or reaches the end.
 pub fn install_inline_select_dismiss() {
     let Ok(document) = document() else { return };
     let document_for_pointer = document.clone();

@@ -255,7 +255,7 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
     let verified = auth.user.verified;
     let is_admin = auth.user.is_admin;
     let backup_status = signal(String::new());
-    let modal = ui::ModalHost::new();
+    let modal = ui::modal_host();
     let delete_password = signal(String::new());
     let delete_error = signal(String::new());
     let save_server = server.clone();
@@ -650,10 +650,6 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
                     when(move || section.get() == Section::About, || about_card())
                         .otherwise(|| view().h(px(0.0))),
                 ),
-        )
-        .child(
-            when(move || modal.active(), move || ui::modal_overlay(modal))
-                .otherwise(|| view().h(px(0.0))),
         )
         .into_element()
 }
@@ -4110,33 +4106,26 @@ fn entity_dialog(
 ) -> AnyElement {
     let close = move || modal.close();
     crate::components::dialog::dialog(
-        crate::components::dialog::DialogProps::new(
-            title,
-            format!(
-                "w={} compact={}",
-                crate::ui::page_width_debug(),
-                crate::ui::compact_active()
-            ),
-            close,
-        )
-        .width(512.0)
-        .body(
-            view()
-                .p(px(24.0))
-                .child(crate::components::entity_form::entity_form(
-                    crate::components::entity_form::EntityFormProps {
-                        name,
-                        icon,
-                        color,
-                        error,
-                    },
-                ))
-                .into_element(),
-        )
-        .footer(crate::ui::dialog_footer(
-            dialog_button("Cancel", false, close).into_element(),
-            dialog_button(if busy.get() { "Saving..." } else { "Save" }, true, save).into_element(),
-        )),
+        crate::components::dialog::DialogProps::new(title, "", close)
+            .width(512.0)
+            .body(
+                view()
+                    .p(px(24.0))
+                    .child(crate::components::entity_form::entity_form(
+                        crate::components::entity_form::EntityFormProps {
+                            name,
+                            icon,
+                            color,
+                            error,
+                        },
+                    ))
+                    .into_element(),
+            )
+            .footer(crate::ui::dialog_footer(
+                dialog_button("Cancel", false, close).into_element(),
+                dialog_button(if busy.get() { "Saving..." } else { "Save" }, true, save)
+                    .into_element(),
+            )),
     )
     .into_element()
 }

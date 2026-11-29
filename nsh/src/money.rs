@@ -1555,7 +1555,6 @@ const HEADER_ACTION_WIDTH: f32 = 120.0;
 const GRID_COLUMNS: &str = "repeat(auto-fill, minmax(300px, 1fr))";
 /// Cards wear the colour of the account (or the category) the item belongs to,
 /// so a tile is recognisable before reading its name.
-
 fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElement {
     let item_id = item.id;
     let logo = item.logo.clone();

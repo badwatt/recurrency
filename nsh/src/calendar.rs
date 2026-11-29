@@ -68,7 +68,7 @@ pub fn calendar(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
     let loading = move || data.loading() && data.get().is_none();
     let has_error = move || data.error().is_some();
     let render_currency = currency.clone();
-    let day_modal = ui::ModalHost::new();
+    let day_modal = ui::modal_host();
     view()
         .w_full()
         .flex_col()
@@ -97,13 +97,6 @@ pub fn calendar(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                 )
             })
         }))
-        .child(
-            when(
-                move || day_modal.active(),
-                move || ui::modal_overlay(day_modal),
-            )
-            .otherwise(|| view().h(px(0.0))),
-        )
         .into_element()
 }
 

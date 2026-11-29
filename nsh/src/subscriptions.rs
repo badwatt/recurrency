@@ -554,6 +554,16 @@ pub fn open_create_dialog_kind(
     date: Option<NaiveDate>,
     kind_value: &'static str,
 ) {
+    // The form owns a resource: it must outlive the button that opened it.
+    crate::ui::run_in_shell(move || open_create_dialog_builder(auth, modal, date, kind_value));
+}
+
+fn open_create_dialog_builder(
+    auth: AuthSession,
+    modal: ui::ModalHost,
+    date: Option<NaiveDate>,
+    kind_value: &'static str,
+) {
     let server = crate::auth::stored_server();
     let token = auth.token.clone();
     let currency = if auth.user.currency.is_empty() {

@@ -131,7 +131,9 @@ pub fn App() -> impl IntoElement {
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_inline_select_dismiss();
     #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_dialog_scroll_memory();
+    crate::web_files::install_dialog_scroll_guard();
+    #[cfg(target_arch = "wasm32")]
+    crate::web_files::install_bar_autohide();
     crate::theme::apply(&crate::theme::saved());
     crate::format::init_date_format();
     ui::init_privacy();
@@ -257,6 +259,8 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     effect(move || data_key.set(ui::data_revision()));
     let fab_open = signal(false);
     let page_scroll = element_ref();
+    let bar_hidden = signal(false);
+    ui::init_bar_hidden(bar_hidden);
     effect(move || {
         let _ = route.get();
         page_scroll.scroll_to_offset(px(0.0), false);
@@ -279,6 +283,10 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                 .flex_1()
                 .pr(move || if compact.get() { px(0.0) } else { px(10.0) })
                 .element_ref(&page_scroll)
+                .on_scroll(move |event: &ScrollEvent| {
+                    // Away as soon as the page is scrolled down, back at the top.
+                    ui::set_bar_hidden(event.offset.y.0 > 24.0);
+                })
                 .child(
                     view().w_full().items_center().child(
                         view()
@@ -468,14 +476,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                             crate::components::fab_menu::FabAction::new(
                                 "New budget",
                                 crate::components::icons::Lucide::Wallet,
-                                move || {
-                                    crate::subscriptions::open_create_dialog_kind(
-                                        auth_signal.get(),
-                                        modal,
-                                        None,
-                                        "budget",
-                                    )
-                                },
+                                move || ui::create_budget(None),
                             ),
                             crate::components::fab_menu::FabAction::new(
                                 "New transaction",

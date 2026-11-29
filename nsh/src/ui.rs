@@ -48,7 +48,7 @@ pub fn init_shell_owner(owner: Owner) {
     SHELL_OWNER.with(|slot| *slot.borrow_mut() = Some(owner));
 }
 
-fn run_dialog(create: impl FnOnce()) {
+pub fn run_in_shell(create: impl FnOnce()) {
     let owner = SHELL_OWNER.with(|slot| *slot.borrow());
     match owner {
         Some(owner) if owner.is_live() => owner.run(create),
@@ -80,7 +80,7 @@ pub fn create_budget(date: Option<chrono::NaiveDate>) {
     BUDGET_CREATOR.with(|slot| {
         if let Some(create) = slot.borrow().as_ref() {
             let create = create.clone();
-            run_dialog(move || create(date));
+            run_in_shell(move || create(date));
         }
     });
 }
@@ -95,7 +95,7 @@ pub fn create_transaction(date: Option<chrono::NaiveDate>) {
     TRANSACTION_CREATOR.with(|slot| {
         if let Some(create) = slot.borrow().as_ref() {
             let create = create.clone();
-            run_dialog(move || create(date));
+            run_in_shell(move || create(date));
         }
     });
 }
@@ -110,7 +110,7 @@ pub fn create_debt(date: Option<chrono::NaiveDate>) {
     DEBT_CREATOR.with(|slot| {
         if let Some(create) = slot.borrow().as_ref() {
             let create = create.clone();
-            run_dialog(move || create(date));
+            run_in_shell(move || create(date));
         }
     });
 }
@@ -125,7 +125,7 @@ pub fn create_subscription(date: Option<chrono::NaiveDate>) {
     SUBSCRIPTION_CREATOR.with(|slot| {
         if let Some(create) = slot.borrow().as_ref() {
             let create = create.clone();
-            run_dialog(move || create(date));
+            run_in_shell(move || create(date));
         }
     });
 }
@@ -495,6 +495,8 @@ pub fn init_modal_host(host: crate::components::dialog::DialogHost) {
 }
 
 thread_local! {
+    /// Whether the floating bar is away because the page scrolled down.
+    static BAR_HIDDEN: RefCell<Option<Signal<bool>>> = const { RefCell::new(None) };
     /// Where the open dialog's body is scrolled, and a tick to put it back
     /// after the panel of a select closes and the body is rebuilt.
     static DIALOG_SCROLL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
@@ -560,6 +562,8 @@ pub fn navigate(route: Route) {
             current.set(route);
         }
     });
+    // A new page starts at the top: the bar comes back with it.
+    set_bar_hidden(false);
 }
 
 pub fn ai_chat_open() -> bool {
@@ -670,15 +674,6 @@ pub fn room_for(width: f32) -> bool {
         }
     };
     available >= width + 96.0
-}
-
-/// The viewport width the app is deciding with (diagnostics).
-pub fn page_width_debug() -> f32 {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(width) = crate::web_files::page_width() {
-        return width;
-    }
-    window().width.0
 }
 
 pub fn compact_active() -> bool {
@@ -935,12 +930,6 @@ fn nav_item(item: Route, route: Signal<Route>) -> impl IntoElement {
         )
 }
 
-/// Draws the floating bar only when it belongs on screen: signed in, on a
-/// phone, and with no full-screen dialog over the page.
-/// The floating bar hides while the page is scrolled down.
-
-/// The bar's state lives at the app root (it outlives the shells).
-
 pub fn scroll_tick() -> Signal<u64> {
     SCROLL_TICK.with(|slot| {
         if let Some(tick) = *slot.borrow()
@@ -968,10 +957,36 @@ pub fn reset_dialog_scroll() {
 
 /// The body of a dialog was rebuilt: put it back where the user had it.
 pub fn restore_dialog_scroll() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web_files::restore_dialog_scrolls();
     let tick = scroll_tick();
     if let Some(value) = tick.try_get() {
         let _ = tick.try_set(value.wrapping_add(1));
     }
+}
+
+pub fn init_bar_hidden(hidden: Signal<bool>) {
+    BAR_HIDDEN.with(|slot| *slot.borrow_mut() = Some(hidden));
+}
+
+/// Whether the page is scrolled far enough down to tuck the bar away.
+pub fn bar_hidden() -> bool {
+    BAR_HIDDEN.with(|slot| {
+        slot.borrow()
+            .and_then(|hidden| hidden.try_get())
+            .unwrap_or(false)
+    })
+}
+
+pub fn set_bar_hidden(hidden: bool) {
+    BAR_HIDDEN.with(|slot| {
+        if let Some(flag) = *slot.borrow()
+            && let Some(value) = flag.try_get()
+            && value != hidden
+        {
+            let _ = flag.try_set(hidden);
+        }
+    });
 }
 
 pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) -> AnyElement {
@@ -979,6 +994,7 @@ pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) ->
         crate::ui::compact_active()
             && route.get() != Route::Settings
             && matches!(session.get(), crate::Session::SignedIn(_))
+            && !bar_hidden()
             && !modal_host().active()
             && !menu_open()
             && !logo_modal_active()

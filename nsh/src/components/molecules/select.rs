@@ -294,6 +294,7 @@ pub fn select(props: SelectProps) -> impl IntoElement {
         };
         let create_when = can_create.clone();
         view()
+            .test_id("nsh-select-panel")
             .w(move || px(panel_width.get()))
             .flex_col()
             .rounded(px(8.0))
