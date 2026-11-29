@@ -969,6 +969,11 @@ pub fn init_bar_hidden(hidden: Signal<bool>) {
     BAR_HIDDEN.with(|slot| *slot.borrow_mut() = Some(hidden));
 }
 
+/// How close to the top or the bottom counts as "there".
+pub const BAR_EDGE: f64 = 24.0;
+/// How far the page must move before the bar changes its mind.
+pub const BAR_STEP: f64 = 6.0;
+
 /// Whether the page is scrolled far enough down to tuck the bar away.
 pub fn bar_hidden() -> bool {
     BAR_HIDDEN.with(|slot| {

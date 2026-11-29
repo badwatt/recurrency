@@ -261,6 +261,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let page_scroll = element_ref();
     let bar_hidden = signal(false);
     ui::init_bar_hidden(bar_hidden);
+    let last_scroll = stored(0.0_f64);
     effect(move || {
         let _ = route.get();
         page_scroll.scroll_to_offset(px(0.0), false);
@@ -284,8 +285,21 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                 .pr(move || if compact.get() { px(0.0) } else { px(10.0) })
                 .element_ref(&page_scroll)
                 .on_scroll(move |event: &ScrollEvent| {
-                    // Away as soon as the page is scrolled down, back at the top.
-                    ui::set_bar_hidden(event.offset.y.0 > 24.0);
+                    // Away while the page goes down, back at the top, at the
+                    // bottom and as soon as the user scrolls up.
+                    let offset = event.offset.y.0 as f64;
+                    let max = (event.content_size.height.0 - event.size.height.0) as f64;
+                    let previous = last_scroll.get();
+                    last_scroll.replace(offset);
+                    if max <= crate::ui::BAR_EDGE
+                        || offset <= crate::ui::BAR_EDGE
+                        || offset >= max - crate::ui::BAR_EDGE
+                        || offset < previous - crate::ui::BAR_STEP
+                    {
+                        ui::set_bar_hidden(false);
+                    } else if offset > previous + crate::ui::BAR_STEP {
+                        ui::set_bar_hidden(true);
+                    }
                 })
                 .child(
                     view().w_full().items_center().child(

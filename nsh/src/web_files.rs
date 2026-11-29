@@ -249,21 +249,38 @@ pub fn clear_dialog_scroll(id: &str) {
 }
 
 /// Slide the floating bar away while the page scrolls down, and back as soon
-/// as it is back at the top. NSH's own scroll event never reaches the app on
-/// the web host, so the page is watched here instead.
+/// as the user scrolls up or reaches the bottom. NSH's own scroll event never
+/// reaches the app on the web host, so the page is watched here instead.
 pub fn install_bar_autohide() {
     let Ok(document) = document() else { return };
     let hidden = std::rc::Rc::new(std::cell::Cell::new(false));
+    let last = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let document_for_scroll = document.clone();
     let on_scroll = {
         let hidden = hidden.clone();
+        let last = last.clone();
         Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
-            let offset = document_for_scroll
+            let Some(scroller) = document_for_scroll
                 .query_selector(".nsh-scroll.nsh-oy")
                 .ok()
                 .flatten()
-                .map_or(0, |scroller| scroller.scroll_top());
-            hidden.set(offset > 24);
+            else {
+                return;
+            };
+            let offset = scroller.scroll_top() as f64;
+            let max = (scroller.scroll_height() - scroller.client_height()) as f64;
+            let previous = last.get();
+            last.set(offset);
+            if max <= crate::ui::BAR_EDGE {
+                hidden.set(false);
+            } else if offset <= crate::ui::BAR_EDGE
+                || offset >= max - crate::ui::BAR_EDGE
+                || offset < previous - crate::ui::BAR_STEP
+            {
+                hidden.set(false);
+            } else if offset > previous + crate::ui::BAR_STEP {
+                hidden.set(true);
+            }
         })
     };
     let _ = document.add_event_listener_with_callback_and_bool(
