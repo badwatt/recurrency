@@ -56,6 +56,15 @@ pub fn run_in_shell(create: impl FnOnce()) {
     }
 }
 
+/// [`Self::run_in_shell`] for something the caller needs back.
+pub fn run_in_shell_with<T>(create: impl FnOnce() -> T) -> T {
+    let owner = SHELL_OWNER.with(|slot| *slot.borrow());
+    match owner {
+        Some(owner) if owner.is_live() => owner.run(create),
+        _ => Owner::detached().run(create),
+    }
+}
+
 thread_local! {
     static SUBSCRIPTION_CREATOR: RefCell<Option<std::rc::Rc<dyn Fn(Option<chrono::NaiveDate>)>>> =
         const { RefCell::new(None) };

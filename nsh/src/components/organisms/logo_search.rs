@@ -273,7 +273,13 @@ fn search_body(
     let compact = crate::ui::compact_active();
     let body = view()
         .w_full()
-        .h_full()
+        // A sheet on a phone is the screen; a card on a wide screen needs a
+        // height of its own or the grid has nowhere to grow.
+        .h(if compact {
+            nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(1.0))
+        } else {
+            nsh_core::geometry::Length::from(px(430.0))
+        })
         .flex_col()
         .p(if compact { px(16.0) } else { px(24.0) })
         // The software keyboard covers the bottom of the sheet: the field
@@ -385,6 +391,9 @@ fn search_body(
                         .flex_grow(1.0)
                         .basis(px(0.0))
                         .min_h(px(0.0))
+                        // A card on a wide screen is only as tall as what it
+                        // holds: the grid needs a floor or it has no room.
+                        .when(!compact, |grid| grid.min_h(px(236.0)))
                         .child(
                             view()
                                 .w_full()

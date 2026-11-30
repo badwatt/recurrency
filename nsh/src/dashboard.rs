@@ -462,7 +462,6 @@ fn hero(
                 // colour. Both waves travel together, so they stay in phase.
                 let track_width = signal(0.0_f32);
                 let width = move || track_width.get().clamp(1.0, 4000.0);
-                let painted = move || width() + WAVE_PERIOD;
                 let fill = move || {
                     let part = (ratio() as f32 / 100.0).clamp(0.0, 1.0);
                     if part <= 0.001 {
@@ -475,9 +474,11 @@ fn hero(
                 let pick = |color: nsh_core::element::AdaptiveColor| {
                     if dark() { color.dark } else { color.light }
                 };
+                let phase = wave_phase();
                 view()
                     .relative()
                     .w_full()
+                    .max_w(px(WAVE_MAX_WIDTH))
                     .h(px(WAVE_HEIGHT))
                     .mt(move || if compact.get() { px(10.0) } else { px(18.0) })
                     .on_layout(
@@ -486,58 +487,35 @@ fn hero(
                         },
                     )
                     .child(
-                        view()
-                            .absolute()
-                            .top(px(0.0))
-                            .left(px(0.0))
-                            .bind_motion(&wave_motion())
-                            .h(px(WAVE_HEIGHT))
-                            .w(move || px(painted()))
-                            .child(
-                                canvas(move || {
-                                    // The track is the part still ahead, so the
-                                    // bar always starts coloured.
-                                    wave_painter(
-                                        fill(),
-                                        width(),
-                                        pick(theme().muted),
-                                        WAVE_THICKNESS,
-                                    )
-                                })
-                                .w(move || px(painted()))
-                                .h(px(WAVE_HEIGHT)),
-                            ),
+                        canvas(move || {
+                            // The track is the part still ahead, so the bar
+                            // always starts coloured.
+                            wave_painter(
+                                fill(),
+                                width(),
+                                phase.get(),
+                                pick(theme().muted),
+                                WAVE_THICKNESS,
+                            )
+                        })
+                        .w_full()
+                        .h(px(WAVE_HEIGHT)),
                     )
                     .child(
-                        // The pending part: the same wave, cut at the ratio.
-                        view()
-                            .absolute()
-                            .top(px(0.0))
-                            .left(px(0.0))
-                            .h(px(WAVE_HEIGHT))
-                            .w(move || px(fill()))
-                            .overflow_hidden()
-                            .child(
-                                view()
-                                    .absolute()
-                                    .top(px(0.0))
-                                    .left(px(0.0))
-                                    .bind_motion(&wave_motion())
-                                    .h(px(WAVE_HEIGHT))
-                                    .w(move || px(painted()))
-                                    .child(
-                                        canvas(move || {
-                                            wave_painter(
-                                                0.0,
-                                                fill(),
-                                                pick(theme().primary),
-                                                WAVE_THICKNESS,
-                                            )
-                                        })
-                                        .w(move || px(painted()))
-                                        .h(px(WAVE_HEIGHT)),
-                                    ),
-                            ),
+                        // The pending part: the same wave, ending where the
+                        // ratio does with its own rounded tip — no cut edge, so
+                        // it is already undulating at that point.
+                        canvas(move || {
+                            wave_painter(
+                                0.0,
+                                fill(),
+                                phase.get(),
+                                pick(theme().primary),
+                                WAVE_THICKNESS,
+                            )
+                        })
+                        .w_full()
+                        .h(px(WAVE_HEIGHT)),
                     )
             })
             .child(
@@ -556,13 +534,18 @@ const WAVE_PERIOD: f32 = 26.0;
 const WAVE_HEIGHT: f32 = 20.0;
 /// How thick the wavy line is.
 const WAVE_THICKNESS: f32 = 4.5;
+/// How far the wave reaches: a reading of the month, not a full-width rule.
+const WAVE_MAX_WIDTH: f32 = 280.0;
 
 /// A sine wave from `from` to `to` across the bar, drawn as one thick stroke.
-fn wave_painter(from: f32, to: f32, color: nsh_core::Hsla, thickness: f32) -> Painter {
+/// `shift` moves the crests by that fraction of a period: the ends stay where
+/// they are, so the wave undulates in place.
+fn wave_painter(from: f32, to: f32, shift: f32, color: nsh_core::Hsla, thickness: f32) -> Painter {
     let tau = std::f32::consts::TAU;
     let amplitude = (WAVE_HEIGHT - thickness) * 0.5 - 1.0;
     let span = (to - from).max(0.0);
     let steps = ((span / (WAVE_PERIOD / 12.0)).ceil() as usize).max(2);
+    let offset = shift * WAVE_PERIOD;
     let mut painter = Painter::new()
         .stroke_color(color)
         .line_width(thickness)
@@ -570,7 +553,7 @@ fn wave_painter(from: f32, to: f32, color: nsh_core::Hsla, thickness: f32) -> Pa
         .begin_path();
     for step in 0..=steps {
         let x = from + span * step as f32 / steps as f32;
-        let angle = x / WAVE_PERIOD * tau;
+        let angle = (x + offset) / WAVE_PERIOD * tau;
         let y = WAVE_HEIGHT * 0.5 + amplitude * angle.sin();
         painter = if step == 0 {
             painter.move_to(x, y)
@@ -581,29 +564,33 @@ fn wave_painter(from: f32, to: f32, color: nsh_core::Hsla, thickness: f32) -> Pa
     painter.stroke()
 }
 
-/// The band's own drift: a linear, endless slide by one period. A motion the
-/// platform drives, so it keeps going without a timer and without a redraw of
-/// the tree.
-fn wave_motion() -> Motion {
+/// How far the crests have travelled (0..1, one crest), shared by both waves.
+///
+/// A signal the shell owns: created here it would die with the dashboard and
+/// stop its clock. The painter reads it, so the canvas draws again on every
+/// step — the wave travels while its two ends stay put.
+fn wave_phase() -> Signal<f32> {
     thread_local! {
-        static MOTION: std::cell::RefCell<Option<Motion>> =
+        static PHASE: std::cell::RefCell<Option<Signal<f32>>> =
             const { std::cell::RefCell::new(None) };
     }
-    MOTION.with(|slot| {
-        if let Some(motion) = *slot.borrow() {
-            return motion;
+    PHASE.with(|slot| {
+        if let Some(phase) = *slot.borrow()
+            && phase.try_get().is_some()
+        {
+            return phase;
         }
-        let motion = nsh_core::element::motion();
-        motion.play(
-            MotionSpec::new(
-                KeyframeTiming::new(3600.0)
-                    .easing(Easing::Linear)
-                    .infinite(),
-            )
-            .values(MotionChannel::TranslateX, [-WAVE_PERIOD, 0.0]),
-        );
-        *slot.borrow_mut() = Some(motion);
-        motion
+        let phase = crate::ui::run_in_shell_with(|| {
+            let phase = signal(0.0_f32);
+            set_interval(std::time::Duration::from_millis(33), move || {
+                if let Some(value) = phase.try_get() {
+                    let _ = phase.try_set((value + 0.02) % 1.0);
+                }
+            });
+            phase
+        });
+        *slot.borrow_mut() = Some(phase);
+        phase
     })
 }
 
