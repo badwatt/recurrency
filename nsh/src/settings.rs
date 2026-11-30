@@ -148,6 +148,11 @@ impl Section {
 fn compact_nav(section: Signal<Section>, is_admin: bool) -> impl IntoElement {
     view()
         .w_full()
+        // Follows the page down: the sections are always a thumb away.
+        .sticky()
+        .top(px(0.0))
+        .z_index(40)
+        .bg(move || theme().background)
         .border_b(px(1.0))
         .border_color(move || theme().border)
         .child(
