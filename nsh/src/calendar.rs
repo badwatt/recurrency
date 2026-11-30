@@ -28,6 +28,7 @@ struct CalendarEntry {
     subscription_id: Option<Uuid>,
     transaction_id: Option<Uuid>,
     frequency: String,
+    logo: Option<String>,
 }
 
 pub fn calendar(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
@@ -691,22 +692,27 @@ fn mobile_section(
                             .items_center()
                             .gap(px(10.0))
                             .min_w(px(0.0))
-                            .child(
+                            .child({
+                                let logo = entry.logo.clone();
                                 view()
                                     .h(px(40.0))
                                     .w(px(40.0))
+                                    .flex_shrink_0()
                                     .items_center()
                                     .justify_center()
                                     .rounded(px(999.0))
+                                    .overflow_hidden()
                                     .bg(move || theme().muted)
-                                    .child(
-                                        nsh_icon::icon(
+                                    .child(match logo.filter(|url| !url.trim().is_empty()) {
+                                        Some(url) => image(url).size(px(40.0)).into_element(),
+                                        None => nsh_icon::icon(
                                             crate::components::icons::Lucide::CreditCard,
                                         )
                                         .size(px(16.0))
-                                        .text_color(move || theme().muted_foreground),
-                                    ),
-                            )
+                                        .text_color(move || theme().muted_foreground)
+                                        .into_element(),
+                                    })
+                            })
                             .child(
                                 view()
                                     .flex_col()
@@ -1118,13 +1124,25 @@ fn day_cell(
                                         .items_center()
                                         .gap(px(4.0))
                                         .min_w(px(0.0))
-                                        .child(
-                                            nsh_icon::icon(
-                                                crate::components::icons::Lucide::CreditCard,
-                                            )
-                                            .size(px(16.0))
-                                            .text_color(move || theme().muted_foreground),
-                                        )
+                                        .child({
+                                            let logo = entry.logo.clone();
+                                            match logo.filter(|url| !url.trim().is_empty()) {
+                                                Some(url) => view()
+                                                    .h(px(16.0))
+                                                    .w(px(16.0))
+                                                    .flex_shrink_0()
+                                                    .rounded(px(3.0))
+                                                    .overflow_hidden()
+                                                    .child(image(url).size(px(16.0)))
+                                                    .into_element(),
+                                                None => nsh_icon::icon(
+                                                    crate::components::icons::Lucide::CreditCard,
+                                                )
+                                                .size(px(16.0))
+                                                .text_color(move || theme().muted_foreground)
+                                                .into_element(),
+                                            }
+                                        })
                                         .child(
                                             text(entry.name)
                                                 .text_size(px(12.0))
@@ -1203,6 +1221,7 @@ fn calendar_entries(data: &CalendarData, year: i32, month: u32) -> Vec<CalendarE
                 subscription_id: Some(item.subscription_id),
                 transaction_id: None,
                 frequency: item.frequency.clone(),
+                logo: item.logo_url.clone(),
             });
         }
     }
@@ -1221,6 +1240,7 @@ fn calendar_entries(data: &CalendarData, year: i32, month: u32) -> Vec<CalendarE
                 subscription_id: None,
                 transaction_id: Some(transaction.id),
                 frequency: "One-time".to_string(),
+                logo: transaction.logo_url.clone(),
             });
         }
     }

@@ -280,7 +280,7 @@ fn search_body(
         // stays at the top and everything else ends above it.
         .pb(move || {
             let base = if compact { 16.0 } else { 24.0 };
-            px(base + keyboard_height().0)
+            px(base + keyboard_height().0 + safe_area().bottom.0)
         })
         .gap(px(16.0))
         .child(

@@ -466,10 +466,30 @@ fn hero(
                     .flex_row()
                     .mt(move || if compact.get() { px(10.0) } else { px(18.0) })
                     .child(
+                        // A liquid fill: the crests drift across the part
+                        // already spent.
                         view()
                             .h_full()
                             .flex_grow(ratio().max(0.01) as f32)
-                            .bg(move || theme().primary),
+                            .relative()
+                            .overflow_hidden()
+                            .bg(move || theme().primary)
+                            .children((0..3).map(|index| {
+                                let phase = wave_phase();
+                                view()
+                                    .absolute()
+                                    .top(px(-4.0))
+                                    .h(px(16.0))
+                                    .w(px(30.0))
+                                    .rounded(px(999.0))
+                                    .bg(move || rgba(0xffffff2e))
+                                    .left(move || {
+                                        let drift = (phase.get() + index as f32 / 3.0) % 1.0;
+                                        nsh_core::geometry::Length::from(
+                                            nsh_core::geometry::Percentage(drift),
+                                        )
+                                    })
+                            })),
                     )
                     .child(
                         view()
@@ -484,6 +504,30 @@ fn hero(
                     .mt(px(12.0)),
             ),
     )
+}
+
+/// How far the crests have drifted, shared by the whole bar and driven by one
+/// timer that lives while the dashboard does.
+fn wave_phase() -> Signal<f32> {
+    thread_local! {
+        static PHASE: std::cell::RefCell<Option<Signal<f32>>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    PHASE.with(|slot| {
+        if let Some(phase) = *slot.borrow()
+            && phase.try_get().is_some()
+        {
+            return phase;
+        }
+        let phase = signal(0.0_f32);
+        *slot.borrow_mut() = Some(phase);
+        set_interval(std::time::Duration::from_millis(40), move || {
+            if let Some(value) = phase.try_get() {
+                let _ = phase.try_set((value + 0.012) % 1.0);
+            }
+        });
+        phase
+    })
 }
 
 fn stat(label: impl Fn() -> String + 'static) -> impl IntoElement {

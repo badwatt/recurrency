@@ -60,7 +60,10 @@ fn load<T: DeserializeOwned>(name: &str) -> Vec<T> {
 
 fn save<T: Serialize>(name: &str, items: &[T]) -> Result<(), String> {
     let json = serde_json::to_string(items).map_err(|error| error.to_string())?;
-    Storage::set_item(key(name), json).map_err(|error| error.to_string())
+    Storage::set_item(key(name), json).map_err(|error| error.to_string())?;
+    // Every screen reading this data rebuilds from what was just written.
+    crate::ui::bump_data();
+    Ok(())
 }
 
 fn seed() {
@@ -246,13 +249,16 @@ pub fn update_entity<T: Serialize + DeserializeOwned + Clone>(
     let updated: T = serde_json::from_value(value).map_err(|error| error.to_string())?;
     items[index] = updated.clone();
     save(name, &items)?;
+    crate::ui::bump_data();
     Ok(updated)
 }
 
 pub fn delete_entity(name: &str, id: Uuid) -> Result<(), String> {
     let mut value: Vec<serde_json::Value> = load(name);
     value.retain(|item| item.get("id").and_then(|id| id.as_str()) != Some(id.to_string().as_str()));
-    save(name, &value)
+    save(name, &value)?;
+    crate::ui::bump_data();
+    Ok(())
 }
 
 pub fn create_transaction(req: &CreateTransactionRequest) -> Result<Transaction, String> {

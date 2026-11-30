@@ -88,6 +88,7 @@ impl Client {
         if !response.ok() {
             return Err(format!("The server answered {}", response.status()));
         }
+        crate::ui::bump_data();
         serde_json::from_str(&response.text())
             .map_err(|_| "The server returned an unexpected response".to_string())
     }
@@ -109,6 +110,7 @@ impl Client {
         if !response.ok() {
             return Err(format!("The server answered {}", response.status()));
         }
+        crate::ui::bump_data();
         serde_json::from_str(&response.text())
             .map_err(|_| "The server returned an unexpected response".to_string())
     }
@@ -121,6 +123,7 @@ impl Client {
         .header("Authorization", format!("Bearer {}", self.token));
         let response = fetch(request).await?;
         if response.ok() {
+            crate::ui::bump_data();
             Ok(())
         } else {
             Err(format!("The server answered {}", response.status()))

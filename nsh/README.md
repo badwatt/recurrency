@@ -38,8 +38,12 @@ nsh package nsh --target linux --out target/nsh-package \
   --name Recurrency --id com.badwatt.recurrency --app-version 0.56.0
 
 nsh package nsh --target web --out target/nsh-web \
-  --name Recurrency --id com.badwatt.recurrency --app-version 0.56.0
+  --name Recurrency --id com.badwatt.recurrency --app-version 0.56.0 \
+  --icon frontend/assets/icons/clock-1024.png
 ```
+
+The `--icon` is what gives the web build its favicon and the manifest icons: 
+without it the browser asks for `/favicon.ico` and gets a 404.
 
 The web package is a static site; under a Content-Security-Policy it needs
 `script-src 'self' 'wasm-unsafe-eval'` and `img-src 'self' blob: data:`.
