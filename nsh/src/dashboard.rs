@@ -495,7 +495,14 @@ fn hero(
                             .w(move || px(painted()))
                             .child(
                                 canvas(move || {
-                                    wave_painter(painted(), pick(theme().muted), WAVE_THICKNESS)
+                                    // The track is the part still ahead, so the
+                                    // bar always starts coloured.
+                                    wave_painter(
+                                        fill(),
+                                        width(),
+                                        pick(theme().muted),
+                                        WAVE_THICKNESS,
+                                    )
                                 })
                                 .w(move || px(painted()))
                                 .h(px(WAVE_HEIGHT)),
@@ -521,7 +528,8 @@ fn hero(
                                     .child(
                                         canvas(move || {
                                             wave_painter(
-                                                painted(),
+                                                0.0,
+                                                fill(),
                                                 pick(theme().primary),
                                                 WAVE_THICKNESS,
                                             )
@@ -543,24 +551,25 @@ fn hero(
 
 /// One crest to the next, in points: the band moves by exactly this, so the
 /// loop is seamless.
-const WAVE_PERIOD: f32 = 64.0;
+const WAVE_PERIOD: f32 = 26.0;
 /// Room for a crest and its stroke.
-const WAVE_HEIGHT: f32 = 22.0;
+const WAVE_HEIGHT: f32 = 20.0;
 /// How thick the wavy line is.
-const WAVE_THICKNESS: f32 = 6.0;
+const WAVE_THICKNESS: f32 = 4.5;
 
-/// A sine wave across `width`, drawn as one thick stroke.
-fn wave_painter(width: f32, color: nsh_core::Hsla, thickness: f32) -> Painter {
+/// A sine wave from `from` to `to` across the bar, drawn as one thick stroke.
+fn wave_painter(from: f32, to: f32, color: nsh_core::Hsla, thickness: f32) -> Painter {
     let tau = std::f32::consts::TAU;
     let amplitude = (WAVE_HEIGHT - thickness) * 0.5 - 1.0;
-    let steps = ((width / 4.0) as usize).max(16);
+    let span = (to - from).max(0.0);
+    let steps = ((span / (WAVE_PERIOD / 12.0)).ceil() as usize).max(2);
     let mut painter = Painter::new()
         .stroke_color(color)
         .line_width(thickness)
         .line_cap(nsh_core::canvas::LineCap::Round)
         .begin_path();
     for step in 0..=steps {
-        let x = width * step as f32 / steps as f32;
+        let x = from + span * step as f32 / steps as f32;
         let angle = x / WAVE_PERIOD * tau;
         let y = WAVE_HEIGHT * 0.5 + amplitude * angle.sin();
         painter = if step == 0 {
