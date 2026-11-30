@@ -376,8 +376,16 @@ fn category_donut(
     let _currency = currency.to_string();
     let hovered = signal(None::<usize>);
     view()
-        .flex_grow(1.0)
-        .basis(px(0.0))
+        .flex_grow(move || if compact.get() { 0.0_f32 } else { 1.0_f32 })
+        // A column on a phone: the legend decides the card's height, so it
+        // takes none of its own.
+        .basis(move || {
+            if compact.get() {
+                nsh_core::geometry::Length::Auto
+            } else {
+                nsh_core::geometry::Length::from(px(0.0))
+            }
+        })
         .min_w(px(320.0))
         .rounded(px(8.0))
         .border(px(1.0))

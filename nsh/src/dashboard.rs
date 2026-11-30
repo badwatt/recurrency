@@ -502,20 +502,28 @@ fn hero(
                         .h(px(WAVE_HEIGHT)),
                     )
                     .child(
-                        // The pending part: the same wave, ending where the
-                        // ratio does with its own rounded tip — no cut edge, so
-                        // it is already undulating at that point.
-                        canvas(move || {
-                            wave_painter(
-                                0.0,
-                                fill(),
-                                phase.get(),
-                                pick(theme().primary),
-                                WAVE_THICKNESS,
-                            )
-                        })
-                        .w_full()
-                        .h(px(WAVE_HEIGHT)),
+                        // The pending part: the same wave, laid over the track
+                        // and ending where the ratio does with its own rounded
+                        // tip — no cut edge, so it is already undulating there.
+                        view()
+                            .absolute()
+                            .top(px(0.0))
+                            .left(px(0.0))
+                            .w_full()
+                            .h(px(WAVE_HEIGHT))
+                            .child(
+                                canvas(move || {
+                                    wave_painter(
+                                        0.0,
+                                        fill(),
+                                        phase.get(),
+                                        pick(theme().primary),
+                                        WAVE_THICKNESS,
+                                    )
+                                })
+                                .w_full()
+                                .h(px(WAVE_HEIGHT)),
+                            ),
                     )
             })
             .child(
@@ -544,6 +552,11 @@ fn wave_painter(from: f32, to: f32, shift: f32, color: nsh_core::Hsla, thickness
     let tau = std::f32::consts::TAU;
     let amplitude = (WAVE_HEIGHT - thickness) * 0.5 - 1.0;
     let span = (to - from).max(0.0);
+    // Nothing to draw (an empty part): a zero-length path would paint the
+    // round cap as a lone dot.
+    if span < thickness {
+        return Painter::new();
+    }
     let steps = ((span / (WAVE_PERIOD / 12.0)).ceil() as usize).max(2);
     let offset = shift * WAVE_PERIOD;
     let mut painter = Painter::new()
