@@ -359,7 +359,8 @@ pub fn theme_fullscreen() -> AnyElement {
                 .items_center()
                 .justify_between()
                 .px(px(20.0))
-                .py(px(16.0))
+                .pt_safe_area_plus(px(16.0))
+                .pb(px(16.0))
                 .border_b(px(1.0))
                 .border_color(move || theme().border)
                 .child(
@@ -390,8 +391,10 @@ pub fn theme_fullscreen() -> AnyElement {
                 .basis(px(0.0))
                 .min_h(px(0.0))
                 .w_full()
-                .p(px(16.0))
-                .pb(px(84.0))
+                .px(px(16.0))
+                .pt(px(16.0))
+                // The fixed footer is taller by the gesture bar.
+                .pb_safe_area_plus(px(84.0))
                 .child(theme_picker(
                     selected,
                     crate::auth::stored_server(),
@@ -404,7 +407,10 @@ pub fn theme_fullscreen() -> AnyElement {
                 .left(px(0.0))
                 .right(px(0.0))
                 .bottom(px(0.0))
-                .p(px(16.0))
+                .px(px(16.0))
+                .pt(px(16.0))
+                // The gesture bar owns the last strip of a phone screen.
+                .pb_safe_area_plus(px(16.0))
                 .bg(move || theme().background)
                 .border_t(px(1.0))
                 .border_color(move || theme().border)

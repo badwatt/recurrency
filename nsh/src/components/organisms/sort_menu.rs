@@ -44,8 +44,10 @@ pub fn sort_menu(
                     .w_full()
                     .flex_col()
                     .gap(px(6.0))
-                    .p(px(16.0))
-                    .pb(px(24.0))
+                    .px(px(16.0))
+                    .pt(px(16.0))
+                    // The gesture bar owns the last strip of a phone screen.
+                    .pb_safe_area_plus(px(24.0))
                     .rounded_t(px(16.0))
                     .border_t(px(1.0))
                     .border_color(move || theme().border)

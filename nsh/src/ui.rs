@@ -323,6 +323,17 @@ pub fn menu_open() -> bool {
     MENU_STATE.with(|slot| slot.borrow().is_some())
 }
 
+/// The quick-actions menu grows out of the button that opened it: the row it
+/// belongs to stays on screen while it is open.
+pub fn menu_grows_from_fab() -> bool {
+    let _ = MENU_VERSION.with(|slot| slot.borrow().map(|version| version.get()));
+    MENU_STATE.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|menu| menu.placement == MenuPlacement::BottomRight)
+    })
+}
+
 pub fn close_menu() {
     MENU_STATE.with(|slot| {
         *slot.borrow_mut() = None;
@@ -436,7 +447,7 @@ pub fn init_route(route: Signal<Route>) {
     ROUTE.with(|slot| {
         *slot.borrow_mut() = Some(route);
     });
-    HISTORY.with(|history| history.borrow_mut().clear());
+    SETTINGS_FROM.with(|slot| slot.set(None));
 }
 
 /// A form to open once the current dialog has closed: its state belongs to
@@ -502,20 +513,19 @@ thread_local! {
     /// after the panel of a select closes and the body is rebuilt.
     static DIALOG_SCROLL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     static SCROLL_TICK: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
-    /// Where the user came from, most recent last (the phone's back button).
-    static HISTORY: RefCell<Vec<Route>> = const { RefCell::new(Vec::new()) };
+    /// The screen Settings was opened from: its back press returns there.
+    static SETTINGS_FROM: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
     /// When the back button last asked to leave the app.
     static BACK_AT: std::cell::Cell<Option<std::time::Instant>> =
         const { std::cell::Cell::new(None) };
 }
 
-/// How many screens the back button remembers.
-const HISTORY_LIMIT: usize = 32;
 /// How long a second back press still counts as "leave the app".
 const EXIT_WINDOW: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// The phone's back button: closes what is open, else walks the history the
-/// user built. On the first screen it asks once and leaves on the next press.
+/// The phone's back button: closes what is open. Only Settings keeps a way
+/// back — everywhere else the first press asks to leave the app and the next
+/// one leaves it.
 pub fn go_back() -> bool {
     if menu_open() {
         close_menu();
@@ -540,19 +550,11 @@ pub fn go_back() -> bool {
         modal_host().close();
         return true;
     }
-    let here = current.get();
-    if let Some(previous) = HISTORY.with(|history| {
-        let mut history = history.borrow_mut();
-        while history.last() == Some(&here) {
-            history.pop();
-        }
-        history.pop()
-    }) {
+    if current.get() == Route::Settings {
+        let previous = SETTINGS_FROM
+            .with(|slot| slot.replace(None))
+            .unwrap_or(Route::Dashboard);
         switch_to(previous);
-        return true;
-    }
-    if here != Route::Dashboard {
-        switch_to(Route::Dashboard);
         return true;
     }
     // Nothing left to go back to: ask once, and leave on the next press.
@@ -571,22 +573,12 @@ pub fn go_back() -> bool {
 }
 
 pub fn navigate(route: Route) {
-    let here = ROUTE.with(|slot| {
-        let current = slot.borrow();
-        current.and_then(|current| current.try_get())
-    });
-    if let Some(here) = here
-        && here != route
+    if route == Route::Settings
+        && let Some(current) = ROUTE.with(|slot| *slot.borrow())
+        && let Some(here) = current.try_get()
+        && here != Route::Settings
     {
-        HISTORY.with(|history| {
-            let mut history = history.borrow_mut();
-            if history.last() != Some(&here) {
-                history.push(here);
-            }
-            if history.len() > HISTORY_LIMIT {
-                history.remove(0);
-            }
-        });
+        SETTINGS_FROM.with(|slot| slot.set(Some(here)));
     }
     switch_to(route);
 }
@@ -1052,7 +1044,7 @@ pub fn bottom_bar_host(
             && route.get() != Route::Settings
             && !bar_hidden()
             && !modal_host().active()
-            && !menu_open()
+            && (!menu_open() || menu_grows_from_fab())
             && !logo_modal_active()
             && !ai_chat_open()
             && !notifications_open()
