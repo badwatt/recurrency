@@ -456,9 +456,15 @@ fn hero(
                     .text_color(move || theme().muted_foreground)
                     .mt(px(3.0)),
             )
-            .child(
+            .child({
+                // A liquid bar: the spent part carries a pair of sine waves
+                // that travel across it.
+                let fill_width = signal(0.0_f32);
+                // The band spans exactly the filled part; the clamp keeps a
+                // runaway layout from asking for a giant canvas.
+                let band_width = move || fill_width.get().clamp(1.0, 4000.0);
                 view()
-                    .h(px(8.0))
+                    .h(px(12.0))
                     .w_full()
                     .rounded(px(999.0))
                     .bg(move || theme().muted)
@@ -466,37 +472,71 @@ fn hero(
                     .flex_row()
                     .mt(move || if compact.get() { px(10.0) } else { px(18.0) })
                     .child(
-                        // A liquid fill: the crests drift across the part
-                        // already spent.
                         view()
                             .h_full()
                             .flex_grow(ratio().max(0.01) as f32)
-                            .relative()
                             .overflow_hidden()
                             .bg(move || theme().primary)
-                            .children((0..3).map(|index| {
-                                let phase = wave_phase();
+                            .on_layout(
+                                move |bounds: &nsh_core::geometry::Bounds<
+                                    nsh_core::geometry::Points,
+                                >| {
+                                    fill_width.set(bounds.size.width.0);
+                                },
+                            )
+                            .child(
+                                // Out of the flow: the band is wider than what
+                                // it fills and must not push the layout.
                                 view()
                                     .absolute()
-                                    .top(px(-4.0))
-                                    .h(px(16.0))
-                                    .w(px(30.0))
-                                    .rounded(px(999.0))
-                                    .bg(move || rgba(0xffffff2e))
-                                    .left(move || {
-                                        let drift = (phase.get() + index as f32 / 3.0) % 1.0;
-                                        nsh_core::geometry::Length::from(
-                                            nsh_core::geometry::Percentage(drift),
-                                        )
-                                    })
-                            })),
+                                    .top(px(0.0))
+                                    .left(px(0.0))
+                                    .bind_motion(&wave_motion())
+                                    .h(px(12.0))
+                                    .w(move || px(band_width() + WAVE_PERIOD))
+                                    .child(
+                                        canvas(move || {
+                                            let width = band_width() + WAVE_PERIOD;
+                                            let height: f32 = 12.0;
+                                            let tau = std::f32::consts::TAU;
+                                            let mut painter = Painter::new()
+                                                .line_width(2.0)
+                                                .line_cap(nsh_core::canvas::LineCap::Round);
+                                            // Two crests, half a period apart:
+                                            // the pair reads as a surface.
+                                            for (offset, color) in [
+                                                (0.0_f32, 0xffffff8c_u32),
+                                                (WAVE_PERIOD / 2.0, 0xffffff4d),
+                                            ] {
+                                                let amplitude = height * 0.5 - 2.5;
+                                                painter =
+                                                    painter.stroke_color(rgba(color)).begin_path();
+                                                let steps = 48;
+                                                for step in 0..=steps {
+                                                    let x = width * step as f32 / steps as f32;
+                                                    let angle = (x + offset) / WAVE_PERIOD * tau;
+                                                    let y = height / 2.0 + amplitude * angle.sin();
+                                                    painter = if step == 0 {
+                                                        painter.move_to(x, y)
+                                                    } else {
+                                                        painter.line_to(x, y)
+                                                    };
+                                                }
+                                                painter = painter.stroke();
+                                            }
+                                            painter
+                                        })
+                                        .w(move || px(band_width() + WAVE_PERIOD))
+                                        .h(px(12.0)),
+                                    ),
+                            ),
                     )
                     .child(
                         view()
                             .h_full()
                             .flex_grow((100.0 - ratio()).max(0.01) as f32),
-                    ),
-            )
+                    )
+            })
             .child(
                 text(ratio_label)
                     .text_size(px(11.0))
@@ -506,27 +546,33 @@ fn hero(
     )
 }
 
-/// How far the crests have drifted, shared by the whole bar and driven by one
-/// timer that lives while the dashboard does.
-fn wave_phase() -> Signal<f32> {
+/// One crest to the next, in points: the band moves by exactly this, so the
+/// loop is seamless.
+const WAVE_PERIOD: f32 = 64.0;
+
+/// The band's own drift: a linear, endless slide by one period. A motion the
+/// platform drives, so it keeps going without a timer and without a redraw of
+/// the tree.
+fn wave_motion() -> Motion {
     thread_local! {
-        static PHASE: std::cell::RefCell<Option<Signal<f32>>> =
+        static MOTION: std::cell::RefCell<Option<Motion>> =
             const { std::cell::RefCell::new(None) };
     }
-    PHASE.with(|slot| {
-        if let Some(phase) = *slot.borrow()
-            && phase.try_get().is_some()
-        {
-            return phase;
+    MOTION.with(|slot| {
+        if let Some(motion) = *slot.borrow() {
+            return motion;
         }
-        let phase = signal(0.0_f32);
-        *slot.borrow_mut() = Some(phase);
-        set_interval(std::time::Duration::from_millis(40), move || {
-            if let Some(value) = phase.try_get() {
-                let _ = phase.try_set((value + 0.012) % 1.0);
-            }
-        });
-        phase
+        let motion = nsh_core::element::motion();
+        motion.play(
+            MotionSpec::new(
+                KeyframeTiming::new(3600.0)
+                    .easing(Easing::Linear)
+                    .infinite(),
+            )
+            .values(MotionChannel::TranslateX, [-WAVE_PERIOD, 0.0]),
+        );
+        *slot.borrow_mut() = Some(motion);
+        motion
     })
 }
 
