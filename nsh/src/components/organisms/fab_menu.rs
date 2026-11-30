@@ -29,7 +29,9 @@ impl FabAction {
     }
 }
 
-pub fn fab_menu(_open: Signal<bool>, actions: Vec<FabAction>) -> impl IntoElement {
+/// The round button that opens the quick actions. It sits in the bottom row
+/// beside the bar, so it hides and comes back with it.
+pub fn fab_button(actions: Vec<FabAction>) -> impl IntoElement {
     let actions = Rc::new(actions);
     let panel_actions = actions.clone();
     let build = move || {
@@ -54,32 +56,24 @@ pub fn fab_menu(_open: Signal<bool>, actions: Vec<FabAction>) -> impl IntoElemen
             }))
             .into_element()
     };
-    view()
-        .absolute()
-        .right(px(18.0))
-        .bottom(px(76.0))
-        .z_index(60)
+    button()
+        .cursor_pointer()
+        .items_center()
+        .justify_center()
+        .h(px(crate::ui::BOTTOM_ROW))
+        .w(px(crate::ui::BOTTOM_ROW))
+        .rounded(px(18.0))
+        .bg(move || theme().primary)
+        .accessibility_label("Quick actions")
+        .on_press(move || {
+            let build = build.clone();
+            crate::ui::open_menu(crate::ui::MenuPlacement::BottomRight, build);
+        })
         .child(
-            button()
-                .cursor_pointer()
-                .cursor_pointer()
-                .items_center()
-                .justify_center()
-                .h(px(52.0))
-                .w(px(52.0))
-                .rounded(px(999.0))
-                .bg(move || theme().primary)
-                .accessibility_label("Quick actions")
-                .on_press(move || {
-                    let build = build.clone();
-                    crate::ui::open_menu(crate::ui::MenuPlacement::BottomRight, build);
-                })
-                .child(
-                    nsh_icon::icon(crate::components::icons::Lucide::Plus)
-                        .size(px(22.0))
-                        .pointer_events(PointerEvents::None)
-                        .text_color(move || theme().primary_foreground),
-                ),
+            nsh_icon::icon(crate::components::icons::Lucide::Plus)
+                .size(px(22.0))
+                .pointer_events(PointerEvents::None)
+                .text_color(move || theme().primary_foreground),
         )
 }
 

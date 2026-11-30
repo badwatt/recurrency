@@ -133,7 +133,6 @@ pub fn App() -> impl IntoElement {
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_dialog_scroll_guard();
     #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_bar_autohide();
     crate::theme::apply(&crate::theme::saved());
     crate::format::init_date_format();
     ui::init_privacy();
@@ -175,7 +174,6 @@ pub fn App() -> impl IntoElement {
                 _ => login::login_screen(session).into_element(),
             }),
         )
-        .child(ui::bottom_bar_host(route, session))
         .into_element()
 }
 
@@ -257,7 +255,6 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let create_intent = signal(None::<Route>);
     let data_key = signal(0_u64);
     effect(move || data_key.set(ui::data_revision()));
-    let fab_open = signal(false);
     let page_scroll = element_ref();
     let bar_hidden = signal(false);
     ui::init_bar_hidden(bar_hidden);
@@ -469,50 +466,39 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                 ),
         )
         .child(
-            when(
-                move || compact.get() && route.get() != Route::Settings,
-                move || {
-                    let ai_route = route;
-                    let ai_auth = auth_signal;
-                    crate::components::fab_menu::fab_menu(
-                        fab_open,
-                        vec![
-                            crate::components::fab_menu::FabAction::new(
-                                "AI assistant",
-                                crate::components::icons::Lucide::Sparkles,
-                                move || ui::open_ai(ai_route, ai_auth.get()),
-                            ),
-                            crate::components::fab_menu::FabAction::new(
-                                "New subscription",
-                                crate::components::icons::Lucide::Receipt,
-                                move || ui::create_subscription(None),
-                            ),
-                            crate::components::fab_menu::FabAction::new(
-                                "New budget",
-                                crate::components::icons::Lucide::Wallet,
-                                move || ui::create_budget(None),
-                            ),
-                            crate::components::fab_menu::FabAction::new(
-                                "New transaction",
-                                crate::components::icons::Lucide::Wallet,
-                                move || ui::create_transaction(None),
-                            ),
-                            crate::components::fab_menu::FabAction::new(
-                                "New debt",
-                                crate::components::icons::Lucide::NotebookPen,
-                                move || ui::create_debt(None),
-                            ),
-                        ],
-                    )
-                    .into_element()
-                },
-            )
-            .otherwise(|| view().h(px(0.0))),
-        )
-        .child(
             when(move || modal.active(), move || ui::modal_overlay(modal))
                 .otherwise(|| view().h(px(0.0))),
         )
+        .child(ui::bottom_bar_host(
+            route,
+            vec![
+                crate::components::fab_menu::FabAction::new(
+                    "AI assistant",
+                    crate::components::icons::Lucide::Sparkles,
+                    move || ui::open_ai(route, auth_signal.get()),
+                ),
+                crate::components::fab_menu::FabAction::new(
+                    "New subscription",
+                    crate::components::icons::Lucide::Receipt,
+                    move || ui::create_subscription(None),
+                ),
+                crate::components::fab_menu::FabAction::new(
+                    "New budget",
+                    crate::components::icons::Lucide::Wallet,
+                    move || ui::create_budget(None),
+                ),
+                crate::components::fab_menu::FabAction::new(
+                    "New transaction",
+                    crate::components::icons::Lucide::Wallet,
+                    move || ui::create_transaction(None),
+                ),
+                crate::components::fab_menu::FabAction::new(
+                    "New debt",
+                    crate::components::icons::Lucide::NotebookPen,
+                    move || ui::create_debt(None),
+                ),
+            ],
+        ))
         .child(
             when(
                 move || ui::ai_chat_open(),

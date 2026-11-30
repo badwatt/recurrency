@@ -1020,18 +1020,10 @@ fn form(
                     .disabled_style(|state| state.opacity(0.5))
                     .on_press(move || save())
                     .child(
-                        text(move || {
-                            if saving.get() {
-                                "Saving..."
-                            } else if editing.get().is_some() {
-                                "Save Changes"
-                            } else {
-                                "Add Subscription"
-                            }
-                        })
-                        .text_size(px(14.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().primary_foreground),
+                        text(move || if saving.get() { "Saving..." } else { "Save" })
+                            .text_size(px(14.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().primary_foreground),
                     )
                     .into_element()
             },

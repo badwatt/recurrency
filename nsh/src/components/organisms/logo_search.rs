@@ -276,19 +276,13 @@ fn search_body(
         .h_full()
         .flex_col()
         .p(if compact { px(16.0) } else { px(24.0) })
+        // The software keyboard covers the bottom of the sheet: the field
+        // stays at the top and everything else ends above it.
+        .pb(move || {
+            let base = if compact { 16.0 } else { 24.0 };
+            px(base + keyboard_height().0)
+        })
         .gap(px(16.0))
-        .justify_end()
-        // On a phone with nothing found yet, the field waits at the bottom
-        // where the thumb is; the results take the space above it.
-        .child(view().w_full().h(px(0.0)).when(compact, |spacer| {
-            spacer.flex_grow(move || {
-                if results.get().is_empty() && error.get().is_empty() && !loading.get() {
-                    1.0_f32
-                } else {
-                    0.0_f32
-                }
-            })
-        }))
         .child(
             view()
                 .w_full()

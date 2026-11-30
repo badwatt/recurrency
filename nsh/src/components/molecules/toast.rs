@@ -46,7 +46,11 @@ fn push(message: String, tone: ToastTone) {
             let mut next = toasts.get();
             next.push(ToastItem { id, message, tone });
             toasts.set(next);
-            set_timeout(Duration::from_secs(4), move || dismiss(id));
+            // The task must outlive whatever opened the toast: a form's scope
+            // dies with the form and would leave the toast on screen.
+            crate::ui::run_in_shell(move || {
+                set_timeout(Duration::from_secs(4), move || dismiss(id));
+            });
         }
     });
 }
@@ -87,59 +91,84 @@ pub fn toast_overlay() -> AnyElement {
             })
         },
         move || {
+            let compact = crate::ui::compact_active();
+            // A snackbar sits above the navigation, never on it.
+            let lift = if compact { 80.0 } else { 24.0 };
             let items =
                 TOASTS.with(|slot| slot.borrow().map_or_else(Vec::new, |toasts| toasts.get()));
             view()
                 .absolute()
-                .right(px(20.0))
-                .bottom(px(20.0))
+                .left(px(0.0))
+                .right(px(0.0))
+                .bottom(px(0.0))
+                .px(px(16.0))
+                .pb_safe_area_plus(px(lift))
                 .z_index(140)
+                // The band is only a parking spot: the cards take the presses.
+                .pointer_events(PointerEvents::BoxNone)
                 .flex_col()
-                .items_end()
+                .items_center()
                 .gap(px(8.0))
                 .children(items.into_iter().map(|toast| {
                     let id = toast.id;
-                    let color = match toast.tone {
-                        ToastTone::Success => crate::theme::success(),
-                        ToastTone::Error => theme().destructive,
-                        ToastTone::Info => theme().primary,
+                    let (color, icon) = match toast.tone {
+                        ToastTone::Success => (
+                            crate::theme::success(),
+                            crate::components::icons::Lucide::CircleCheck,
+                        ),
+                        ToastTone::Error => (
+                            theme().destructive,
+                            crate::components::icons::Lucide::CircleAlert,
+                        ),
+                        ToastTone::Info => {
+                            (theme().primary, crate::components::icons::Lucide::Info)
+                        }
                     };
                     view()
-                        .max_w(px(360.0))
+                        .w_full()
+                        .max_w(px(420.0))
                         .flex_row()
                         .items_center()
                         .gap(px(10.0))
-                        .p(px(12.0))
-                        .rounded(px(9.0))
+                        .py(px(12.0))
+                        .pl(px(14.0))
+                        .pr(px(8.0))
+                        .rounded(px(12.0))
                         .border(px(1.0))
-                        .border_color(move || color.opacity(0.4))
-                        .bg(move || theme().card)
+                        .border_color(move || theme().border)
+                        .bg(move || theme().popover)
+                        .shadow([BoxShadow {
+                            offset_y: px(8.0),
+                            blur: px(24.0),
+                            color: rgba(0x00000066).into(),
+                            ..BoxShadow::default()
+                        }])
                         .child(
-                            view()
-                                .h(px(8.0))
-                                .w(px(8.0))
-                                .rounded(px(999.0))
-                                .bg(move || color),
+                            nsh_icon::icon(icon)
+                                .size(px(16.0))
+                                .pointer_events(PointerEvents::None)
+                                .text_color(move || color),
                         )
                         .child(
                             text(toast.message)
                                 .flex_grow(1.0)
-                                .text_size(px(12.0))
+                                .text_size(px(13.0))
+                                .line_height(px(18.0))
                                 .text_color(move || theme().foreground),
                         )
                         .child(
                             button()
                                 .cursor_pointer()
-                                .h(px(22.0))
-                                .w(px(22.0))
+                                .h(px(26.0))
+                                .w(px(26.0))
                                 .items_center()
                                 .justify_center()
-                                .rounded(px(5.0))
+                                .rounded(px(6.0))
                                 .accessibility_label("Dismiss notification")
                                 .on_press(move || dismiss(id))
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::X)
-                                        .size(px(12.0))
+                                        .size(px(13.0))
                                         .text_color(move || theme().muted_foreground),
                                 ),
                         )

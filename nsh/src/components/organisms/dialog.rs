@@ -250,7 +250,9 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                 .w_full()
                 .pl(if compact { px(16.0) } else { px(22.0) })
                 .pr(if compact { px(16.0) } else { px(32.0) })
-                .pt(if compact { px(16.0) } else { px(24.0) })
+                // A sheet on a phone starts below the status bar.
+                .when(compact, |header| header.pt_safe_area_plus(px(16.0)))
+                .when(!compact, |header| header.pt(px(24.0)))
                 .pb(if compact { px(16.0) } else { px(22.0) })
                 .border_b(px(1.0))
                 .border_color(move || nsh_base::theme().border)
@@ -352,7 +354,9 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
                     .px(if compact { px(16.0) } else { px(24.0) })
                     .pr(if compact { px(16.0) } else { px(26.0) })
                     .pt(if compact { px(16.0) } else { px(24.0) })
-                    .pb(if compact { px(16.0) } else { px(24.0) })
+                    // The gesture bar owns the last strip of a phone screen.
+                    .when(compact, |foot| foot.pb_safe_area_plus(px(12.0)))
+                    .when(!compact, |foot| foot.pb(px(24.0)))
                     .border_t(px(1.0))
                     .border_color(move || nsh_base::theme().border)
                     .child(footer),

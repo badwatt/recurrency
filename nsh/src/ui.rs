@@ -436,6 +436,7 @@ pub fn init_route(route: Signal<Route>) {
     ROUTE.with(|slot| {
         *slot.borrow_mut() = Some(route);
     });
+    HISTORY.with(|history| history.borrow_mut().clear());
 }
 
 /// A form to open once the current dialog has closed: its state belongs to
@@ -501,13 +502,20 @@ thread_local! {
     /// after the panel of a select closes and the body is rebuilt.
     static DIALOG_SCROLL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     static SCROLL_TICK: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
-    /// Where the user came from, for the phone's back button.
-    static PREVIOUS_ROUTE: std::cell::Cell<Option<Route>> = const { std::cell::Cell::new(None) };
+    /// Where the user came from, most recent last (the phone's back button).
+    static HISTORY: RefCell<Vec<Route>> = const { RefCell::new(Vec::new()) };
+    /// When the back button last asked to leave the app.
+    static BACK_AT: std::cell::Cell<Option<std::time::Instant>> =
+        const { std::cell::Cell::new(None) };
 }
 
-/// The phone's back button: closes what is open, else returns to the screen
-/// the user came from (Dashboard when there is none). False lets the system
-/// leave the app.
+/// How many screens the back button remembers.
+const HISTORY_LIMIT: usize = 32;
+/// How long a second back press still counts as "leave the app".
+const EXIT_WINDOW: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The phone's back button: closes what is open, else walks the history the
+/// user built. On the first screen it asks once and leaves on the next press.
 pub fn go_back() -> bool {
     if menu_open() {
         close_menu();
@@ -533,20 +541,60 @@ pub fn go_back() -> bool {
         return true;
     }
     let here = current.get();
-    if here != Route::Dashboard {
-        let previous = PREVIOUS_ROUTE.with(std::cell::Cell::get);
-        let target = previous
-            .filter(|route| *route != here)
-            .unwrap_or(Route::Dashboard);
-        navigate(target);
+    if let Some(previous) = HISTORY.with(|history| {
+        let mut history = history.borrow_mut();
+        while history.last() == Some(&here) {
+            history.pop();
+        }
+        history.pop()
+    }) {
+        switch_to(previous);
         return true;
     }
-    false
+    if here != Route::Dashboard {
+        switch_to(Route::Dashboard);
+        return true;
+    }
+    // Nothing left to go back to: ask once, and leave on the next press.
+    let now = std::time::Instant::now();
+    let armed = BACK_AT.with(|slot| {
+        slot.get()
+            .is_some_and(|at| now.duration_since(at) < EXIT_WINDOW)
+    });
+    if armed {
+        BACK_AT.with(|slot| slot.set(None));
+        return false;
+    }
+    BACK_AT.with(|slot| slot.set(Some(now)));
+    crate::components::toast::info("Press back again to exit");
+    true
 }
 
 pub fn navigate(route: Route) {
-    // A menu or dialog left open would keep building the page it came from:
-    // its signals die with the route and reading them panics.
+    let here = ROUTE.with(|slot| {
+        let current = slot.borrow();
+        current.and_then(|current| current.try_get())
+    });
+    if let Some(here) = here
+        && here != route
+    {
+        HISTORY.with(|history| {
+            let mut history = history.borrow_mut();
+            if history.last() != Some(&here) {
+                history.push(here);
+            }
+            if history.len() > HISTORY_LIMIT {
+                history.remove(0);
+            }
+        });
+    }
+    switch_to(route);
+}
+
+/// Draws a screen without recording it in the history (a back press, the
+/// first render). A menu or dialog left open would keep building the page it
+/// came from: its signals die with the route and reading them panics.
+fn switch_to(route: Route) {
     close_menu();
     MODAL_HOST.with(|slot| {
         if let Some(host) = *slot.borrow() {
@@ -554,12 +602,10 @@ pub fn navigate(route: Route) {
         }
     });
     ROUTE.with(|slot| {
-        if let Some(current) = *slot.borrow() {
-            let here = current.get();
-            if here != route {
-                PREVIOUS_ROUTE.with(|previous| previous.set(Some(here)));
-            }
-            current.set(route);
+        if let Some(current) = *slot.borrow()
+            && current.try_get() != Some(route)
+        {
+            let _ = current.try_set(route);
         }
     });
     // A new page starts at the top: the bar comes back with it.
@@ -708,7 +754,10 @@ pub fn set_compact(compact: bool) {
 pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> impl IntoElement {
     let auth_for_ai = auth.clone();
     view()
-        .h(px(57.0))
+        // The status bar is not ours: the row starts below it and keeps its
+        // own height inside the padded box.
+        .min_h(px(57.0))
+        .pt_safe_area()
         .w_full()
         .flex_row()
         .items_center()
@@ -718,7 +767,7 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
         .bg(move || theme().background)
         .child(
             view()
-                .h_full()
+                .h(px(57.0))
                 .w_full()
                 .max_w(px(1280.0))
                 .flex_row()
@@ -994,11 +1043,13 @@ pub fn set_bar_hidden(hidden: bool) {
     });
 }
 
-pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) -> AnyElement {
+pub fn bottom_bar_host(
+    route: Signal<Route>,
+    fab: Vec<crate::components::fab_menu::FabAction>,
+) -> AnyElement {
     let visible = move || {
         crate::ui::compact_active()
             && route.get() != Route::Settings
-            && matches!(session.get(), crate::Session::SignedIn(_))
             && !bar_hidden()
             && !modal_host().active()
             && !menu_open()
@@ -1007,6 +1058,7 @@ pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) ->
             && !notifications_open()
     };
     when(visible, move || {
+        let fab = fab.clone();
         view()
             .test_id("nsh-bottom-bar")
             .absolute()
@@ -1014,25 +1066,40 @@ pub fn bottom_bar_host(route: Signal<Route>, session: Signal<crate::Session>) ->
             .right(px(0.0))
             .bottom(px(0.0))
             .z_index(300)
-            .child(bottom_bar(route))
+            .px(px(16.0))
+            // The gesture bar owns the last strip of the screen.
+            .pb_safe_area_plus(px(12.0))
+            .flex_row()
+            .items_center()
+            .gap(px(10.0))
+            .child(
+                view()
+                    .flex_grow(1.0)
+                    .basis(px(0.0))
+                    .child(bottom_bar(route)),
+            )
+            .child(crate::components::fab_menu::fab_button(fab))
             .into_element()
     })
     .otherwise(|| view().h(px(0.0)).into_element())
     .into_element()
 }
 
+/// The height of the floating row at the bottom of a phone screen.
+pub const BOTTOM_ROW: f32 = 56.0;
+
 pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
     // A floating pill: inset from the edges and lifted off the content, so the
     // page reads as one surface instead of a bar cut out of it.
-    view().w_full().px(px(16.0)).pb(px(12.0)).child(
+    view().w_full().child(
         view()
             .w_full()
-            .h(px(60.0))
+            .h(px(BOTTOM_ROW))
             .flex_row()
             .items_center()
             .justify_around()
-            .p(px(6.0))
-            .rounded(px(20.0))
+            .p(px(4.0))
+            .rounded(px(18.0))
             .border(px(1.0))
             .border_color(move || theme().border.opacity(0.7))
             .bg(move || theme().card)
@@ -1051,7 +1118,7 @@ pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
                     .justify_center()
                     .flex_1()
                     .h(px(48.0))
-                    .rounded(px(16.0))
+                    .rounded(px(14.0))
                     .flex_col()
                     .gap(px(3.0))
                     .bg(move || {
