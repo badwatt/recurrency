@@ -22,6 +22,42 @@ pub struct Client {
     token: String,
 }
 
+/// A page of data, kept while the data revision and the server stay the same:
+/// moving between screens shows what was already there instead of the loading
+/// card again. A mutation bumps the revision (or the user logs into another
+/// server) and the next mount fetches.
+struct Cached<T>(std::cell::RefCell<Option<(u64, String, T)>>);
+
+impl<T: Clone> Cached<T> {
+    const fn new() -> Self {
+        Self(std::cell::RefCell::new(None))
+    }
+
+    fn get(&self, server: &str) -> Option<T> {
+        let revision = crate::ui::data_revision();
+        self.0
+            .borrow()
+            .as_ref()
+            .filter(|(at, host, _)| *at == revision && host == server)
+            .map(|(_, _, value)| value.clone())
+    }
+
+    fn put(&self, server: &str, value: &T) {
+        *self.0.borrow_mut() = Some((
+            crate::ui::data_revision(),
+            server.to_string(),
+            value.clone(),
+        ));
+    }
+}
+
+thread_local! {
+    static DASHBOARD_CACHE: Cached<DashboardData> = const { Cached::new() };
+    static SUBSCRIPTIONS_CACHE: Cached<SubscriptionsData> = const { Cached::new() };
+    static TRANSACTIONS_CACHE: Cached<TransactionsData> = const { Cached::new() };
+    static DEBTS_CACHE: Cached<DebtsData> = const { Cached::new() };
+}
+
 impl Client {
     pub fn new(server: String, token: String) -> Self {
         Self { server, token }
@@ -138,7 +174,7 @@ pub async fn load_dashboard(
             active_subscriptions: subscriptions.iter().filter(|item| item.is_active).count(),
         });
     }
-    let api = Client::new(server, token);
+    let api = Client::new(server.clone(), token);
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let subscriptions: Vec<Subscription> = api.get("/api/subscriptions").await?;
     let transactions: Vec<Transaction> = api.get("/api/transactions").await?;
@@ -157,13 +193,15 @@ pub async fn load_dashboard(
         .filter(|subscription| subscription.is_active)
         .count();
 
-    Ok(DashboardData {
+    let data = DashboardData {
         accounts: account_budgets,
         categories: category_budgets,
         upcoming,
         rates,
         active_subscriptions,
-    })
+    };
+    DASHBOARD_CACHE.with(|cache| cache.put(&server, &data));
+    Ok(data)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -187,17 +225,22 @@ pub async fn load_transactions(
             rates: crate::local::rates(),
         });
     }
-    let api = Client::new(server, token);
+    if let Some(value) = TRANSACTIONS_CACHE.with(|cache| cache.get(&server)) {
+        return Ok(value);
+    }
+    let api = Client::new(server.clone(), token);
     let transactions: Vec<Transaction> = api.get("/api/transactions").await?;
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let categories: Vec<Category> = api.get("/api/categories").await?;
     let rates = api.rates(&currency).await;
-    Ok(TransactionsData {
+    let data = TransactionsData {
         transactions,
         accounts,
         categories,
         rates,
-    })
+    };
+    TRANSACTIONS_CACHE.with(|cache| cache.put(&server, &data));
+    Ok(data)
 }
 
 pub async fn create_transaction(
@@ -267,17 +310,22 @@ pub async fn load_debts(
             rates: crate::local::rates(),
         });
     }
-    let api = Client::new(server, token);
+    if let Some(value) = DEBTS_CACHE.with(|cache| cache.get(&server)) {
+        return Ok(value);
+    }
+    let api = Client::new(server.clone(), token);
     let debts: Vec<Debt> = api.get("/api/debts").await?;
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let categories: Vec<Category> = api.get("/api/categories").await?;
     let rates = api.rates(&currency).await;
-    Ok(DebtsData {
+    let data = DebtsData {
         debts,
         accounts,
         categories,
         rates,
-    })
+    };
+    DEBTS_CACHE.with(|cache| cache.put(&server, &data));
+    Ok(data)
 }
 
 pub async fn create_debt(
@@ -1148,17 +1196,22 @@ pub async fn load_subscriptions(
             rates: crate::local::rates(),
         });
     }
-    let api = Client::new(server, token);
+    if let Some(value) = SUBSCRIPTIONS_CACHE.with(|cache| cache.get(&server)) {
+        return Ok(value);
+    }
+    let api = Client::new(server.clone(), token);
     let subscriptions: Vec<Subscription> = api.get("/api/subscriptions").await?;
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let categories: Vec<Category> = api.get("/api/categories").await?;
     let rates = api.rates(&currency).await;
-    Ok(SubscriptionsData {
+    let data = SubscriptionsData {
         subscriptions,
         accounts,
         categories,
         rates,
-    })
+    };
+    SUBSCRIPTIONS_CACHE.with(|cache| cache.put(&server, &data));
+    Ok(data)
 }
 
 pub async fn create_subscription(

@@ -1,6 +1,6 @@
 //! Sort field + direction menu shared by every list toolbar.
 
-use crate::components::button::{ButtonAlign, ButtonProps, ButtonSize, ButtonVariant, button};
+use crate::components::button::ButtonSize;
 use crate::components::card::card;
 use nsh_base::theme;
 use nsh_core::prelude::*;
@@ -193,20 +193,49 @@ pub fn sort_menu(
             )
             .children(options.into_iter().map(|option| {
                 let active = field.get() == option.id;
-                button(
-                    ButtonProps::new(option.label)
-                        .variant(if active {
-                            ButtonVariant::Secondary
+                // Plain rows, like the phone sheet: the shared button brings a
+                // height and a padding the popover does not have room for, and
+                // its press never reached the panel.
+                view()
+                    .cursor_pointer()
+                    .w_full()
+                    .h(px(34.0))
+                    .px(px(10.0))
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .rounded(px(6.0))
+                    .bg(move || {
+                        if active {
+                            theme().primary.opacity(0.12)
                         } else {
-                            ButtonVariant::Ghost
-                        })
-                        .size(ButtonSize::Sm)
-                        .align(ButtonAlign::Start)
-                        .full_width()
-                        .on_press(move || {
-                            field.set(option.id.to_string());
-                        }),
-                )
+                            theme().card.opacity(0.0)
+                        }
+                    })
+                    .on_press(move || {
+                        field.set(option.id.to_string());
+                        crate::ui::close_menu();
+                    })
+                    .child(
+                        text(option.label)
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(move || {
+                                if active {
+                                    theme().primary
+                                } else {
+                                    theme().foreground
+                                }
+                            }),
+                    )
+                    .when(active, |row| {
+                        row.child(
+                            nsh_icon::icon(crate::components::icons::Lucide::Check)
+                                .size(px(14.0))
+                                .text_color(move || theme().primary),
+                        )
+                    })
+                    .into_element()
             }))
             // A built label would freeze: the direction is read while it
             // renders, so flipping it shows at once.
@@ -256,6 +285,7 @@ pub fn sort_menu(
         .z_index(120)
         .child(
             view()
+                .test_id("nsh-sort-trigger")
                 .cursor_pointer()
                 .h(px(40.0))
                 .w(px(40.0))

@@ -527,6 +527,11 @@ const EXIT_WINDOW: std::time::Duration = std::time::Duration::from_secs(3);
 /// back — everywhere else the first press asks to leave the app and the next
 /// one leaves it.
 pub fn go_back() -> bool {
+    // A keyboard on screen owns the first back press: it goes away first.
+    if keyboard_height().0 > 0.0 {
+        dismiss_keyboard();
+        return true;
+    }
     if menu_open() {
         close_menu();
         return true;
@@ -885,13 +890,16 @@ fn ai_action(route: Signal<Route>, auth: AuthSession) -> impl IntoElement {
 
 /// Open the assistant when it is configured, otherwise jump to its settings.
 pub fn open_ai(route: Signal<Route>, auth: AuthSession) {
-    let server = crate::auth::stored_server();
-    let token = auth.token;
-    spawn(async move {
-        match crate::api::load_ai_settings(server, token).await {
-            Ok(settings) if settings.enabled && settings.configured => open_ai_chat(),
-            _ => request_settings(route, "ai"),
-        }
+    // The menu that asked closes at once: the check must outlive it.
+    run_in_shell(move || {
+        let server = crate::auth::stored_server();
+        let token = auth.token;
+        spawn(async move {
+            match crate::api::load_ai_settings(server, token).await {
+                Ok(settings) if settings.enabled && settings.configured => open_ai_chat(),
+                _ => request_settings(route, "ai"),
+            }
+        });
     });
 }
 

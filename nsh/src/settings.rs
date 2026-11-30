@@ -457,32 +457,10 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
                     }),
                 )
                 .child(
-                    view().w_full().mt(px(17.0)).child(
-                        button()
-                            .cursor_pointer()
-                            .w_full()
-                            .h(px(40.0))
-                            .px(px(18.0))
-                            .rounded(px(6.0))
-                            .flex_row()
-                            .items_center()
-                            .gap(px(8.0))
-                            .on_press(move || {
-                                crate::auth::clear_session();
-                                session.set(Session::SignedOut);
-                            })
-                            .child(
-                                nsh_icon::icon(crate::components::icons::Lucide::LogOut)
-                                    .size(px(16.0))
-                                    .text_color(move || theme().muted_foreground),
-                            )
-                            .child(
-                                text("Log out")
-                                    .text_size(px(14.0))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(move || theme().muted_foreground),
-                            ),
-                    ),
+                    view()
+                        .w_full()
+                        .mt(px(17.0))
+                        .child(logout_button(session, false)),
                 ),
         )
         .child(
@@ -651,7 +629,51 @@ pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
                         .otherwise(|| view().h(px(0.0))),
                 ),
         )
+        .child(
+            // The sidebar is a strip on a phone: log out lives under the
+            // section instead, where the thumb can reach it.
+            when(compact, move || {
+                view()
+                    .w_full()
+                    .mt(px(24.0))
+                    .child(logout_button(session, true))
+                    .into_element()
+            })
+            .otherwise(|| view().h(px(0.0))),
+        )
         .into_element()
+}
+
+fn logout_button(session: Signal<Session>, bordered: bool) -> impl IntoElement {
+    button()
+        .cursor_pointer()
+        .w_full()
+        .h(px(44.0))
+        .px(px(18.0))
+        .rounded(px(8.0))
+        .when(bordered, |row| {
+            row.border(px(1.0))
+                .border_color(move || theme().border)
+                .bg(move || theme().card)
+        })
+        .flex_row()
+        .items_center()
+        .gap(px(8.0))
+        .on_press(move || {
+            crate::auth::clear_session();
+            session.set(Session::SignedOut);
+        })
+        .child(
+            nsh_icon::icon(crate::components::icons::Lucide::LogOut)
+                .size(px(16.0))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(
+            text("Log out")
+                .text_size(px(14.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || theme().muted_foreground),
+        )
 }
 
 async fn save_backup(name: &str, json: &str, status: Signal<String>) {
@@ -3194,7 +3216,13 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                     view()
                         .w_full()
                         .grid()
-                        .grid_template_columns(SharedString::from("repeat(2, minmax(0, 1fr))"))
+                        .grid_template_columns(SharedString::from(
+                            if crate::ui::compact_active() {
+                                "minmax(0, 1fr)"
+                            } else {
+                                "repeat(2, minmax(0, 1fr))"
+                            },
+                        ))
                         .gap(px(8.0))
                         .children(crate::voice::VoiceMode::ALL.into_iter().map(move |option| {
                             let active = mode.get() == option;
@@ -3207,6 +3235,8 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                             let hint = move || {
                                 if provider_missing() {
                                     "Configure a model first".to_string()
+                                } else if !option.available() {
+                                    "Not available on this device".to_string()
                                 } else {
                                     option.hint().to_string()
                                 }
@@ -3333,10 +3363,16 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                                 .text_color(move || theme().muted_foreground),
                         )
                         .child(
-                            text("Provider transcription uses the same encrypted API key as chat. Browser and Android speech may use services provided by your operating system or browser.")
-                                .text_size(px(11.0))
-                                .line_height(px(16.0))
-                                .text_color(move || theme().muted_foreground),
+                            view()
+                                .flex_grow(1.0)
+                                .basis(px(0.0))
+                                .min_w(px(0.0))
+                                .child(
+                                    text("Provider transcription uses the same encrypted API key as chat. Browser and Android speech may use services provided by your operating system or browser.")
+                                        .text_size(px(11.0))
+                                        .line_height(px(16.0))
+                                        .text_color(move || theme().muted_foreground),
+                                ),
                         ),
                 ),
         )
@@ -4284,7 +4320,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
             view()
                 .w_full()
                 .grid()
-                .grid_template_columns(SharedString::from("repeat(3, minmax(0, 1fr))"))
+                .grid_template_columns(SharedString::from("repeat(auto-fit, minmax(120px, 1fr))"))
                 .gap(px(12.0))
                 .child(admin_stat("USERS", user_count, true, false))
                 .child(admin_stat("ADMINISTRATORS", admin_count, true, false))
@@ -4319,6 +4355,9 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                         )
                         .child(
                             view()
+                                .flex_grow(1.0)
+                                .basis(px(0.0))
+                                .min_w(px(0.0))
                                 .flex_col()
                                 .child(
                                     text("Registration")
@@ -4431,6 +4470,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                     view()
                                         .w_full()
                                         .flex_row()
+                                        .flex_wrap()
                                         .items_center()
                                         .gap(px(12.0))
                                         .p(px(16.0))

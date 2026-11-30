@@ -352,7 +352,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                             })
                             .pb(move || {
                                 if compact.get() && route.get() != Route::Settings {
-                                    // Room for the floating button and the bar.
+                                    // Room for the floating row.
                                     px(120.0)
                                 } else {
                                     px(16.0)
@@ -461,7 +461,10 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                                         )
                                     })
                                 }),
-                            ),
+                            )
+                            // The gesture bar owns the last strip of a phone:
+                            // every page ends above it.
+                            .child(view().w_full().h(move || px(safe_area().bottom.0))),
                     ),
                 ),
         )
