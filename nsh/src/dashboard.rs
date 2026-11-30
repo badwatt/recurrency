@@ -457,84 +457,79 @@ fn hero(
                     .mt(px(3.0)),
             )
             .child({
-                // A liquid bar: the spent part carries a pair of sine waves
-                // that travel across it.
-                let fill_width = signal(0.0_f32);
-                // The band spans exactly the filled part; the clamp keeps a
-                // runaway layout from asking for a giant canvas.
-                let band_width = move || fill_width.get().clamp(1.0, 4000.0);
+                // The bar itself is a sine wave: a wavy line for the whole
+                // month, the part already pending drawn over it in the accent
+                // colour. Both waves travel together, so they stay in phase.
+                let track_width = signal(0.0_f32);
+                let width = move || track_width.get().clamp(1.0, 4000.0);
+                let painted = move || width() + WAVE_PERIOD;
+                let fill = move || {
+                    let part = (ratio() as f32 / 100.0).clamp(0.0, 1.0);
+                    if part <= 0.001 {
+                        0.0
+                    } else {
+                        (width() * part).max(WAVE_THICKNESS)
+                    }
+                };
+                // The tokens come in pairs (light and dark): a canvas needs one.
+                let pick = |color: nsh_core::element::AdaptiveColor| {
+                    if dark() { color.dark } else { color.light }
+                };
                 view()
-                    .h(px(12.0))
+                    .relative()
                     .w_full()
-                    .rounded(px(999.0))
-                    .bg(move || theme().muted)
-                    .overflow_hidden()
-                    .flex_row()
+                    .h(px(WAVE_HEIGHT))
                     .mt(move || if compact.get() { px(10.0) } else { px(18.0) })
+                    .on_layout(
+                        move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
+                            track_width.set(bounds.size.width.0);
+                        },
+                    )
                     .child(
                         view()
-                            .h_full()
-                            .flex_grow(ratio().max(0.01) as f32)
-                            .overflow_hidden()
-                            .bg(move || theme().primary)
-                            .on_layout(
-                                move |bounds: &nsh_core::geometry::Bounds<
-                                    nsh_core::geometry::Points,
-                                >| {
-                                    fill_width.set(bounds.size.width.0);
-                                },
-                            )
+                            .absolute()
+                            .top(px(0.0))
+                            .left(px(0.0))
+                            .bind_motion(&wave_motion())
+                            .h(px(WAVE_HEIGHT))
+                            .w(move || px(painted()))
                             .child(
-                                // Out of the flow: the band is wider than what
-                                // it fills and must not push the layout.
+                                canvas(move || {
+                                    wave_painter(painted(), pick(theme().muted), WAVE_THICKNESS)
+                                })
+                                .w(move || px(painted()))
+                                .h(px(WAVE_HEIGHT)),
+                            ),
+                    )
+                    .child(
+                        // The pending part: the same wave, cut at the ratio.
+                        view()
+                            .absolute()
+                            .top(px(0.0))
+                            .left(px(0.0))
+                            .h(px(WAVE_HEIGHT))
+                            .w(move || px(fill()))
+                            .overflow_hidden()
+                            .child(
                                 view()
                                     .absolute()
                                     .top(px(0.0))
                                     .left(px(0.0))
                                     .bind_motion(&wave_motion())
-                                    .h(px(12.0))
-                                    .w(move || px(band_width() + WAVE_PERIOD))
+                                    .h(px(WAVE_HEIGHT))
+                                    .w(move || px(painted()))
                                     .child(
                                         canvas(move || {
-                                            let width = band_width() + WAVE_PERIOD;
-                                            let height: f32 = 12.0;
-                                            let tau = std::f32::consts::TAU;
-                                            let mut painter = Painter::new()
-                                                .line_width(2.0)
-                                                .line_cap(nsh_core::canvas::LineCap::Round);
-                                            // Two crests, half a period apart:
-                                            // the pair reads as a surface.
-                                            for (offset, color) in [
-                                                (0.0_f32, 0xffffff8c_u32),
-                                                (WAVE_PERIOD / 2.0, 0xffffff4d),
-                                            ] {
-                                                let amplitude = height * 0.5 - 2.5;
-                                                painter =
-                                                    painter.stroke_color(rgba(color)).begin_path();
-                                                let steps = 48;
-                                                for step in 0..=steps {
-                                                    let x = width * step as f32 / steps as f32;
-                                                    let angle = (x + offset) / WAVE_PERIOD * tau;
-                                                    let y = height / 2.0 + amplitude * angle.sin();
-                                                    painter = if step == 0 {
-                                                        painter.move_to(x, y)
-                                                    } else {
-                                                        painter.line_to(x, y)
-                                                    };
-                                                }
-                                                painter = painter.stroke();
-                                            }
-                                            painter
+                                            wave_painter(
+                                                painted(),
+                                                pick(theme().primary),
+                                                WAVE_THICKNESS,
+                                            )
                                         })
-                                        .w(move || px(band_width() + WAVE_PERIOD))
-                                        .h(px(12.0)),
+                                        .w(move || px(painted()))
+                                        .h(px(WAVE_HEIGHT)),
                                     ),
                             ),
-                    )
-                    .child(
-                        view()
-                            .h_full()
-                            .flex_grow((100.0 - ratio()).max(0.01) as f32),
                     )
             })
             .child(
@@ -549,6 +544,33 @@ fn hero(
 /// One crest to the next, in points: the band moves by exactly this, so the
 /// loop is seamless.
 const WAVE_PERIOD: f32 = 64.0;
+/// Room for a crest and its stroke.
+const WAVE_HEIGHT: f32 = 22.0;
+/// How thick the wavy line is.
+const WAVE_THICKNESS: f32 = 6.0;
+
+/// A sine wave across `width`, drawn as one thick stroke.
+fn wave_painter(width: f32, color: nsh_core::Hsla, thickness: f32) -> Painter {
+    let tau = std::f32::consts::TAU;
+    let amplitude = (WAVE_HEIGHT - thickness) * 0.5 - 1.0;
+    let steps = ((width / 4.0) as usize).max(16);
+    let mut painter = Painter::new()
+        .stroke_color(color)
+        .line_width(thickness)
+        .line_cap(nsh_core::canvas::LineCap::Round)
+        .begin_path();
+    for step in 0..=steps {
+        let x = width * step as f32 / steps as f32;
+        let angle = x / WAVE_PERIOD * tau;
+        let y = WAVE_HEIGHT * 0.5 + amplitude * angle.sin();
+        painter = if step == 0 {
+            painter.move_to(x, y)
+        } else {
+            painter.line_to(x, y)
+        };
+    }
+    painter.stroke()
+}
 
 /// The band's own drift: a linear, endless slide by one period. A motion the
 /// platform drives, so it keeps going without a timer and without a redraw of
