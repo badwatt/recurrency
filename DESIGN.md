@@ -5,6 +5,12 @@
 > This document describes the interface that ships on this branch. It is not a
 > redesign proposal and it does not describe the Aurora exploration. Any v2
 > branch starts by preserving the behaviour documented here.
+>
+> **Living document.** Every design detail the product owner asks for — order,
+> size, spacing, colour, token, state, motion, behaviour, wording, mobile vs
+> desktop — is recorded here *while* it is implemented, together with the
+> decisions that were tried and dropped. If the code and this document
+> disagree, the document wins until the owner changes it here.
 
 Recurrency is a self-hosted subscription, expense and debt tracker. The product
 is built around one question: **what do I need to transfer this month, and what
@@ -556,3 +562,31 @@ A redesign may change the visual language, but it must keep:
 - no fabricated financial values and no decorative controls.
 
 When in doubt, preserve the ledger and remove the decoration.
+
+---
+
+## 15. Settled details
+
+Choices the product owner asked for, newest last. Each one is implemented and
+must not be re-litigated without a new instruction here.
+
+- **Money's search lives in the top bar**, between the navigation and the
+  assistant: a 248 × 34 pill with a magnifier, the placeholder `Search money`
+  and a quiet `/` hint. `/` or Ctrl+K focuses it from any screen; typing about
+  money navigates to Money. It is hidden on compact. Money's own toolbar keeps
+  the filters on the left and the view/sort icons on the right.
+- **Nothing is called a "transaction"** in the interface: the noun is
+  *one-off payment* everywhere a person reads it (page, buttons, dialogs,
+  counters, backup copy, assistant). API paths and table names stay as they
+  are.
+- **An open dialog keeps its scroll position** through any re-render (a select
+  closing, a picker opening). The remembered offset is cleared when a dialog
+  opens, never when it redraws.
+- **The month selector has a fixed width on a wide screen** (232 px), so the
+  arrows do not shift when the month's name changes. On a phone it takes the
+  full width, exactly as Reports draws it, with Today centred underneath.
+- **A page subtitle wraps** instead of being clipped; the title block takes the
+  remaining width beside the actions.
+- **Bulk pickers are sheets with a Close at the bottom**, under the list, where
+  the thumb lands: *Move to account* and *Change category*. Cancel and Close
+  stay neutral; accepting stays primary.

@@ -66,6 +66,19 @@ src/features/<feature>/    domain.rs · ports.rs (traits) · service.rs · adapt
 
 `Arc` cuesta (contador atómico): solo con propiedad compartida real. Si un `clone` no se explica solo, el motivo va en el código.
 
+### Diseño: se anota, no se recuerda
+
+`DESIGN.md` es la fuente de verdad visual y se mantiene **mientras** se implementa, no al final.
+
+| ⛔ Nunca | ✅ En su lugar |
+|---|---|
+| Guardar en la cabeza (o solo en el commit) un detalle de diseño que pidió el usuario | Anotarlo en `DESIGN.md`, en la sección que toque, en la misma sesión |
+| Anotar “más bonito” o “más compacto” | El valor exacto: `px`, token, breakpoint, color, orden, texto |
+| Borrar una decisión anterior sin rastro | Dejar la nueva y, debajo, qué se probó y por qué se descartó |
+| Que el código contradiga `DESIGN.md` | O se corrige el código, o el usuario cambia la decisión en `DESIGN.md` |
+
+Alcance de “detalle de diseño”: jerarquía y orden de elementos, tamaños, espaciados, radios, colores y tokens, tipografía, iconos, estados (hover/focus/disabled/selección), animaciones, comportamiento al hacer scroll, textos visibles, disposición en móvil vs escritorio y qué se comparte entre pantallas.
+
 ## 4. Entorno Nix
 
 - `flake.nix` es el **único** sitio donde se declaran herramientas (toolchain de Rust, `cargo-llvm-cov`, `cargo-deny`, `act`).
