@@ -1151,6 +1151,8 @@ fn account_row(
     let color = entry.color;
     let color_bg = color.clone();
     let color_icon = color;
+    let name_for_edit = name.clone();
+    let color_for_edit = color_bg.clone();
     let counts = if entry.manual_count > 0 {
         format!(
             "{} subscriptions · {} manual",
@@ -1212,12 +1214,23 @@ fn account_row(
         .py(px(16.0))
         .cursor_pointer()
         .on_press(move |_event: &PressEvent| {
-            // Editing the account (or the category) from where it is shown.
-            crate::ui::request_settings(
-                crate::ui::route_signal().unwrap_or_else(|| signal(Route::Dashboard)),
-                "money",
-            );
-            crate::ui::navigate(Route::Settings);
+            // The account's own form, right here.
+            let modal = crate::ui::modal_host();
+            let server = crate::auth::stored_server();
+            let token = crate::auth::stored_token();
+            let name = name_for_edit.clone();
+            let color = color_for_edit.clone();
+            crate::ui::run_in_shell(move || {
+                spawn(async move {
+                    let icon = api::fetch_account(server.clone(), token.clone(), id)
+                        .await
+                        .ok()
+                        .flatten()
+                        .and_then(|account| account.icon)
+                        .unwrap_or_else(|| "wallet".to_string());
+                    crate::settings::open_account_editor(modal, id, name, icon, color);
+                });
+            });
         })
         .bg(move || {
             if hovered.get() == Some(id) {
@@ -1370,11 +1383,14 @@ fn category_row(
 ) -> AnyElement {
     let id = entry.category_id;
     let name = entry.name;
+    let name_for_edit = name.clone();
     let count = format!("{} charges", entry.charge_count);
     let amount = format_currency(entry.amount, &currency);
     let pending = format_currency(entry.pending, &currency);
     let icon = entry.icon;
+    let icon_for_edit = icon.clone();
     let color = entry.color;
+    let color_for_edit = color.clone();
 
     let identity = view()
         .flex_grow(if compact { 0.0 } else { 1.0 })
@@ -1416,10 +1432,27 @@ fn category_row(
                 ),
         );
 
+    let is_system = entry.is_system;
     let mut row = view()
         .w_full()
         .px(if compact { px(20.0) } else { px(24.0) })
         .py(px(16.0))
+        .when(!is_system, |row| row.cursor_pointer())
+        .on_press(move |_event: &PressEvent| {
+            // The system category has no form: it is what everything falls
+            // back to.
+            if is_system {
+                return;
+            }
+            // The category's own form, right here.
+            let modal = crate::ui::modal_host();
+            let name = name_for_edit.clone();
+            let icon = icon_for_edit.clone();
+            let color = color_for_edit.clone();
+            crate::ui::run_in_shell(move || {
+                crate::settings::open_category_editor(modal, id, name, icon, color);
+            });
+        })
         .border_b(px(1.0))
         .border_color(move || {
             if hovered.get() == Some(id) {

@@ -4135,6 +4135,149 @@ fn settings_tab(
         )
 }
 
+/// Opens the account's own form from anywhere: the dashboard's account rows
+/// and the settings list share it.
+pub fn open_account_editor(
+    modal: ui::ModalHost,
+    id: Uuid,
+    name: String,
+    icon: String,
+    color: String,
+) {
+    let name_signal = signal(name);
+    let icon_signal = signal(icon);
+    let color_signal = signal(color);
+    let error = signal(String::new());
+    let busy = signal(false);
+    let save = {
+        let name = name_signal;
+        let icon = icon_signal;
+        let color = color_signal;
+        let error = error;
+        let busy = busy;
+        move || {
+            if busy.get() {
+                return;
+            }
+            let value = name.get().trim().to_string();
+            if value.is_empty() {
+                error.set("Name is required.".to_string());
+                return;
+            }
+            busy.set(true);
+            let server = crate::auth::stored_server();
+            let token = crate::auth::stored_token();
+            let icon = icon.get();
+            let color = color.get();
+            spawn(async move {
+                match crate::api::update_account(
+                    server,
+                    token,
+                    id,
+                    &value,
+                    Some(icon.as_str()),
+                    Some(color.as_str()),
+                )
+                .await
+                {
+                    Ok(_) => {
+                        crate::components::toast::success("Account saved.");
+                        crate::ui::bump_data();
+                        modal.close();
+                    }
+                    Err(message) => {
+                        error.set(message);
+                        busy.set(false);
+                    }
+                }
+            });
+        }
+    };
+    modal.open(move || {
+        entity_dialog(
+            "Edit Account",
+            name_signal,
+            icon_signal,
+            color_signal,
+            error,
+            busy,
+            save,
+            modal,
+        )
+    });
+}
+
+/// The category's form, opened from wherever the category is shown.
+pub fn open_category_editor(
+    modal: ui::ModalHost,
+    id: Uuid,
+    name: String,
+    icon: String,
+    color: String,
+) {
+    let name_signal = signal(name);
+    let icon_signal = signal(icon);
+    let color_signal = signal(color);
+    let error = signal(String::new());
+    let busy = signal(false);
+    let save = {
+        let name = name_signal;
+        let icon = icon_signal;
+        let color = color_signal;
+        let error = error;
+        let busy = busy;
+        move || {
+            if busy.get() {
+                return;
+            }
+            let value = name.get().trim().to_string();
+            if value.is_empty() {
+                error.set("Name is required.".to_string());
+                return;
+            }
+            busy.set(true);
+            let server = crate::auth::stored_server();
+            let token = crate::auth::stored_token();
+            let icon = icon.get();
+            let color = color.get();
+            spawn(async move {
+                match crate::api::update_category(
+                    server,
+                    token,
+                    id,
+                    &value,
+                    Some(icon.as_str()),
+                    Some(color.as_str()),
+                )
+                .await
+                {
+                    Ok(_) => {
+                        crate::components::toast::success("Category saved.");
+                        crate::ui::bump_data();
+                        modal.close();
+                    }
+                    Err(message) => {
+                        error.set(message);
+                        busy.set(false);
+                    }
+                }
+            });
+        }
+    };
+    modal.open(move || {
+        entity_dialog(
+            "Edit Category",
+            name_signal,
+            icon_signal,
+            color_signal,
+            error,
+            busy,
+            save,
+            modal,
+        )
+    });
+}
+
 fn entity_dialog(
     title: &'static str,
     name: Signal<String>,

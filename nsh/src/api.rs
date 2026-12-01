@@ -548,6 +548,21 @@ pub async fn load_money_counts(
     Ok((accounts, categories))
 }
 
+/// The account, as stored, for a form that needs its icon too.
+pub async fn fetch_account(
+    server: String,
+    token: String,
+    id: uuid::Uuid,
+) -> Result<Option<Account>, String> {
+    if crate::local::enabled() {
+        return Ok(crate::local::accounts()
+            .into_iter()
+            .find(|account| account.id == id));
+    }
+    let accounts: Vec<Account> = Client::new(server, token).get("/api/accounts").await?;
+    Ok(accounts.into_iter().find(|account| account.id == id))
+}
+
 pub async fn create_account(
     server: String,
     token: String,

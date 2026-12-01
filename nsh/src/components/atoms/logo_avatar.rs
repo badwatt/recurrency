@@ -19,9 +19,10 @@ pub fn logo_avatar(
         .justify_center()
         .rounded(px(if round { 999.0 } else { 8.0 }))
         .overflow_hidden()
-        .bg(move || theme().muted)
+        // A logo stands on its own, as in the frontend: no tile behind it.
+        .when(!has_logo, move |view| view.bg(move || theme().muted))
         .when(has_logo, move |view| {
-            view.child(image(logo.clone().unwrap_or_default()).size(px(size * 0.55)))
+            view.child(image(logo.clone().unwrap_or_default()).size(px(size * 0.85)))
         })
         .when(!has_logo, move |view| {
             view.child(
@@ -38,6 +39,6 @@ mod tests {
     fn the_logo_tile_scales_the_fallback_icon() {
         let source = include_str!("logo_avatar.rs");
         assert!(source.contains("size * 0.44"));
-        assert!(source.contains("size * 0.55"));
+        assert!(source.contains("size * 0.85"));
     }
 }

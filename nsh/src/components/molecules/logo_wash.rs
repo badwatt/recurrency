@@ -1,17 +1,18 @@
 //! The ambient colour a card takes from its logo: the image itself, blurred
 //! and enlarged behind the content, dimmed so the text stays readable. It is
-//! the native version of the frontend's logo wash.
+//! the native copy of the frontend's logo wash, down to its numbers.
 
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
-/// Blur radius, saturation and opacity the wash is drawn with.
-const BLUR: f32 = 44.0;
-const SATURATION: f32 = 2.0;
+/// The image's own opacity, blur, saturation and scale (the frontend's inline
+/// style: `opacity:0.28; filter:blur(52px) saturate(1.7); transform:scale(1.35)`).
+const OPACITY: f32 = 0.28;
+const BLUR: f32 = 52.0;
+const SATURATION: f32 = 1.7;
 const SCALE: f32 = 1.35;
-const OPACITY: f32 = 0.55;
-/// The veil over it, so a bright logo cannot wash the text out.
-const VEIL: f32 = 0.42;
+/// The card-coloured veil over it, as an element opacity (`opacity: 0.75`).
+const VEIL: f32 = 0.75;
 
 /// The wash for `logo`, filling the card it is placed in. A card without one
 /// keeps its plain background. Cards must be `relative` (and clip) for it to
@@ -37,7 +38,8 @@ pub fn logo_wash(logo: Option<String>) -> AnyElement {
             view()
                 .absolute()
                 .inset_0()
-                .bg(move || theme().card.opacity(VEIL)),
+                .bg(move || theme().card)
+                .opacity(VEIL),
         )
         .into_element()
 }

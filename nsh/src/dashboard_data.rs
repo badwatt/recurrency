@@ -37,6 +37,8 @@ pub struct CategoryBudget {
     pub name: String,
     pub color: String,
     pub icon: String,
+    /// The system category: it cannot be renamed, recoloured or deleted.
+    pub is_system: bool,
     pub amount: Decimal,
     pub pending: Decimal,
     pub charge_count: usize,
@@ -205,6 +207,7 @@ pub fn build_category_budgets(
             icon: category
                 .and_then(|category| category.icon.clone())
                 .unwrap_or_else(|| "tag".to_string()),
+            is_system: category.is_none_or(|category| category.is_system),
             amount: Decimal::ZERO,
             pending: Decimal::ZERO,
             charge_count: 0,

@@ -1555,62 +1555,53 @@ fn bulk_bar(
                                 let values = values.clone();
                                 let server = server.clone();
                                 let token = token.clone();
-                                spawn(async move {
-                                    for (kind, item_id) in values {
-                                        let result = match kind {
-                                            Kind::Subscription | Kind::Budget => {
-                                                api::update_subscription(
+                                // The request outlives the dialog it started
+                                // from, or closing it would cancel the work.
+                                crate::ui::run_in_shell(move || {
+                                    spawn(async move {
+                                        for (kind, item_id) in values {
+                                            let patch = match field {
+                                                BulkField::Account => {
+                                                    serde_json::json!({ "account_id": id })
+                                                }
+                                                BulkField::Category => {
+                                                    serde_json::json!({ "category_id": id })
+                                                }
+                                            };
+                                            let result = match kind {
+                                                Kind::Subscription | Kind::Budget => {
+                                                    api::update_subscription(
+                                                        server.clone(),
+                                                        token.clone(),
+                                                        item_id,
+                                                        &patch,
+                                                    )
+                                                    .await
+                                                    .map(|_| ())
+                                                }
+                                                Kind::Transaction => api::update_transaction(
                                                     server.clone(),
                                                     token.clone(),
                                                     item_id,
-                                                    &match field {
-                                                        BulkField::Account => {
-                                                            serde_json::json!({ "account_id": id })
-                                                        }
-                                                        BulkField::Category => {
-                                                            serde_json::json!({ "category_id": id })
-                                                        }
-                                                    },
+                                                    &patch,
                                                 )
                                                 .await
-                                                .map(|_| ())
+                                                .map(|_| ()),
+                                                Kind::Debt => api::update_debt(
+                                                    server.clone(),
+                                                    token.clone(),
+                                                    item_id,
+                                                    &patch,
+                                                )
+                                                .await
+                                                .map(|_| ()),
+                                            };
+                                            if let Err(message) = result {
+                                                crate::components::toast::error(message);
                                             }
-                                            Kind::Transaction => api::update_transaction(
-                                                server.clone(),
-                                                token.clone(),
-                                                item_id,
-                                                &match field {
-                                                    BulkField::Account => {
-                                                        serde_json::json!({ "account_id": id })
-                                                    }
-                                                    BulkField::Category => {
-                                                        serde_json::json!({ "category_id": id })
-                                                    }
-                                                },
-                                            )
-                                            .await
-                                            .map(|_| ()),
-                                            Kind::Debt => api::update_debt(
-                                                server.clone(),
-                                                token.clone(),
-                                                item_id,
-                                                &match field {
-                                                    BulkField::Account => {
-                                                        serde_json::json!({ "account_id": id })
-                                                    }
-                                                    BulkField::Category => {
-                                                        serde_json::json!({ "category_id": id })
-                                                    }
-                                                },
-                                            )
-                                            .await
-                                            .map(|_| ()),
-                                        };
-                                        if let Err(message) = result {
-                                            crate::components::toast::error(message);
                                         }
-                                    }
-                                    crate::ui::bump_data();
+                                        crate::ui::bump_data();
+                                    });
                                 });
                                 selected.set(Vec::new());
                                 close();
@@ -1669,20 +1660,37 @@ fn bulk_bar(
         .rounded(px(8.0))
         .border(px(1.0))
         .border_color(move || theme().primary.opacity(0.4))
-        .bg(move || theme().primary.opacity(0.06))
+        // Opaque and pinned: the bar stays while the grid scrolls under it.
+        .sticky()
+        .top(px(0.0))
+        .z_index(30)
+        .bg(move || theme().card)
         .child(
             text(move || format!("{} selected", count()))
                 .text_size(px(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(move || theme().foreground),
         )
-        .child(crate::ui::action_button("Select all", false, {
-            let all_ids = all_ids.clone();
-            move || selected.set((*all_ids).clone())
-        }))
-        .child(crate::ui::action_button("Clear", false, move || {
-            selected.set(Vec::new())
-        }))
+        .child(
+            // The text actions line up with the icon ones beside them.
+            view()
+                .h(px(32.0))
+                .flex_row()
+                .items_center()
+                .child(crate::ui::action_button("Select all", false, {
+                    let all_ids = all_ids.clone();
+                    move || selected.set((*all_ids).clone())
+                })),
+        )
+        .child(
+            view()
+                .h(px(32.0))
+                .flex_row()
+                .items_center()
+                .child(crate::ui::action_button("Clear", false, move || {
+                    selected.set(Vec::new())
+                })),
+        )
         .child(crate::ui::mini_icon_button_labeled(
             crate::components::icons::Lucide::Wallet,
             "Change account",
@@ -1718,6 +1726,16 @@ fn bulk_bar(
             "Delete selected",
             true,
             delete,
+        ))
+        .child(view().flex_grow(1.0).basis(px(0.0)))
+        .child(crate::ui::mini_icon_button_labeled(
+            crate::components::icons::Lucide::X,
+            "Leave selection",
+            false,
+            move || {
+                selected.set(Vec::new());
+                bulk.set(false);
+            },
         ))
         .into_element()
 }
@@ -1756,6 +1774,15 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
         })
         .bg(move || theme().card.opacity(if paused { 0.5 } else { 0.8 }))
         .cursor_pointer()
+        // While choosing, the cards wait dimmed; the chosen ones keep their
+        // colour and take the accent border.
+        .opacity(move || {
+            if money_bulk_active() && !money_is_selected(kind, item_id) {
+                0.55_f32
+            } else {
+                1.0_f32
+            }
+        })
         .on_press(move || {
             if money_bulk_active() {
                 money_toggle(kind, item_id);
