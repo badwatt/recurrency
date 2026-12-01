@@ -114,7 +114,7 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                                             )),
                                         )
                                         .child(
-                                            view().w(px(98.0)).child(compact_select(
+                                            view().w(px(96.0)).child(compact_select(
                                                 year_choice,
                                                 (today.year() - 3..=today.year() + 3)
                                                     .map(|year| {
@@ -136,6 +136,9 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                             // The selects carry their own box at the top of a
                             // taller wrapper: line the export up with it.
                             .items_start()
+                            // Flush right, so the last control ends where the
+                            // cards below do and every gap is the same.
+                            .justify_end()
                             .gap(px(8.0))
                             .child(
                                 view().w(px(144.0)).child(compact_select(
@@ -149,7 +152,7 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                                 )),
                             )
                             .child(
-                                view().w(px(98.0)).child(compact_select(
+                                view().w(px(96.0)).child(compact_select(
                                     year_choice,
                                     (today.year() - 3..=today.year() + 3)
                                         .map(|year| (year.to_string(), year.to_string()))
@@ -158,7 +161,6 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                                 )),
                             )
                             .child(today_button(month_choice, year_choice, today))
-                            .child(view().flex_grow(1.0).basis(px(0.0)))
                             .child(export_menu(data, &wide_currency))
                             .into_element()
                     }),
