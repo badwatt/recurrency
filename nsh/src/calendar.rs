@@ -116,17 +116,13 @@ pub fn month_group(
         .flex_row()
         .items_center()
         .h(px(38.0))
-        .p(px(if compact { 0.0 } else { 2.0 }))
+        .p(px(2.0))
         .gap(px(4.0))
         .flex_grow(if compact { 1.0 } else { 0.0 })
         .rounded(px(8.0))
-        // A phone shows the month on the page itself: no box around it.
-        .when(!compact, |group| {
-            group
-                .border(px(1.0))
-                .border_color(move || theme().border)
-                .bg(move || theme().card)
-        })
+        .border(px(1.0))
+        .border_color(move || theme().border)
+        .bg(move || theme().card)
         .child(nav_arrow(
             crate::components::icons::Lucide::ChevronLeft,
             "Previous month",
@@ -147,12 +143,21 @@ pub fn month_group(
                 .on_press(move |event: &PressEvent| {
                     let page = event.page_position;
                     let local = event.position;
+                    if crate::ui::compact_active() {
+                        // A phone centres it: no edge to bump into.
+                        crate::ui::open_menu(crate::ui::MenuPlacement::Center, move || {
+                            month_picker(year, month, today)
+                        });
+                        return;
+                    }
                     let window = window();
-                    // The picker is 268 wide and about 300 tall: it keeps
-                    // inside the surface whatever edge the pill is near.
+                    // The label is inset by the arrow beside it, and the picker
+                    // is 268 wide and about 300 tall: it hangs from the pill's
+                    // own left edge, kept inside the surface.
+                    const ARROW: f32 = 32.0;
                     let width = 268.0_f32;
                     let height = 300.0_f32;
-                    let left = (page.x.0 - local.x.0)
+                    let left = (page.x.0 - local.x.0 - ARROW)
                         .min((window.width.0 - width - 8.0).max(8.0))
                         .max(8.0);
                     let top = (page.y.0 - local.y.0 + 42.0)
@@ -243,17 +248,19 @@ pub fn navigation(
             .child(month_group(year, month, today, true))
             .child(today_action(year, month, today))
     } else {
+        // A wide screen: the month at the right, Today beside it when another
+        // month is shown.
         view()
             .w_full()
             .flex_row()
             .items_center()
-            .justify_between()
+            .justify_end()
             .gap(px(8.0))
             .p(px(16.0))
             .border_b(px(1.0))
             .border_color(move || theme().border)
-            .child(month_group(year, month, today, false))
             .child(today_action(year, month, today))
+            .child(month_group(year, month, today, false))
     }
 }
 
