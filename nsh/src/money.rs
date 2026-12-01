@@ -250,7 +250,8 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
     effect(move || {
         crate::view_state::save_money_sort(sort_field.get(), sort_desc.get());
     });
-    let bulk = signal(false);
+    // Shell-owned: a rebuild of the page cannot leave the bar stuck.
+    let bulk = crate::ui::bulk_signal();
     let selected = signal(Vec::<(Kind, Uuid)>::new());
     let loading = move || {
         (subscriptions.loading() && subscriptions.get().is_none())
@@ -810,10 +811,11 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                     "Select items",
                     move || bulk.get(),
                     move || {
-                        let next = !bulk.get();
-                        bulk.set(next);
-                        if !next {
-                            selected.set(Vec::new());
+                        if let Some(open) = bulk.try_get() {
+                            let _ = bulk.try_set(!open);
+                            if open {
+                                selected.set(Vec::new());
+                            }
                         }
                     },
                 ))
@@ -1405,6 +1407,16 @@ fn kind_icon(kind: Kind) -> crate::components::icons::Icon {
     }
 }
 
+/// The small tag a card wears for what it is, by the name its screen uses.
+pub fn type_badge_label(label: &str) -> AnyElement {
+    type_badge(match label {
+        "Budget" => Kind::Budget,
+        "One-off payment" => Kind::Transaction,
+        "Debt" => Kind::Debt,
+        _ => Kind::Subscription,
+    })
+}
+
 fn type_badge(kind: Kind) -> AnyElement {
     let color = match kind {
         Kind::Subscription => theme().primary,
@@ -1734,6 +1746,9 @@ fn bulk_bar(
             false,
             move || {
                 selected.set(Vec::new());
+                // The flag belongs to the shell: leaving works even if this
+                // page was rebuilt under the bar.
+                crate::ui::leave_bulk();
                 bulk.set(false);
             },
         ))
@@ -1878,7 +1893,21 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                         .items_center()
                         .gap(px(6.0))
                         .child(tagged_chip(&account))
-                        .child(tagged_chip(&category)),
+                        .child(tagged_chip(&category))
+                        .when(kind == Kind::Debt, |row| {
+                            // The next instalment, a press away.
+                            row.child(view().flex_grow(1.0).basis(px(0.0))).child(
+                                crate::components::button::button(
+                                    crate::components::button::ButtonProps::new("Pay")
+                                        .icon(crate::components::icons::Lucide::CreditCard)
+                                        .variant(
+                                            crate::components::button::ButtonVariant::Secondary,
+                                        )
+                                        .size(crate::components::button::ButtonSize::Sm)
+                                        .on_press(move || money_pay(kind, item_id)),
+                                ),
+                            )
+                        }),
                 )
                 .child(
                     view()

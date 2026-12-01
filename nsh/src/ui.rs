@@ -471,11 +471,38 @@ pub fn persist_route(route: Route) {
     crate::web_files::set_page_hash(route.key());
 }
 
-/// The route signal the shell keeps, when there is one.
-pub fn route_signal() -> Option<Signal<Route>> {
-    ROUTE.with(|slot| *slot.borrow())
+thread_local! {
+    /// Whether the money page is choosing items. It lives at the shell so a
+    /// rebuild of the page (a save, a refresh) cannot leave the selection bar
+    /// stuck with a signal nobody owns any more.
+    static BULK: RefCell<Option<Signal<bool>>> = const { RefCell::new(None) };
 }
 
+/// The bulk-mode flag, made once.
+pub fn bulk_signal() -> Signal<bool> {
+    BULK.with(|slot| {
+        if let Some(bulk) = *slot.borrow()
+            && bulk.try_get().is_some()
+        {
+            return bulk;
+        }
+        let bulk = run_in_shell_with(|| signal(false));
+        *slot.borrow_mut() = Some(bulk);
+        bulk
+    })
+}
+
+/// Turns bulk mode off, whatever state the page is in.
+pub fn leave_bulk() {
+    let bulk = bulk_signal();
+    if let Some(value) = bulk.try_get()
+        && value
+    {
+        let _ = bulk.try_set(false);
+    }
+}
+
+/// The route signal the shell keeps, when there is one.
 pub fn init_route(route: Signal<Route>) {
     ROUTE.with(|slot| {
         *slot.borrow_mut() = Some(route);

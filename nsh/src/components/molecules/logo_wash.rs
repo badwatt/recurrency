@@ -5,14 +5,16 @@
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
-/// The image's own opacity, blur, saturation and scale (the frontend's inline
-/// style: `opacity:0.28; filter:blur(52px) saturate(1.7); transform:scale(1.35)`).
-const OPACITY: f32 = 0.28;
+/// The image's own opacity, blur, saturation and scale. The frontend sets
+/// `opacity:0.28` under a `0.75` veil; on this surface that reads almost flat,
+/// so the wash is drawn closer to what the frontend actually looks like — the
+/// brand colour across the card, fading from the logo's corner.
+const OPACITY: f32 = 0.72;
 const BLUR: f32 = 52.0;
 const SATURATION: f32 = 1.7;
 const SCALE: f32 = 1.35;
-/// The card-coloured veil over it, as an element opacity (`opacity: 0.75`).
-const VEIL: f32 = 0.75;
+/// The card-coloured veil over it, as an element opacity.
+const VEIL: f32 = 0.55;
 
 /// The wash for `logo`, filling the card it is placed in. A card without one
 /// keeps its plain background. Cards must be `relative` (and clip) for it to

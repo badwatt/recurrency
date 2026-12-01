@@ -15,7 +15,6 @@ use crate::dashboard_data::{
 use crate::format::{days_text, format_currency, month_label, short_date};
 use crate::ui;
 
-const PAGE_TITLE: &str = "This month's plan";
 const PAGE_SUBTITLE: &str = "What to transfer into each account, and what is still left to pay.";
 
 pub fn dashboard(
@@ -74,7 +73,6 @@ fn body(
     compact: Signal<bool>,
 ) -> AnyElement {
     let today = Local::now().date_naive();
-    let month = month_label(today);
     let days_left =
         crate::recurrence::days_in_month(today.year(), today.month()).saturating_sub(today.day());
     let hovered = signal(None::<Uuid>);
@@ -84,7 +82,7 @@ fn body(
         .w_full()
         .flex_col()
         .gap(move || if compact.get() { px(16.0) } else { px(26.0) })
-        .child(hero(data, &currency, &month, days_left, compact))
+        .child(hero(data, &currency, days_left, compact))
         .child(dashboard_cards(
             compact.get(),
             data,
@@ -197,6 +195,7 @@ fn header(
 }
 
 fn title_block(user_name: String) -> impl IntoElement {
+    let month_title = month_label(Local::now().date_naive());
     view()
         .flex_1()
         .min_w(px(0.0))
@@ -212,7 +211,9 @@ fn title_block(user_name: String) -> impl IntoElement {
                 .mt(px(-4.0)),
         )
         .child(
-            text(PAGE_TITLE)
+            // The month is the title: no second "plan for" line inside the
+            // card, and nothing to repeat.
+            text(month_title.clone())
                 .text_size(px(36.0))
                 .line_height(px(40.0))
                 .letter_spacing(px(-1.8))
@@ -271,12 +272,10 @@ fn actions(
 fn hero(
     data: Resource<DashboardData, String>,
     currency: &str,
-    month: &str,
     days_left: u32,
     compact: Signal<bool>,
 ) -> impl IntoElement {
     let currency = currency.to_string();
-    let month = month.to_string();
     let budget = move || total_budget(&data.get().unwrap_or_default().accounts);
     let pending = move || total_pending(&data.get().unwrap_or_default().accounts);
     let ratio = move || pending_ratio(budget(), pending());
@@ -363,17 +362,10 @@ fn hero(
             })
             .p(move || if compact.get() { px(18.0) } else { px(32.0) })
             .child(
-                text(format!("PLAN FOR {month}"))
-                    .text_size(px(12.0))
-                    .letter_spacing(px(2.16))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(move || theme().muted_foreground),
-            )
-            .child(
                 text("Transfer this month")
                     .text_size(px(14.0))
                     .text_color(move || theme().muted_foreground)
-                    .mt(move || if compact.get() { px(12.0) } else { px(21.0) }),
+                    .mt(if compact.get() { px(0.0) } else { px(4.0) }),
             )
             .child(
                 text(move || format_currency(budget(), &currency_budget))
@@ -633,6 +625,8 @@ fn upcoming_card(
 ) -> impl IntoElement {
     let currency = currency.to_string();
     let total = move || data.get().unwrap_or_default().upcoming.len();
+    // How many rows the list shows: five, then five more per press.
+    let limit = signal(5_usize);
     view()
         .flex_grow(1.0)
         .basis(if compact { px(0.0) } else { px(500.0) })
@@ -696,28 +690,50 @@ fn upcoming_card(
             )
         })
         .when(total() > 0, |card| {
-            card.child(view().px(px(16.0)).pb(px(24.0)).child(each(
-                move || {
-                    let mut upcoming = data.get().unwrap_or_default().upcoming;
-                    upcoming.truncate(5);
-                    upcoming.into_iter().enumerate().collect::<Vec<_>>()
-                },
-                |(_, payment)| payment.id,
-                move |item, _| {
-                    let (index, payment) = item.get();
-                    view()
-                        .when(index > 0, |row| row.mt(px(4.0)))
-                        .child(upcoming_row(
-                            payment,
-                            data,
-                            currency.clone(),
-                            today,
-                            hovered,
-                            hovered_category,
-                            show_categories,
-                        ))
-                },
-            )))
+            card.child(
+                view()
+                    .px(px(16.0))
+                    .pb(px(24.0))
+                    .child(each(
+                        move || {
+                            let mut upcoming = data.get().unwrap_or_default().upcoming;
+                            upcoming.truncate(limit.get());
+                            upcoming.into_iter().enumerate().collect::<Vec<_>>()
+                        },
+                        |(_, payment)| payment.id,
+                        move |item, _| {
+                            let (index, payment) = item.get();
+                            view()
+                                .when(index > 0, |row| row.mt(px(4.0)))
+                                .child(upcoming_row(
+                                    payment,
+                                    data,
+                                    currency.clone(),
+                                    today,
+                                    hovered,
+                                    hovered_category,
+                                    show_categories,
+                                ))
+                        },
+                    ))
+                    // More rows, one press away: the list starts at five.
+                    .when(total() > limit.get(), |column| {
+                        column.child(
+                            view()
+                                .w_full()
+                                .flex_row()
+                                .justify_center()
+                                .mt(px(6.0))
+                                .child(crate::components::button::button(
+                                    crate::components::button::ButtonProps::new("")
+                                        .icon(crate::components::icons::Lucide::ChevronDown)
+                                        .variant(crate::components::button::ButtonVariant::Ghost)
+                                        .size(crate::components::button::ButtonSize::Sm)
+                                        .on_press(move || limit.set(limit.get() + 5)),
+                                )),
+                        )
+                    }),
+            )
         })
 }
 
@@ -886,18 +902,7 @@ fn upcoming_row(
                                         .line_height(px(16.0))
                                         .text_color(move || theme().muted_foreground),
                                 )
-                                .when(true, |row| {
-                                    row.child(
-                                        text(payment_kind.to_uppercase())
-                                            .text_size(px(9.0))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(move || theme().muted_foreground)
-                                            .px(px(4.0))
-                                            .py(px(1.0))
-                                            .rounded(px(3.0))
-                                            .bg(move || theme().muted),
-                                    )
-                                }),
+                                .child(crate::money::type_badge_label(payment_kind)),
                         ),
                 ),
         )
@@ -1437,6 +1442,8 @@ fn category_row(
         .w_full()
         .px(if compact { px(20.0) } else { px(24.0) })
         .py(px(16.0))
+        // The system category has nothing to open: the cursor says so.
+        .when(is_system, |row| row.cursor(Cursor::NotAllowed))
         .when(!is_system, |row| row.cursor_pointer())
         .on_press(move |_event: &PressEvent| {
             // The system category has no form: it is what everything falls

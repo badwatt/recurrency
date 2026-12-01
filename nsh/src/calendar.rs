@@ -1144,11 +1144,15 @@ fn day_cell(
                                             }
                                         })
                                         .child(
+                                            // The name gives way before the
+                                            // amount does: one line, ellipsis.
                                             text(entry.name)
+                                                .flex_shrink(1.0)
+                                                .min_w(px(0.0))
+                                                .number_of_lines(1)
                                                 .text_size(px(12.0))
                                                 .line_height(px(16.0))
-                                                .text_color(move || theme().foreground)
-                                                .number_of_lines(1),
+                                                .text_color(move || theme().foreground),
                                         ),
                                 )
                                 .child(
@@ -1159,6 +1163,7 @@ fn day_cell(
                                             amount.clone()
                                         }
                                     })
+                                    .flex_shrink_0()
                                     .text_size(px(12.0))
                                     .line_height(px(16.0))
                                     .font_family(design::MONO)
