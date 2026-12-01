@@ -58,6 +58,106 @@ thread_local! {
     static DEBTS_CACHE: Cached<DebtsData> = const { Cached::new() };
 }
 
+/// A screen's data as it was last seen, so a mount can draw it at once instead
+/// of a loading card while the fetch catches up.
+pub fn cached_dashboard(server: &str) -> Option<DashboardData> {
+    DASHBOARD_CACHE.with(|cache| cache.get(server))
+}
+
+pub fn cached_subscriptions(server: &str) -> Option<SubscriptionsData> {
+    SUBSCRIPTIONS_CACHE.with(|cache| cache.get(server))
+}
+
+pub fn cached_transactions(server: &str) -> Option<TransactionsData> {
+    TRANSACTIONS_CACHE.with(|cache| cache.get(server))
+}
+
+pub fn cached_debts(server: &str) -> Option<DebtsData> {
+    DEBTS_CACHE.with(|cache| cache.get(server))
+}
+
+/// The dashboard's data as a resource, drawn from the last visit at once and
+/// refreshed on every data revision.
+pub fn dashboard_resource(
+    server: String,
+    token: String,
+    currency: String,
+) -> Resource<DashboardData, String> {
+    let fetch = {
+        let server = server.clone();
+        move |_, _| {
+            let server = server.clone();
+            let token = token.clone();
+            let currency = currency.clone();
+            async move { load_dashboard(server, token, currency).await }
+        }
+    };
+    match cached_dashboard(&server) {
+        Some(seed) => resource_with_value(seed, || Some(crate::ui::data_revision()), fetch),
+        None => resource(|| Some(crate::ui::data_revision()), fetch),
+    }
+}
+
+pub fn subscriptions_resource(
+    server: String,
+    token: String,
+    currency: String,
+) -> Resource<SubscriptionsData, String> {
+    let fetch = {
+        let server = server.clone();
+        move |_, _| {
+            let server = server.clone();
+            let token = token.clone();
+            let currency = currency.clone();
+            async move { load_subscriptions(server, token, currency).await }
+        }
+    };
+    match cached_subscriptions(&server) {
+        Some(seed) => resource_with_value(seed, || Some(crate::ui::data_revision()), fetch),
+        None => resource(|| Some(crate::ui::data_revision()), fetch),
+    }
+}
+
+pub fn transactions_resource(
+    server: String,
+    token: String,
+    currency: String,
+) -> Resource<TransactionsData, String> {
+    let fetch = {
+        let server = server.clone();
+        move |_, _| {
+            let server = server.clone();
+            let token = token.clone();
+            let currency = currency.clone();
+            async move { load_transactions(server, token, currency).await }
+        }
+    };
+    match cached_transactions(&server) {
+        Some(seed) => resource_with_value(seed, || Some(crate::ui::data_revision()), fetch),
+        None => resource(|| Some(crate::ui::data_revision()), fetch),
+    }
+}
+
+pub fn debts_resource(
+    server: String,
+    token: String,
+    currency: String,
+) -> Resource<DebtsData, String> {
+    let fetch = {
+        let server = server.clone();
+        move |_, _| {
+            let server = server.clone();
+            let token = token.clone();
+            let currency = currency.clone();
+            async move { load_debts(server, token, currency).await }
+        }
+    };
+    match cached_debts(&server) {
+        Some(seed) => resource_with_value(seed, || Some(crate::ui::data_revision()), fetch),
+        None => resource(|| Some(crate::ui::data_revision()), fetch),
+    }
+}
+
 impl Client {
     pub fn new(server: String, token: String) -> Self {
         Self { server, token }
@@ -135,6 +235,18 @@ impl Client {
             .await
             .unwrap_or_default()
     }
+}
+
+/// Fills the screens' caches once, in the background: the first visit to each
+/// screen then has something to draw while it refreshes.
+pub fn prefetch(server: String, token: String, currency: String) {
+    let cached_server = server.clone();
+    spawn(async move {
+        let _ = load_subscriptions(cached_server.clone(), token.clone(), currency.clone()).await;
+        let _ = load_transactions(cached_server.clone(), token.clone(), currency.clone()).await;
+        let _ = load_debts(cached_server.clone(), token.clone(), currency.clone()).await;
+        let _ = load_dashboard(server, token, currency).await;
+    });
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

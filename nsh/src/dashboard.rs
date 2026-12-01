@@ -39,15 +39,8 @@ pub fn dashboard(
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "there".to_string());
     let base_currency = currency.clone();
-    let data = resource(
-        || Some(crate::ui::data_revision()),
-        move |_, _| {
-            let server = server.clone();
-            let token = token.clone();
-            let currency = base_currency.clone();
-            async move { api::load_dashboard(server, token, currency).await }
-        },
-    );
+    // A screen drawn again shows what it had: no loading card in between.
+    let data = api::dashboard_resource(server.clone(), token.clone(), base_currency.clone());
 
     let loading = move || data.loading() && data.get().is_none();
     let has_error = move || data.error().is_some();

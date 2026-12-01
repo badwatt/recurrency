@@ -201,22 +201,40 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
             .collect::<Vec<_>>()
     };
     let close = move || crate::ui::close_ai_chat();
+    let compact = crate::ui::compact_active();
+    let full = nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(1.0));
     view()
         .absolute()
         .inset_0()
         .z_index(100)
         .items_center()
         .justify_center()
-        .p(px(16.0))
+        .p(if compact { px(0.0) } else { px(16.0) })
         .bg(rgba(0x000000cc))
         .child(
             view()
                 .w_full()
                 .max_w(px(560.0))
-                .h(px(620.0))
-                .max_h(px(620.0))
+                // A sheet on a phone: the keyboard would cover a fixed card.
+                .h(if compact {
+                    full
+                } else {
+                    nsh_core::geometry::Length::from(px(620.0))
+                })
+                .max_h(if compact {
+                    full
+                } else {
+                    nsh_core::geometry::Length::from(px(620.0))
+                })
+                .pb(move || {
+                    if compact {
+                        px(safe_area().bottom.0 + keyboard_height().0)
+                    } else {
+                        px(0.0)
+                    }
+                })
                 .flex_col()
-                .rounded(px(14.0))
+                .rounded(if compact { px(0.0) } else { px(14.0) })
                 .border(px(1.0))
                 .border_color(move || theme().border)
                 .bg(move || theme().card)

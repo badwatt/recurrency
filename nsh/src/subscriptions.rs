@@ -115,17 +115,7 @@ pub fn subscriptions(
         auth.user.currency.clone()
     };
     let load_currency = currency.clone();
-    let resource_server = server.clone();
-    let resource_token = token.clone();
-    let data = resource(
-        || Some(crate::ui::data_revision()),
-        move |_, _| {
-            let server = resource_server.clone();
-            let token = resource_token.clone();
-            let currency = load_currency.clone();
-            async move { api::load_subscriptions(server, token, currency).await }
-        },
-    );
+    let data = api::subscriptions_resource(server.clone(), token.clone(), load_currency);
     let search = signal(String::new());
     let sort_desc = signal(false);
     let sort_field = signal("next_billing_date".to_string());

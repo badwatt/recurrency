@@ -98,10 +98,22 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                 .child(
                     view().w(px(98.0)).mr(px(10.0)).child(compact_select(
                         year_choice,
-                        (today.year() - 2..=today.year())
+                        (today.year() - 3..=today.year() + 3)
                             .map(|year| (year.to_string(), year.to_string()))
                             .collect(),
                         96.0,
+                    )),
+                )
+                .child(
+                    // Back to this month after browsing.
+                    view().mr(px(10.0)).child(crate::components::button::button(
+                        crate::components::button::ButtonProps::new("Today")
+                            .variant(crate::components::button::ButtonVariant::Outline)
+                            .size(crate::components::button::ButtonSize::Sm)
+                            .on_press(move || {
+                                month_choice.set(today.month().to_string());
+                                year_choice.set(today.year().to_string());
+                            }),
                     )),
                 )
                 .child(export_menu(data, &currency))
@@ -228,16 +240,17 @@ fn export_menu(data: Resource<ReportsData, String>, currency: &str) -> impl Into
             return;
         };
         let csv = build_csv(&snapshot.report, &csv_currency);
+        let name = report_file_name(&snapshot.report, "csv");
         #[cfg(target_arch = "wasm32")]
         {
-            let _ = crate::web_files::download_text("recurrency-report.csv", "text/csv", &csv);
+            let _ = crate::web_files::download_text(&name, "text/csv", &csv);
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
             spawn(async move {
                 if let Ok(Some(path)) = pick_save_path(
                     SaveDialog::new()
-                        .file_name("recurrency-report.csv")
+                        .file_name(&name)
                         .filter(FileFilter::new("CSV", ["csv"])),
                 )
                 .await
@@ -252,17 +265,17 @@ fn export_menu(data: Resource<ReportsData, String>, currency: &str) -> impl Into
             return;
         };
         let pdf = build_pdf(&snapshot.report, &pdf_currency);
+        let name = report_file_name(&snapshot.report, "pdf");
         #[cfg(target_arch = "wasm32")]
         {
-            let _ =
-                crate::web_files::download_bytes("recurrency-report.pdf", "application/pdf", &pdf);
+            let _ = crate::web_files::download_bytes(&name, "application/pdf", &pdf);
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
             spawn(async move {
                 if let Ok(Some(path)) = pick_save_path(
                     SaveDialog::new()
-                        .file_name("recurrency-report.pdf")
+                        .file_name(&name)
                         .filter(FileFilter::new("PDF", ["pdf"])),
                 )
                 .await
@@ -908,74 +921,198 @@ fn pdf_text(value: &str) -> String {
         .replace(')', "\\)")
 }
 
+fn report_file_name(report: &ReportResponse, extension: &str) -> String {
+    let summary = &report.monthly_summary;
+    format!(
+        "recurrency-report-{:04}-{:02}.{extension}",
+        summary.year, summary.month
+    )
+}
+
+/// A one-page report worth looking at: a header band, the total, three
+/// figures, the categories as bars and the trend as columns.
 fn build_pdf(report: &ReportResponse, currency: &str) -> Vec<u8> {
     let summary = &report.monthly_summary;
     let period = NaiveDate::from_ymd_opt(summary.year, summary.month, 1)
         .map_or_else(String::new, |date| date.format("%B %Y").to_string());
-    let mut lines = vec![
-        ("Recurrency report".to_string(), 18.0),
-        (period, 12.0),
-        (String::new(), 10.0),
-        (
-            format!("Total spending: {} {}", summary.overall_total, currency),
-            11.0,
-        ),
-        (
-            format!(
-                "Subscriptions: {} {} ({} active)",
-                summary.subscriptions_total, currency, summary.subscriptions_count
-            ),
-            11.0,
-        ),
-        (
-            format!(
-                "One-time: {} {} ({} transactions)",
-                summary.transactions_total, currency, summary.transactions_count
-            ),
-            11.0,
-        ),
-        (String::new(), 10.0),
-        ("Category breakdown".to_string(), 13.0),
-    ];
-    for category in &report.category_breakdown {
-        lines.push((
-            format!(
-                "{}: {} {} ({} items, {:.1}%)",
-                category.category_name,
-                category.total,
-                currency,
-                category.count,
-                category.percentage
-            ),
-            10.0,
-        ));
-    }
-    lines.push((String::new(), 10.0));
-    lines.push(("Monthly trend".to_string(), 13.0));
-    for trend in &report.recent_trends {
-        lines.push((
-            format!("{}: {} {}", trend.period, trend.total, currency),
-            10.0,
-        ));
-    }
+
+    const PAGE_W: f32 = 595.0;
+    // Height is the page box's (842): shapes are placed from the bottom left.
+    const INK: (f32, f32, f32) = (0.067, 0.094, 0.153);
+    const MUTED: (f32, f32, f32) = (0.42, 0.45, 0.52);
+    const ACCENT: (f32, f32, f32) = (0.388, 0.4, 0.945);
+    const LINE: (f32, f32, f32) = (0.88, 0.89, 0.93);
+
     let mut content = String::new();
-    let mut y = 800.0;
-    for (line, size) in lines {
-        if y < 50.0 {
-            break;
-        }
-        content.push_str(&format!(
-            "BT /F1 {size} Tf 1 0 0 1 50 {y} Tm ({}) Tj ET\n",
-            pdf_text(&line)
+
+    // Solid shapes first, then the text on top of them. Coordinates are the
+    // page's own (origin at the bottom-left), as the page box declares.
+    let mut shapes = String::new();
+    let mut fill = |x: f32, y: f32, w: f32, h: f32, color: (f32, f32, f32)| {
+        shapes.push_str(&format!(
+            "{:.3} {:.3} {:.3} rg {x:.2} {y:.2} {w:.2} {h:.2} re f\n",
+            color.0, color.1, color.2
         ));
-        y -= size + 7.0;
+    };
+    fill(0.0, 752.0, PAGE_W, 90.0, ACCENT);
+    // The three figures' cards.
+    let card_y = 596.0;
+    for index in 0..3 {
+        let x = 48.0 + index as f32 * 172.0;
+        fill(x, card_y, 160.0, 62.0, LINE);
+        fill(x + 0.8, card_y + 0.8, 158.4, 60.4, (1.0, 1.0, 1.0));
     }
+    // Category bars' tracks.
+    let mut category_y = 470.0;
+    for category in report.category_breakdown.iter().take(7) {
+        fill(48.0, category_y - 16.0, 499.0, 7.0, LINE);
+        let width = (499.0 * (category.percentage as f32 / 100.0)).clamp(2.0, 499.0);
+        fill(48.0, category_y - 16.0, width, 7.0, ACCENT);
+        category_y -= 46.0;
+    }
+    // The trend: one column per month, on a common baseline.
+    let trends: Vec<&crate::models::SpendingTrend> = report
+        .recent_trends
+        .iter()
+        .rev()
+        .take(12)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let max_trend = trends
+        .iter()
+        .map(|trend| trend.total)
+        .max()
+        .unwrap_or(Decimal::ZERO);
+    let max_trend = max_trend.to_string().parse::<f32>().unwrap_or(0.0).max(1.0);
+    let baseline = 150.0_f32;
+    let column_w = 24.0_f32;
+    for (index, trend) in trends.iter().enumerate() {
+        let value = trend.total.to_string().parse::<f32>().unwrap_or(0.0);
+        let height = (value / max_trend * 90.0).max(1.0);
+        let x = 48.0 + index as f32 * 42.0;
+        fill(x, baseline, column_w, height, ACCENT);
+    }
+    content.push_str(&shapes);
+
+    let text = |content: &mut String, value: &str, x: f32, y: f32, size: f32, bold: bool| {
+        let font = if bold { "F2" } else { "F1" };
+        content.push_str(&format!(
+            "BT /{font} {size} Tf 1 0 0 1 {x:.2} {y:.2} Tm ({}) Tj ET\n",
+            pdf_text(value)
+        ));
+    };
+    let color = |content: &mut String, c: (f32, f32, f32)| {
+        content.push_str(&format!("{:.3} {:.3} {:.3} rg\n", c.0, c.1, c.2));
+    };
+
+    color(&mut content, (1.0, 1.0, 1.0));
+    text(&mut content, "Recurrency", 48.0, 800.0, 24.0, true);
+    text(
+        &mut content,
+        &format!("Monthly report · {period}"),
+        48.0,
+        776.0,
+        11.0,
+        false,
+    );
+
+    color(&mut content, MUTED);
+    text(&mut content, "TOTAL SPENDING", 48.0, 712.0, 9.0, false);
+    color(&mut content, INK);
+    text(
+        &mut content,
+        &format!("{} {}", summary.overall_total, currency),
+        48.0,
+        678.0,
+        30.0,
+        true,
+    );
+
+    let figures = [
+        (
+            "SUBSCRIPTIONS",
+            format!("{} {}", summary.subscriptions_total, currency),
+            format!("{} active", summary.subscriptions_count),
+        ),
+        (
+            "ONE-TIME",
+            format!("{} {}", summary.transactions_total, currency),
+            format!("{} payments", summary.transactions_count),
+        ),
+        (
+            "AVERAGE / MONTH",
+            format!("{:.2} {}", average_trend(&report.clone()), currency),
+            format!("{} months", report.recent_trends.len()),
+        ),
+    ];
+    for (index, (label, value, note)) in figures.iter().enumerate() {
+        let x = 56.0 + index as f32 * 172.0;
+        color(&mut content, MUTED);
+        text(&mut content, label, x, 638.0, 8.0, false);
+        color(&mut content, INK);
+        text(&mut content, value, x, 620.0, 13.0, true);
+        color(&mut content, MUTED);
+        text(&mut content, note, x, 604.0, 8.0, false);
+    }
+
+    color(&mut content, INK);
+    text(&mut content, "Categories", 48.0, 556.0, 14.0, true);
+    let mut category_y = 470.0;
+    for category in report.category_breakdown.iter().take(7) {
+        color(&mut content, INK);
+        text(
+            &mut content,
+            &category.category_name,
+            48.0,
+            category_y,
+            11.0,
+            false,
+        );
+        color(&mut content, MUTED);
+        text(
+            &mut content,
+            &format!(
+                "{} {} · {:.0}% · {} items",
+                category.total, currency, category.percentage, category.count
+            ),
+            300.0,
+            category_y,
+            9.0,
+            false,
+        );
+        category_y -= 46.0;
+    }
+
+    color(&mut content, INK);
+    text(&mut content, "Recent months", 48.0, 330.0, 14.0, true);
+    for (index, trend) in trends.iter().enumerate() {
+        let x = 48.0 + index as f32 * 42.0;
+        color(&mut content, MUTED);
+        text(&mut content, &trend.period, x, baseline - 12.0, 7.0, false);
+    }
+
+    color(&mut content, MUTED);
+    text(
+        &mut content,
+        &format!(
+            "Generated {} · amounts in {currency}",
+            Local::now().format("%Y-%m-%d %H:%M")
+        ),
+        48.0,
+        40.0,
+        8.0,
+        false,
+    );
+
     let objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 6 0 R >> >> /Contents 5 0 R >>".to_string(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
         format!("<< /Length {} >>\nstream\n{}endstream", content.len(), content),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>".to_string(),
     ];
     let mut pdf = String::from("%PDF-1.4\n");
     let mut offsets = Vec::new();

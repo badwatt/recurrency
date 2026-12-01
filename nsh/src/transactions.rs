@@ -92,26 +92,10 @@ pub fn transactions(
         auth.user.currency.clone()
     };
     let load_currency = currency.clone();
-    let resource_server = server.clone();
-    let resource_token = token.clone();
+    // Sorted in the client: the fetch is the same whatever the order.
+    let data = api::transactions_resource(server.clone(), token.clone(), load_currency);
     let sort_desc = signal(true);
     let sort_field = signal("date".to_string());
-    let data = resource(
-        move || {
-            Some((
-                sort_field.get(),
-                sort_desc.get(),
-                crate::ui::data_revision(),
-            ))
-        },
-        move |(field, descending, _version), _| {
-            let _ = (field, descending);
-            let server = resource_server.clone();
-            let token = resource_token.clone();
-            let currency = load_currency.clone();
-            async move { api::load_transactions(server, token, currency).await }
-        },
-    );
     let server_signal = signal(server);
     let token_signal = signal(token);
     let search = signal(String::new());

@@ -237,39 +237,10 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
     };
     let server_signal = signal(server.clone());
     let token_signal = signal(token.clone());
-    let subscriptions = resource(|| Some(ui::data_revision()), {
-        let server = server.clone();
-        let token = token.clone();
-        let currency = currency.clone();
-        move |_, _| {
-            let server = server.clone();
-            let token = token.clone();
-            let currency = currency.clone();
-            async move { api::load_subscriptions(server, token, currency).await }
-        }
-    });
-    let transactions = resource(|| Some(ui::data_revision()), {
-        let server = server.clone();
-        let token = token.clone();
-        let currency = currency.clone();
-        move |_, _| {
-            let server = server.clone();
-            let token = token.clone();
-            let currency = currency.clone();
-            async move { api::load_transactions(server, token, currency).await }
-        }
-    });
-    let debts = resource(|| Some(ui::data_revision()), {
-        let server = server.clone();
-        let token = token.clone();
-        let currency = currency.clone();
-        move |_, _| {
-            let server = server.clone();
-            let token = token.clone();
-            let currency = currency.clone();
-            async move { api::load_debts(server, token, currency).await }
-        }
-    });
+    let subscriptions =
+        api::subscriptions_resource(server.clone(), token.clone(), currency.clone());
+    let transactions = api::transactions_resource(server.clone(), token.clone(), currency.clone());
+    let debts = api::debts_resource(server.clone(), token.clone(), currency.clone());
     let filter = signal(Filter::All);
     let search = signal(String::new());
     let list_view = signal(crate::view_state::money_list());

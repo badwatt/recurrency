@@ -125,17 +125,7 @@ pub fn debts(
         auth.user.currency.clone()
     };
     let load_currency = currency.clone();
-    let resource_server = server.clone();
-    let resource_token = token.clone();
-    let data = resource(
-        || Some(crate::ui::data_revision()),
-        move |_, _| {
-            let server = resource_server.clone();
-            let token = resource_token.clone();
-            let currency = load_currency.clone();
-            async move { api::load_debts(server, token, currency).await }
-        },
-    );
+    let data = api::debts_resource(server.clone(), token.clone(), load_currency);
     let server_signal = signal(server);
     let token_signal = signal(token);
     let search = signal(String::new());
@@ -618,6 +608,16 @@ fn header(on_add: impl Fn() + 'static, compact: Signal<bool>) -> impl IntoElemen
         true,
         140.0,
     )
+}
+
+/// One half of a pair of fields: side by side while they fit, stacked on a
+/// phone where a date field would be squeezed to nothing.
+fn pair_item(child: impl IntoElement) -> impl IntoElement {
+    view()
+        .flex_grow(1.0)
+        .basis(px(220.0))
+        .min_w(px(170.0))
+        .child(child)
 }
 
 fn bulk_bar(
@@ -1144,17 +1144,18 @@ fn form(
                             view()
                                 .w_full()
                                 .flex_row()
+                                .flex_wrap()
                                 .gap(px(16.0))
-                                .child(ui::row_item(ui::required_numeric_field(
+                                .child(pair_item(ui::required_numeric_field(
                                     "Monthly payment",
                                     monthly,
                                     "",
                                 )))
-                                .child(optional_date(
+                                .child(pair_item(optional_date(
                                     "First payment",
                                     "Add first payment",
                                     start_date,
-                                ))
+                                )))
                                 .into_element()
                         },
                     )

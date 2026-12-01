@@ -154,7 +154,19 @@ pub fn App() -> impl IntoElement {
         Session::SignedOut
     });
     if stored {
-        spawn(async move { session.set(auth::restore_session().await) });
+        spawn(async move {
+            session.set(auth::restore_session().await);
+            // Every list is fetched once, so the first visit to a screen has
+            // something to draw.
+            if let Session::SignedIn(auth) = session.get() {
+                let currency = if auth.user.currency.is_empty() {
+                    "EUR".to_string()
+                } else {
+                    auth.user.currency.clone()
+                };
+                api::prefetch(auth::stored_server(), auth.token.clone(), currency);
+            }
+        });
     }
 
     // The bar lives at the root, after every screen: nothing the pages draw
