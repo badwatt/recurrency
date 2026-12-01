@@ -116,13 +116,17 @@ pub fn month_group(
         .flex_row()
         .items_center()
         .h(px(38.0))
-        .p(px(2.0))
+        .p(px(if compact { 0.0 } else { 2.0 }))
         .gap(px(4.0))
         .flex_grow(if compact { 1.0 } else { 0.0 })
         .rounded(px(8.0))
-        .border(px(1.0))
-        .border_color(move || theme().border)
-        .bg(move || theme().card)
+        // A phone shows the month on the page itself: no box around it.
+        .when(!compact, |group| {
+            group
+                .border(px(1.0))
+                .border_color(move || theme().border)
+                .bg(move || theme().card)
+        })
         .child(nav_arrow(
             crate::components::icons::Lucide::ChevronLeft,
             "Previous month",
@@ -143,13 +147,20 @@ pub fn month_group(
                 .on_press(move |event: &PressEvent| {
                     let page = event.page_position;
                     let local = event.position;
-                    crate::ui::open_menu(
-                        crate::ui::MenuPlacement::At {
-                            top: page.y.0 - local.y.0 + 42.0,
-                            left: (page.x.0 - local.x.0).max(8.0),
-                        },
-                        move || month_picker(year, month, today),
-                    );
+                    let window = window();
+                    // The picker is 268 wide and about 300 tall: it keeps
+                    // inside the surface whatever edge the pill is near.
+                    let width = 268.0_f32;
+                    let height = 300.0_f32;
+                    let left = (page.x.0 - local.x.0)
+                        .min((window.width.0 - width - 8.0).max(8.0))
+                        .max(8.0);
+                    let top = (page.y.0 - local.y.0 + 42.0)
+                        .min((window.height.0 - height - 8.0).max(8.0))
+                        .max(8.0);
+                    crate::ui::open_menu(crate::ui::MenuPlacement::At { top, left }, move || {
+                        month_picker(year, month, today)
+                    });
                 })
                 .child(
                     text(move || month_label(year.get(), month.get()))
@@ -170,28 +181,49 @@ pub fn month_group(
         ))
 }
 
-/// Back to this month.
+/// Back to this month: only offered while another month is shown, and as a
+/// quiet line of text on a phone — never a second box.
 pub fn today_action(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> impl IntoElement {
-    button()
-        .cursor_pointer()
-        .items_center()
-        .justify_center()
-        .h(px(36.0))
-        .px(px(12.0))
-        .rounded(px(8.0))
-        .border(px(1.0))
-        .border_color(move || theme().border)
-        .bg(move || theme().background)
-        .on_press(move || {
-            year.set(today.year());
-            month.set(today.month());
-        })
-        .child(
-            text("Today")
-                .text_size(px(12.0))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(move || theme().foreground),
-        )
+    let compact = crate::ui::compact_active();
+    when(
+        move || year.get() != today.year() || month.get() != today.month(),
+        move || {
+            let button = button()
+                .cursor_pointer()
+                .items_center()
+                .justify_center()
+                .h(px(36.0))
+                .px(px(12.0))
+                .rounded(px(8.0))
+                .on_press(move || {
+                    year.set(today.year());
+                    month.set(today.month());
+                });
+            let button = if compact {
+                button.bg(move || theme().background.opacity(0.0))
+            } else {
+                button
+                    .border(px(1.0))
+                    .border_color(move || theme().border)
+                    .bg(move || theme().background)
+            };
+            button
+                .child(
+                    text("Today")
+                        .text_size(px(12.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(move || {
+                            if compact {
+                                theme().primary
+                            } else {
+                                theme().foreground
+                            }
+                        }),
+                )
+                .into_element()
+        },
+    )
+    .otherwise(|| view().h(px(0.0)).into_element())
 }
 
 pub fn navigation(
@@ -201,26 +233,27 @@ pub fn navigation(
     compact: bool,
 ) -> impl IntoElement {
     if compact {
-        // A phone: Today first, the month below it.
+        // A phone: the month centred on the page, and Today under it when
+        // another month is shown.
         view()
             .w_full()
             .flex_col()
-            .items_start()
-            .gap(px(8.0))
-            .child(today_action(year, month, today))
+            .items_center()
+            .gap(px(4.0))
             .child(month_group(year, month, today, true))
+            .child(today_action(year, month, today))
     } else {
         view()
             .w_full()
             .flex_row()
             .items_center()
-            .justify_end()
+            .justify_between()
             .gap(px(8.0))
             .p(px(16.0))
             .border_b(px(1.0))
             .border_color(move || theme().border)
-            .child(today_action(year, month, today))
             .child(month_group(year, month, today, false))
+            .child(today_action(year, month, today))
     }
 }
 

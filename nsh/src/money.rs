@@ -1957,9 +1957,7 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                                 crate::components::button::button(
                                     crate::components::button::ButtonProps::new("Pay")
                                         .icon(crate::components::icons::Lucide::CreditCard)
-                                        .variant(
-                                            crate::components::button::ButtonVariant::Secondary,
-                                        )
+                                        .variant(crate::components::button::ButtonVariant::Outline)
                                         .size(crate::components::button::ButtonSize::Xs)
                                         .on_press(move || money_pay(kind, item_id)),
                                 ),
@@ -2147,7 +2145,7 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
                             row.child(crate::components::button::button(
                                 crate::components::button::ButtonProps::new("Pay")
                                     .icon(crate::components::icons::Lucide::CreditCard)
-                                    .variant(crate::components::button::ButtonVariant::Secondary)
+                                    .variant(crate::components::button::ButtonVariant::Outline)
                                     .size(crate::components::button::ButtonSize::Xs)
                                     .on_press(move || money_pay(kind, item_id)),
                             ))

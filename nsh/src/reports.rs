@@ -81,16 +81,17 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                         move || compact.get(),
                         move || {
                             // A phone: Today and Export above, the month
-                            // below them.
+                            // below them, both to the right.
                             view()
                                 .w_full()
                                 .flex_col()
-                                .items_start()
+                                .items_end()
                                 .gap(px(8.0))
                                 .child(
                                     view()
                                         .w_full()
                                         .flex_row()
+                                        .justify_end()
                                         .items_center()
                                         .gap(px(8.0))
                                         .child(crate::calendar::today_action(year, month, today))
