@@ -105,13 +105,14 @@ fn header(compact: Signal<bool>) -> impl IntoElement {
     shared_page_header(TITLE, SUBTITLE, view().into_element(), compact, false, 0.0)
 }
 
-pub fn navigation(
+/// The month and year with its arrows: the piece a header puts where it likes.
+pub fn month_group(
     year: Signal<i32>,
     month: Signal<u32>,
     today: NaiveDate,
     compact: bool,
 ) -> impl IntoElement {
-    let group = view()
+    view()
         .flex_row()
         .items_center()
         .h(px(38.0))
@@ -166,40 +167,61 @@ pub fn navigation(
                 year.set(next_year);
                 month.set(next_month);
             },
-        ));
-    view()
-        .w_full()
-        .flex_row()
+        ))
+}
+
+/// Back to this month.
+pub fn today_action(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> impl IntoElement {
+    button()
+        .cursor_pointer()
         .items_center()
-        .justify_between()
-        .gap(px(8.0))
-        .p(if compact { px(0.0) } else { px(16.0) })
-        .border_b(px(if compact { 0.0 } else { 1.0 }))
+        .justify_center()
+        .h(px(36.0))
+        .px(px(12.0))
+        .rounded(px(8.0))
+        .border(px(1.0))
         .border_color(move || theme().border)
-        .child(group)
-        .child({
-            button()
-                .cursor_pointer()
-                .items_center()
-                .justify_center()
-                .h(px(36.0))
-                .px(px(12.0))
-                .rounded(px(8.0))
-                .border(px(1.0))
-                .border_color(move || theme().border)
-                .bg(move || theme().background)
-                .on_press(move || {
-                    year.set(today.year());
-                    month.set(today.month());
-                })
-                .child(
-                    text("Today")
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || theme().foreground),
-                )
-                .into_element()
+        .bg(move || theme().background)
+        .on_press(move || {
+            year.set(today.year());
+            month.set(today.month());
         })
+        .child(
+            text("Today")
+                .text_size(px(12.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || theme().foreground),
+        )
+}
+
+pub fn navigation(
+    year: Signal<i32>,
+    month: Signal<u32>,
+    today: NaiveDate,
+    compact: bool,
+) -> impl IntoElement {
+    if compact {
+        // A phone: Today first, the month below it.
+        view()
+            .w_full()
+            .flex_col()
+            .items_start()
+            .gap(px(8.0))
+            .child(today_action(year, month, today))
+            .child(month_group(year, month, today, true))
+    } else {
+        view()
+            .w_full()
+            .flex_row()
+            .items_center()
+            .justify_end()
+            .gap(px(8.0))
+            .p(px(16.0))
+            .border_b(px(1.0))
+            .border_color(move || theme().border)
+            .child(today_action(year, month, today))
+            .child(month_group(year, month, today, false))
+    }
 }
 
 /// Year and month chooser: the header's label opens it.

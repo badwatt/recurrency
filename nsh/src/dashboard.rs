@@ -737,11 +737,13 @@ fn upcoming_card(
                                     hovered,
                                     hovered_category,
                                     show_categories,
+                                    compact,
                                 ))
                         },
                     ))
                     // One press shows the rest of the month; another folds it
-                    // back to five.
+                    // back to five. The arrow says which way it goes, so the
+                    // two states are two buttons, not one whose icon is fixed.
                     .when(in_month() > 5, |column| {
                         column.child(
                             view()
@@ -749,19 +751,35 @@ fn upcoming_card(
                                 .flex_row()
                                 .justify_center()
                                 .mt(px(6.0))
-                                .child(crate::components::button::button(
-                                    crate::components::button::ButtonProps::new("")
-                                        .icon(if limit.get() > 5 {
-                                            crate::components::icons::Lucide::ChevronUp
-                                        } else {
-                                            crate::components::icons::Lucide::ChevronDown
-                                        })
-                                        .variant(crate::components::button::ButtonVariant::Ghost)
-                                        .size(crate::components::button::ButtonSize::Sm)
-                                        .on_press(move || {
-                                            limit.set(if limit.get() > 5 { 5 } else { usize::MAX });
-                                        }),
-                                )),
+                                .child(
+                                    when(
+                                        move || limit.get() > 5,
+                                        move || {
+                                            crate::components::button::button(
+                                            crate::components::button::ButtonProps::new("")
+                                                .icon(crate::components::icons::Lucide::ChevronUp)
+                                                .variant(
+                                                    crate::components::button::ButtonVariant::Ghost,
+                                                )
+                                                .size(crate::components::button::ButtonSize::Sm)
+                                                .on_press(move || limit.set(5)),
+                                        )
+                                        .into_element()
+                                        },
+                                    )
+                                    .otherwise(move || {
+                                        crate::components::button::button(
+                                            crate::components::button::ButtonProps::new("")
+                                                .icon(crate::components::icons::Lucide::ChevronDown)
+                                                .variant(
+                                                    crate::components::button::ButtonVariant::Ghost,
+                                                )
+                                                .size(crate::components::button::ButtonSize::Sm)
+                                                .on_press(move || limit.set(usize::MAX)),
+                                        )
+                                        .into_element()
+                                    }),
+                                ),
                         )
                     }),
             )
@@ -826,6 +844,7 @@ fn upcoming_row(
     hovered: Signal<Option<Uuid>>,
     hovered_category: Signal<Option<Uuid>>,
     show_categories: Signal<bool>,
+    compact: bool,
 ) -> impl IntoElement {
     let converted = {
         let rates = data.get().unwrap_or_default().rates;
@@ -937,15 +956,19 @@ fn upcoming_row(
                 ),
         )
         // Four columns: the icon and the title, the gap, the kind, the amount.
-        .child(
-            view()
-                .w(px(96.0))
-                .flex_shrink_0()
-                .flex_row()
-                .items_center()
-                .justify_end()
-                .child(crate::money::type_badge_label(payment_kind)),
-        )
+        // On a phone the title and the amount need the room, so the kind gives
+        // way.
+        .when(!compact, |row| {
+            row.child(
+                view()
+                    .w(px(96.0))
+                    .flex_shrink_0()
+                    .flex_row()
+                    .items_center()
+                    .justify_end()
+                    .child(crate::money::type_badge_label(payment_kind)),
+            )
+        })
         .child(
             view()
                 .w(px(110.0))

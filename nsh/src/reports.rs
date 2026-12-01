@@ -57,6 +57,8 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
     let loading = move || data.loading() && data.get().is_none();
     let has_error = move || data.error().is_some();
     let render_currency = currency.clone();
+    let compact_currency = currency.clone();
+    let wide_currency = currency.clone();
 
     view()
         .w_full()
@@ -74,21 +76,49 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
             SUBTITLE,
             view()
                 .w_full()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                // The export goes above the period controls on a phone and to
-                // the far right on a wide screen.
-                .justify_end()
-                .gap(px(8.0))
                 .child(
-                    // The calendar's own navigation brings its month pill, its
-                    // arrows and Today.
-                    view()
-                        .when(compact.get(), |bar| bar.w_full())
-                        .child(crate::calendar::navigation(year, month, today, true)),
+                    when(
+                        move || compact.get(),
+                        move || {
+                            // A phone: Today and Export above, the month
+                            // below them.
+                            view()
+                                .w_full()
+                                .flex_col()
+                                .items_start()
+                                .gap(px(8.0))
+                                .child(
+                                    view()
+                                        .w_full()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap(px(8.0))
+                                        .child(crate::calendar::today_action(year, month, today))
+                                        .child(export_menu(data, &compact_currency)),
+                                )
+                                .child(
+                                    view().w_full().child(crate::calendar::month_group(
+                                        year, month, today, true,
+                                    )),
+                                )
+                                .into_element()
+                        },
+                    )
+                    .otherwise(move || {
+                        // One line, in reading order: Today, the month, the
+                        // export.
+                        view()
+                            .w_full()
+                            .flex_row()
+                            .items_center()
+                            .justify_end()
+                            .gap(px(8.0))
+                            .child(crate::calendar::today_action(year, month, today))
+                            .child(crate::calendar::month_group(year, month, today, false))
+                            .child(export_menu(data, &wide_currency))
+                            .into_element()
+                    }),
                 )
-                .child(export_menu(data, &currency.clone()))
                 .into_element(),
             compact,
             false,
