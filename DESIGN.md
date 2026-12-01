@@ -582,7 +582,10 @@ new instruction here.
   keyboard) and hides on scroll down; it returns on scroll up, at the bottom of
   the page and at the top. Threshold 24 px, step 6 px.
 - **The create FAB opens a tray above itself**, anchored 8 px over the button
-  and flush right, and the same button toggles it closed.
+  and flush right, and the same button toggles it closed. Its rows start at the
+  left edge, icon then label 10 px apart, and read Debt, Budget, One-off Payment,
+  Subscription. Inside the same panel, over the +, two round shortcuts sit side
+  by side: Search and the assistant.
 - **Every menu uses the app-wide host**, never a component-local popover, so the
   bar and the overlays cannot disagree about order.
 - **The AI assistant sits beside the privacy eye, the theme picker and the
