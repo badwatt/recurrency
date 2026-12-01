@@ -79,7 +79,8 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                 .w_full()
                 .child(
                     when(
-                        // A phone has no room for the four of them in a line.
+                        // A phone has no room for the four of them in a line:
+                        // the export goes above the period controls.
                         move || compact.get(),
                         move || {
                             view()
@@ -87,12 +88,16 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                                 .flex_col()
                                 .items_end()
                                 .gap(px(8.0))
+                                .child(export_menu(data, &compact_currency))
                                 .child(
                                     view()
                                         .w_full()
                                         .flex_row()
                                         .flex_wrap()
                                         .items_center()
+                                        // The row ends where the export above
+                                        // it does.
+                                        .justify_end()
                                         .gap(px(8.0))
                                         .child(
                                             view().w(px(144.0)).child(compact_select(
@@ -121,7 +126,6 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                                         )
                                         .child(today_button(month_choice, year_choice, today)),
                                 )
-                                .child(export_menu(data, &compact_currency))
                                 .into_element()
                         },
                     )
@@ -129,7 +133,9 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                         view()
                             .w_full()
                             .flex_row()
-                            .items_center()
+                            // The selects carry their own box at the top of a
+                            // taller wrapper: line the export up with it.
+                            .items_start()
                             .gap(px(8.0))
                             .child(
                                 view().w(px(144.0)).child(compact_select(
