@@ -1123,7 +1123,10 @@ fn day_cell(
                                         .flex_row()
                                         .items_center()
                                         .gap(px(4.0))
+                                        .flex_grow(1.0)
+                                        .basis(px(0.0))
                                         .min_w(px(0.0))
+                                        .overflow_hidden()
                                         .child({
                                             let logo = entry.logo.clone();
                                             match logo.filter(|url| !url.trim().is_empty()) {
@@ -1144,15 +1147,22 @@ fn day_cell(
                                             }
                                         })
                                         .child(
-                                            // The name gives way before the
-                                            // amount does: one line, ellipsis.
-                                            text(entry.name)
-                                                .flex_shrink(1.0)
+                                            // One line, cut with an ellipsis:
+                                            // the name never pushes the amount
+                                            // out of the cell.
+                                            view()
+                                                .flex_grow(1.0)
+                                                .basis(px(0.0))
                                                 .min_w(px(0.0))
-                                                .number_of_lines(1)
-                                                .text_size(px(12.0))
-                                                .line_height(px(16.0))
-                                                .text_color(move || theme().foreground),
+                                                .overflow_hidden()
+                                                .child(
+                                                    text(entry.name)
+                                                        .w_full()
+                                                        .number_of_lines(1)
+                                                        .text_size(px(12.0))
+                                                        .line_height(px(16.0))
+                                                        .text_color(move || theme().foreground),
+                                                ),
                                         ),
                                 )
                                 .child(

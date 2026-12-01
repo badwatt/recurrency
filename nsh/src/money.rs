@@ -1925,13 +1925,6 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                             false,
                             move || money_notes(kind, item_id),
                         ))
-                        .when(kind == Kind::Debt, |row| {
-                            row.child(crate::ui::mini_icon_button(
-                                crate::components::icons::Lucide::CreditCard,
-                                false,
-                                move || money_pay(kind, item_id),
-                            ))
-                        })
                         .when(matches!(kind, Kind::Subscription | Kind::Budget), |row| {
                             row.child(crate::ui::mini_icon_button(
                                 if is_active {
@@ -2151,11 +2144,14 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
                                 PointerEvents::Auto
                             }
                         })
+                        // The instalment, as its own press.
                         .when(kind == Kind::Debt, |row| {
-                            row.child(crate::ui::mini_icon_button(
-                                crate::components::icons::Lucide::CreditCard,
-                                false,
-                                move || money_pay(kind, item_id),
+                            row.child(crate::components::button::button(
+                                crate::components::button::ButtonProps::new("Pay")
+                                    .icon(crate::components::icons::Lucide::CreditCard)
+                                    .variant(crate::components::button::ButtonVariant::Secondary)
+                                    .size(crate::components::button::ButtonSize::Sm)
+                                    .on_press(move || money_pay(kind, item_id)),
                             ))
                         })
                         .child(crate::ui::mini_icon_button(

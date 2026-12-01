@@ -1611,7 +1611,8 @@ pub fn row_icon_button_labeled(
             if destructive {
                 theme().destructive
             } else {
-                theme().muted_foreground
+                // Bright, as the frontend's icon buttons.
+                theme().foreground.opacity(0.72)
             }
         }))
 }
@@ -1635,7 +1636,8 @@ pub fn mini_icon_button_labeled(
             if destructive {
                 theme().destructive
             } else {
-                theme().muted_foreground
+                // Bright, as the frontend's icon buttons.
+                theme().foreground.opacity(0.72)
             }
         }))
 }
@@ -1658,7 +1660,8 @@ pub fn mini_icon_button(
             if destructive {
                 theme().destructive
             } else {
-                theme().muted_foreground
+                // Bright, as the frontend's icon buttons.
+                theme().foreground.opacity(0.72)
             }
         }))
 }

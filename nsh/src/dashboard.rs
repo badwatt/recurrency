@@ -625,8 +625,18 @@ fn upcoming_card(
 ) -> impl IntoElement {
     let currency = currency.to_string();
     let total = move || data.get().unwrap_or_default().upcoming.len();
-    // How many rows the list shows: five, then five more per press.
+    // How many of this month's rows the list shows: five, or all of them.
     let limit = signal(5_usize);
+    let in_month = move || {
+        data.get()
+            .unwrap_or_default()
+            .upcoming
+            .iter()
+            .filter(|payment| {
+                payment.date.year() == today.year() && payment.date.month() == today.month()
+            })
+            .count()
+    };
     view()
         .flex_grow(1.0)
         .basis(if compact { px(0.0) } else { px(500.0) })
@@ -696,9 +706,23 @@ fn upcoming_card(
                     .pb(px(24.0))
                     .child(each(
                         move || {
-                            let mut upcoming = data.get().unwrap_or_default().upcoming;
-                            upcoming.truncate(limit.get());
-                            upcoming.into_iter().enumerate().collect::<Vec<_>>()
+                            let upcoming = data.get().unwrap_or_default().upcoming;
+                            // This month's rows only, and either the first five
+                            // or the lot.
+                            let month = upcoming
+                                .iter()
+                                .filter(|payment| {
+                                    payment.date.year() == today.year()
+                                        && payment.date.month() == today.month()
+                                })
+                                .cloned()
+                                .collect::<Vec<_>>();
+                            let shown = month.len().min(limit.get());
+                            month
+                                .into_iter()
+                                .take(shown)
+                                .enumerate()
+                                .collect::<Vec<_>>()
                         },
                         |(_, payment)| payment.id,
                         move |item, _| {
@@ -716,8 +740,9 @@ fn upcoming_card(
                                 ))
                         },
                     ))
-                    // More rows, one press away: the list starts at five.
-                    .when(total() > limit.get(), |column| {
+                    // One press shows the rest of the month; another folds it
+                    // back to five.
+                    .when(in_month() > 5, |column| {
                         column.child(
                             view()
                                 .w_full()
@@ -726,10 +751,16 @@ fn upcoming_card(
                                 .mt(px(6.0))
                                 .child(crate::components::button::button(
                                     crate::components::button::ButtonProps::new("")
-                                        .icon(crate::components::icons::Lucide::ChevronDown)
+                                        .icon(if limit.get() > 5 {
+                                            crate::components::icons::Lucide::ChevronUp
+                                        } else {
+                                            crate::components::icons::Lucide::ChevronDown
+                                        })
                                         .variant(crate::components::button::ButtonVariant::Ghost)
                                         .size(crate::components::button::ButtonSize::Sm)
-                                        .on_press(move || limit.set(limit.get() + 5)),
+                                        .on_press(move || {
+                                            limit.set(if limit.get() > 5 { 5 } else { usize::MAX });
+                                        }),
                                 )),
                         )
                     }),
@@ -901,46 +932,53 @@ fn upcoming_row(
                                         .text_size(px(12.0))
                                         .line_height(px(16.0))
                                         .text_color(move || theme().muted_foreground),
-                                )
-                                .child(crate::money::type_badge_label(payment_kind)),
+                                ),
                         ),
                 ),
         )
         .child(
             view()
-                .flex_col()
-                .items_end()
+                .flex_row()
+                .items_center()
+                .gap(px(8.0))
+                .flex_shrink_0()
+                .child(crate::money::type_badge_label(payment_kind))
                 .child(
-                    text(move || {
-                        if crate::ui::privacy_active() {
-                            "••••".to_string()
-                        } else {
-                            amount.clone()
-                        }
-                    })
-                    .text_size(px(14.0))
-                    .line_height(px(20.0))
-                    .font_family(crate::theme::MONO)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(move || theme().foreground),
-                )
-                .when(original.is_some(), |column| {
-                    column.child(
-                        text(move || {
-                            if crate::ui::privacy_active() {
-                                "••••".to_string()
-                            } else {
-                                original_display.clone().unwrap_or_default()
-                            }
+                    view()
+                        .flex_col()
+                        .items_end()
+                        .child(
+                            text(move || {
+                                if crate::ui::privacy_active() {
+                                    "••••".to_string()
+                                } else {
+                                    amount.clone()
+                                }
+                            })
+                            .text_size(px(14.0))
+                            .line_height(px(20.0))
+                            .font_family(crate::theme::MONO)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().foreground),
+                        )
+                        .when(original.is_some(), |column| {
+                            column.child(
+                                text(move || {
+                                    if crate::ui::privacy_active() {
+                                        "••••".to_string()
+                                    } else {
+                                        original_display.clone().unwrap_or_default()
+                                    }
+                                })
+                                .text_size(px(10.0))
+                                .text_color(move || theme().muted_foreground),
+                            )
                         })
-                        .text_size(px(10.0))
-                        .text_color(move || theme().muted_foreground),
-                    )
-                })
-                .child(
-                    text(days)
-                        .text_size(px(12.0))
-                        .text_color(move || theme().muted_foreground),
+                        .child(
+                            text(days)
+                                .text_size(px(12.0))
+                                .text_color(move || theme().muted_foreground),
+                        ),
                 ),
         )
 }
