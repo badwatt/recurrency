@@ -1634,7 +1634,19 @@ fn bulk_bar(
                 crate::components::dialog::dialog(
                     crate::components::dialog::DialogProps::new(title, "", close)
                         .width(420.0)
-                        .body(body),
+                        .body(body)
+                        // Close under the list, where the thumb is.
+                        .footer(crate::ui::dialog_footer(
+                            crate::components::button::button(
+                                crate::components::button::ButtonProps::new("Close")
+                                    .variant(crate::components::button::ButtonVariant::Outline)
+                                    .size(crate::components::button::ButtonSize::Sm)
+                                    .full_width()
+                                    .on_press(close),
+                            )
+                            .into_element(),
+                            view().h(px(0.0)).into_element(),
+                        )),
                 )
                 .into_element()
             });

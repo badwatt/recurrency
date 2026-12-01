@@ -238,15 +238,20 @@ pub fn navigation(
     compact: bool,
 ) -> impl IntoElement {
     if compact {
-        // A phone: the month centred on the page, and Today under it when
-        // another month is shown.
+        // A phone: the month across the width, as Reports has it, and Today
+        // under it when another month is shown.
         view()
             .w_full()
             .flex_col()
-            .items_center()
             .gap(px(4.0))
-            .child(month_group(year, month, today, true))
-            .child(today_action(year, month, today))
+            .child(view().w_full().child(month_group(year, month, today, true)))
+            .child(
+                view()
+                    .w_full()
+                    .flex_row()
+                    .justify_center()
+                    .child(today_action(year, month, today)),
+            )
     } else {
         // A wide screen: the month at the right, Today beside it when another
         // month is shown.
@@ -446,7 +451,6 @@ fn content(
                     .rounded(px(12.0))
                     .border(px(1.0))
                     .border_color(move || theme().border)
-                    .bg(move || theme().card)
                     .overflow_hidden()
                     .child(navigation(year, month, today, compact.get()))
                     .child(
@@ -584,15 +588,8 @@ fn mobile_calendar(
         .w_full()
         .flex_col()
         .gap(px(12.0))
-        .child(
-            view()
-                .w_full()
-                .rounded(px(12.0))
-                .border(px(1.0))
-                .border_color(move || theme().border)
-                .bg(move || theme().card)
-                .child(navigation(year, month, today, true)),
-        )
+        // The same bar as Reports: the month pill on the page itself.
+        .child(navigation(year, month, today, true))
         .child(
             view()
                 .w_full()
