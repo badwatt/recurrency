@@ -639,6 +639,9 @@ new instruction here.
 ### 15.3 Dashboard
 
 - **The month is the title.** There is no "plan for" line above it.
+- **A month with nothing in it says so**: *No money items yet / Add a
+  subscription, budget, one-off payment or debt*, with the Add button — the same
+  card Money shows when a filter hides everything.
 - **The ledger sits on the right and the upcoming payments on the left.**
   Accounts are the default grouping; categories are optional.
 - **The hero is a wave, not a chart**: the whole bar is a sine drawn inside the
@@ -708,6 +711,10 @@ new instruction here.
   across devices.
 - **The privacy eye masks every amount** while it is on and starts visible on
   each launch.
+- **The theme button wears a paintbrush**, not a palette.
+- **The assistant always opens the chat**, even without a key: the missing
+  connection is a card inside the panel that leads to the settings, never a
+  silent jump to another screen.
 - **A page subtitle wraps** instead of being clipped; the title block takes the
   remaining width beside the actions.
 - **Column form fields never grow vertically**: they are full width inside a row
