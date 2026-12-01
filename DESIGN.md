@@ -567,26 +567,194 @@ When in doubt, preserve the ledger and remove the decoration.
 
 ## 15. Settled details
 
-Choices the product owner asked for, newest last. Each one is implemented and
-must not be re-litigated without a new instruction here.
+Everything the product owner asked for on the Native Shell branch, grouped by
+where it lives. Each one is implemented and must not be re-litigated without a
+new instruction here.
 
+### 15.1 Shell, navigation and bar
+
+- **One bar, five destinations**: Dashboard, Money, Calendar, Reports, and the
+  settings sheet reached from the avatar. `#subscriptions`, `#transactions` and
+  `#debts` resolve to Money; the routes are hash-based.
+- **Compact means a 900 px viewport**: below it the navigation lives in the
+  bottom bar, above it in the top bar. The bottom row is 56 px.
+- **The floating bar hides under any overlay** (dialog, menu, select, picker,
+  keyboard) and hides on scroll down; it returns on scroll up, at the bottom of
+  the page and at the top. Threshold 24 px, step 6 px.
+- **The create FAB opens a tray above itself**, anchored 8 px over the button
+  and flush right, and the same button toggles it closed.
+- **Every menu uses the app-wide host**, never a component-local popover, so the
+  bar and the overlays cannot disagree about order.
+- **The AI assistant sits beside the privacy eye, the theme picker and the
+  avatar**, in that order, right of the navigation.
 - **Money's search lives in the top bar**, between the navigation and the
   assistant: a 248 × 34 pill with a magnifier, the placeholder `Search money`
   and a quiet `/` hint. `/` or Ctrl+K focuses it from any screen; typing about
-  money navigates to Money. It is hidden on compact. Money's own toolbar keeps
-  the filters on the left and the view/sort icons on the right.
-- **Nothing is called a "transaction"** in the interface: the noun is
-  *one-off payment* everywhere a person reads it (page, buttons, dialogs,
-  counters, backup copy, assistant). API paths and table names stay as they
-  are.
+  money navigates to Money. It is hidden on compact.
+- **Android back**: the keyboard first, then whatever overlay is open, then
+  Settings returns to the screen it was opened from, otherwise the first press
+  asks for a second one within 3 s (*Press back again to exit*).
+
+### 15.2 Money
+
+- **One screen for every cost**: Subscription, Budget, One-off payment and Debt
+  share one list and one grid, one filter row and one sort.
+- **Filters are chips** under the header (`All · n`, `Subscriptions · n`, …) and
+  the view switch and sort sit on the right of the same row.
+- **Grid breakpoints follow Tailwind**: one column, then 2 at 640 px, 3 at
+  1024 px and 4 at 1280 px, measured from the page width.
+- **Cards look like the Dioxus frontend**: a 48 px logo tile on the left with the
+  type badge and the status badge on the right of the same row, the name at
+  14 px semibold with its date under it, the amount at 24 px bold, the account
+  and category as chips, and a row of icon actions (notes, edit, pause or play,
+  delete). A debt also carries a small **Pay** button.
+- **The card's colour comes from its logo only** — a wash at 0.72 opacity over a
+  0.55 veil — and the account colour is a 3 px strip along the top edge. There
+  is no stand-in tint when there is no logo and no gradient border; a card
+  without a logo stays plain.
+- **A logo is drawn without a tile** behind it: the image itself, at 85 % of the
+  box, on a neutral tile only as a fallback.
+- **Money's search and filters are the page's, the sort is per device** and
+  defaults to date, ascending.
+- **Debt-linked subscriptions stay out of Money**: the debt represents them.
+- **Selection is whole-card**, never per-row checkboxes, and the cards that are
+  not selected dim to 0.55.
+- **The bulk bar pins to the top of the page** and the grid scrolls under it;
+  it offers Select all, Clear, Change account, Change category, Mark active,
+  Mark inactive and Delete. Select all and Clear are 32 px rows; the X leaves
+  the selection.
+- **Bulk account and category changes open a 420 px sheet** with the list of
+  options and a Close at the bottom, under it, where the thumb lands. Cancel and
+  Close are neutral; accepting is primary.
+- **Nothing is called a "transaction"** in the interface: the noun is *one-off
+  payment* everywhere a person reads it (page, buttons, dialogs, counters, backup
+  copy, assistant). API paths and table names stay as they are.
+
+### 15.3 Dashboard
+
+- **The month is the title.** There is no "plan for" line above it.
+- **The ledger sits on the right and the upcoming payments on the left.**
+  Accounts are the default grouping; categories are optional.
+- **The hero is a wave, not a chart**: the whole bar is a sine drawn inside the
+  fill — period 26 px, height 20 px, thickness 4.5 px, at most 280 px wide. It
+  starts coloured at the left, paints the track only ahead of the crest and
+  shifts phase in place.
+- **Upcoming payments**: the current month only, five rows before the list
+  expands, one press to expand all and collapse all. The chevron is two buttons
+  so the direction follows the state. Debts are included, a manual debt on its
+  own day and a linked subscription labelled *Debt*. The amount sits in the right
+  column with its badge before it; on compact the badge column is dropped.
+- **Rows open the editor in place** — the account row opens the account editor,
+  the category row the category editor, an upcoming payment the linked form —
+  without leaving the dashboard.
+
+### 15.4 Calendar
+
+- **Reports and the calendar share one navigation**: the arrows and the month
+  pill, with Today only when the shown month is not the current one.
+- **The desktop month selector is 232 px wide**, so the arrows do not shift when
+  the month's name changes.
+- **On a phone the pill takes the full width**, exactly as Reports draws it, and
+  Today sits centred underneath.
+- **The month picker opens centred on a phone** and hangs from the pill's left
+  edge on a wide screen, always clamped inside the surface: 268 × 300 px.
+- **A day cell clips the name with an ellipsis** and keeps its amount from
+  shrinking.
+
+### 15.5 Reports and exports
+
+- **The header is Today · month group · Export** on one line; on a phone Today
+  and Export sit on the right above the month.
+- **Export offers PDF and CSV**, right-aligned and never clipped to "Exp".
+- **The PDF is one designed page**: a header band, the total, three figure
+  cards, the category bars and the trend columns in a bold sans face, named
+  `recurrency-report-YYYY-MM.pdf`.
+
+### 15.6 Dialogs, forms and pickers
+
+- **One dialog shell** for every add, edit, notes, bulk and confirm flow. No page
+  builds its own.
+- **A sheet on a phone, a card on a wide screen**, decided by the room available
+  (`width + 96 px`), never by a second breakpoint.
+- **The primary action sits on top on a phone**, where the thumb lands, with the
+  neutral one under it; on a wide screen they are side by side, right-aligned.
+  Cancel and Close are neutral, accepting is primary, deleting is destructive.
 - **An open dialog keeps its scroll position** through any re-render (a select
   closing, a picker opening). The remembered offset is cleared when a dialog
   opens, never when it redraws.
-- **The month selector has a fixed width on a wide screen** (232 px), so the
-  arrows do not shift when the month's name changes. On a phone it takes the
-  full width, exactly as Reports draws it, with Today centred underneath.
+- **Every select is the same component**, with a search box that focuses itself
+  when it has one, and its options open as a panel anchored to the field, flipping
+  up when fewer than 240 px remain below.
+- **Dropped:** native date popups — they cannot be styled, so the date picker is
+  drawn by the app.
+- **Forms live in the shell's dialog**, so opening one from a menu, a card or the
+  FAB cannot be cancelled by the button that opened it going away.
+
+### 15.7 Surfaces, type and colour
+
+- **Page entry is opacity only**: no slide, no scale.
+- **Focus is a border, never a ring**: no `:focus-visible` outline anywhere.
+- **Eighteen themes plus the required keys** `light`, `dark` and `mocha`;
+  `mocha` is the default and there is no "system" theme. The chosen theme syncs
+  across devices.
+- **The privacy eye masks every amount** while it is on and starts visible on
+  each launch.
 - **A page subtitle wraps** instead of being clipped; the title block takes the
   remaining width beside the actions.
-- **Bulk pickers are sheets with a Close at the bottom**, under the list, where
-  the thumb lands: *Move to account* and *Change category*. Cancel and Close
-  stay neutral; accepting stays primary.
+- **Column form fields never grow vertically**: they are full width inside a row
+  item.
+
+### 15.8 Mobile and platform
+
+- **Every sheet keeps the safe-area insets** at the status bar and the gesture
+  bar, including the last row of a page.
+- **A phone gets the same data and the same words** as a wide screen: the
+  difference is layout only.
+- **The Android launch screen is a solid colour**, the app's background, not a
+  logo animation.
+- **No loading card between screens**: the data is already cached when a screen
+  opens, and a refresh happens behind it.
+- **The keyboard outranks the back press** while it is up.
+
+### 15.9 Copy
+
+- **Money's subtitle** describes the four kinds: *Subscriptions, budgets,
+  one-off payments and debts in one place.*
+- **Dates follow the format chosen in Settings**, and the week starts on the
+  chosen day.
+- **Every destructive action says what it removes** — and how many, when a bulk
+  selection is behind it — and every failure says what failed without leaking
+  anything.
+
+### 15.10 Components
+
+- **Everything is shared and atomic**: `atoms/` (button, logo, avatar, icons),
+  `molecules/` (select, date picker, logo wash, entity form, toast, optional
+  date, chips) and `organisms/` (dialog, page header, theme picker, sort menu,
+  logo search, FAB menu, dropdown, notification centre). No page keeps its own
+  copy of a button, a card, a dialog or a list row.
+- **One select for every choice**, with three adapters over the same body, and
+  one date picker.
+- **Every pressable shows a pointer cursor**, and every icon inside a button
+  ignores the pointer so the button gets the press.
+- **A picker sits above its neighbours** while it is open (`relative` field,
+  `z_index`, `absolute` options), and never pushes the layout.
+- **A dialog that a component opens is owned by the shell**, so a menu or a row
+  that goes away cannot take the dialog with it.
+- **Notes appear in a bubble on hover** beside the row's title, never as a
+  permanent block.
+- **Two ways to view a list: cards or rows**, remembered per device, and the same
+  content in both.
+
+### 15.11 Data the interface shows
+
+- **All 178 active ISO 4217 currencies**, with EUR first and a searchable picker.
+- **A searchable IANA timezone picker** wherever a timezone is a setting.
+- **Amounts show converted values** beside the original when a rate exists, and
+  never a made-up rate.
+- **A subscription may bill on several annual dates**, and the next one is what
+  the card shows.
+- **Sorting** covers date, name, amount and last modified, both ways, wherever
+  the list has them.
+- **A new account, category or entity starts at `#6b7280`** and can take a colour
+  and an icon chosen from the shared pickers.
