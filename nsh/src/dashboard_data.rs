@@ -54,6 +54,9 @@ pub struct UpcomingPayment {
     pub category_id: Uuid,
     pub date: NaiveDate,
     pub is_transaction: bool,
+    /// What the row is, as the label its screen uses: Subscription, Budget,
+    /// One-off payment or Debt.
+    pub kind: &'static str,
     pub logo_url: Option<String>,
 }
 
@@ -271,6 +274,11 @@ pub fn upcoming_payments(
                 category_id: subscription.category_id,
                 date,
                 is_transaction: false,
+                kind: if subscription.kind == "budget" {
+                    "Budget"
+                } else {
+                    "Subscription"
+                },
                 logo_url: subscription.logo_url.clone(),
             });
         }
@@ -290,6 +298,7 @@ pub fn upcoming_payments(
             category_id: transaction.category_id,
             date: transaction.date,
             is_transaction: true,
+            kind: "One-off payment",
             logo_url: transaction.logo_url.clone(),
         });
     }

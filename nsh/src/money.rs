@@ -867,110 +867,15 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
             when(
                 move || bulk.get(),
                 move || {
-                    let all = items();
-                    let set_active: std::rc::Rc<dyn Fn(bool)> = std::rc::Rc::new({
-                        let server = server_signal;
-                        let token = token_signal;
-                        move |active: bool| {
-                            let values = selected.get();
-                            let server = server.get();
-                            let token = token.get();
-                            spawn(async move {
-                                for (kind, id) in values {
-                                    if matches!(kind, Kind::Subscription | Kind::Budget) {
-                                        let _ = api::update_subscription(
-                                            server.clone(),
-                                            token.clone(),
-                                            id,
-                                            &serde_json::json!({ "is_active": active }),
-                                        )
-                                        .await;
-                                    }
-                                }
-                                selected.set(Vec::new());
-                                subscriptions.refetch();
-                                transactions.refetch();
-                                debts.refetch();
-                                ui::bump_data();
-                            });
-                        }
-                    });
-                    view()
-                        .w_full()
-                        .flex_row()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(8.0))
-                        .p(px(10.0))
-                        .rounded(px(8.0))
-                        .border(px(1.0))
-                        .border_color(move || theme().primary.opacity(0.4))
-                        .bg(move || theme().primary.opacity(0.06))
-                        .child(
-                            text(move || format!("{} selected", selected.get().len()))
-                                .text_size(px(12.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(crate::ui::action_button("Select all", false, move || {
-                            selected.set(all.iter().map(|item| (item.kind, item.id)).collect());
-                        }))
-                        .child(crate::ui::action_button("Clear", false, move || {
-                            selected.set(Vec::new())
-                        }))
-                        .child(crate::ui::action_button("Mark active", false, {
-                            let apply = set_active.clone();
-                            move || apply(true)
-                        }))
-                        .child(crate::ui::action_button("Mark inactive", false, {
-                            let apply = set_active.clone();
-                            move || apply(false)
-                        }))
-                        .child(crate::ui::action_button("Delete", true, {
-                            let server = server_signal;
-                            let token = token_signal;
-                            move || {
-                                let values = selected.get();
-                                if values.is_empty() {
-                                    return;
-                                }
-                                let server = server.get();
-                                let token = token.get();
-                                spawn(async move {
-                                    for (kind, id) in values {
-                                        let _ = match kind {
-                                            Kind::Subscription | Kind::Budget => {
-                                                api::delete_subscription(
-                                                    server.clone(),
-                                                    token.clone(),
-                                                    id,
-                                                )
-                                                .await
-                                            }
-                                            Kind::Transaction => {
-                                                api::delete_transaction(
-                                                    server.clone(),
-                                                    token.clone(),
-                                                    id,
-                                                )
-                                                .await
-                                            }
-                                            Kind::Debt => {
-                                                api::delete_debt(server.clone(), token.clone(), id)
-                                                    .await
-                                            }
-                                        };
-                                    }
-                                    selected.set(Vec::new());
-                                    bulk.set(false);
-                                    subscriptions.refetch();
-                                    transactions.refetch();
-                                    debts.refetch();
-                                    ui::bump_data();
-                                });
-                            }
-                        }))
-                        .into_element()
+                    bulk_bar(
+                        items(),
+                        selected,
+                        bulk,
+                        modal,
+                        subscriptions,
+                        server_signal.get(),
+                        token_signal.get(),
+                    )
                 },
             )
             .otherwise(|| view().h(px(0.0)).into_element()),
@@ -1526,6 +1431,282 @@ const HEADER_ACTION_WIDTH: f32 = 120.0;
 const GRID_COLUMNS: &str = "repeat(auto-fill, minmax(300px, 1fr))";
 /// Cards wear the colour of the account (or the category) the item belongs to,
 /// so a tile is recognisable before reading its name.
+/// What a bulk action changes for every selected item.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BulkField {
+    Account,
+    Category,
+}
+
+/// The bar over the grid while items are selected: counts, selection, and the
+/// actions that make sense for a set of them.
+fn bulk_bar(
+    all: Vec<Item>,
+    selected: Signal<Vec<(Kind, Uuid)>>,
+    bulk: Signal<bool>,
+    modal: ui::ModalHost,
+    data: Resource<api::SubscriptionsData, String>,
+    server: String,
+    token: String,
+) -> AnyElement {
+    let count = move || selected.get().len();
+    let all_ids = std::rc::Rc::new(
+        all.iter()
+            .map(|item| (item.kind, item.id))
+            .collect::<Vec<_>>(),
+    );
+    let set_active = {
+        let server = server.clone();
+        let token = token.clone();
+        move |active: bool| {
+            let values = selected.get();
+            let server = server.clone();
+            let token = token.clone();
+            spawn(async move {
+                for (kind, id) in values {
+                    if matches!(kind, Kind::Subscription | Kind::Budget) {
+                        let _ = api::update_subscription(
+                            server.clone(),
+                            token.clone(),
+                            id,
+                            &serde_json::json!({ "is_active": active }),
+                        )
+                        .await;
+                    }
+                }
+                selected.set(Vec::new());
+                crate::ui::bump_data();
+            });
+        }
+    };
+    // Account or category for the whole selection, picked from the same
+    // entities the rest of the app uses.
+    let change = {
+        let server = server.clone();
+        let token = token.clone();
+        move |field: BulkField| {
+            let values = selected.get();
+            if values.is_empty() {
+                return;
+            }
+            let snapshot = data.get().unwrap_or_default();
+            let rows: Vec<(Uuid, String)> = match field {
+                BulkField::Account => snapshot
+                    .accounts
+                    .iter()
+                    .map(|account| (account.id, account.name.clone()))
+                    .collect(),
+                BulkField::Category => snapshot
+                    .categories
+                    .iter()
+                    .map(|category| (category.id, category.name.clone()))
+                    .collect(),
+            };
+            let server = server.clone();
+            let token = token.clone();
+            let title = match field {
+                BulkField::Account => "Move to account",
+                BulkField::Category => "Change category",
+            };
+            modal.open(move || {
+                let close = move || modal.close();
+                let rows = rows.clone();
+                let values = values.clone();
+                let server = server.clone();
+                let token = token.clone();
+                let body = view()
+                    .w_full()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .p(px(16.0))
+                    .children(rows.iter().map(|(id, name)| {
+                        let id = *id;
+                        let name = name.clone();
+                        let values = values.clone();
+                        let server = server.clone();
+                        let token = token.clone();
+                        let close = close.clone();
+                        view()
+                            .w_full()
+                            .h(px(42.0))
+                            .px(px(12.0))
+                            .flex_row()
+                            .items_center()
+                            .rounded(px(8.0))
+                            .cursor_pointer()
+                            .border(px(1.0))
+                            .border_color(move || theme().border)
+                            .on_press(move || {
+                                let values = values.clone();
+                                let server = server.clone();
+                                let token = token.clone();
+                                spawn(async move {
+                                    for (kind, item_id) in values {
+                                        let result = match kind {
+                                            Kind::Subscription | Kind::Budget => {
+                                                api::update_subscription(
+                                                    server.clone(),
+                                                    token.clone(),
+                                                    item_id,
+                                                    &match field {
+                                                        BulkField::Account => {
+                                                            serde_json::json!({ "account_id": id })
+                                                        }
+                                                        BulkField::Category => {
+                                                            serde_json::json!({ "category_id": id })
+                                                        }
+                                                    },
+                                                )
+                                                .await
+                                                .map(|_| ())
+                                            }
+                                            Kind::Transaction => api::update_transaction(
+                                                server.clone(),
+                                                token.clone(),
+                                                item_id,
+                                                &match field {
+                                                    BulkField::Account => {
+                                                        serde_json::json!({ "account_id": id })
+                                                    }
+                                                    BulkField::Category => {
+                                                        serde_json::json!({ "category_id": id })
+                                                    }
+                                                },
+                                            )
+                                            .await
+                                            .map(|_| ()),
+                                            Kind::Debt => api::update_debt(
+                                                server.clone(),
+                                                token.clone(),
+                                                item_id,
+                                                &match field {
+                                                    BulkField::Account => {
+                                                        serde_json::json!({ "account_id": id })
+                                                    }
+                                                    BulkField::Category => {
+                                                        serde_json::json!({ "category_id": id })
+                                                    }
+                                                },
+                                            )
+                                            .await
+                                            .map(|_| ()),
+                                        };
+                                        if let Err(message) = result {
+                                            crate::components::toast::error(message);
+                                        }
+                                    }
+                                    crate::ui::bump_data();
+                                });
+                                selected.set(Vec::new());
+                                close();
+                            })
+                            .child(
+                                text(name)
+                                    .text_size(px(14.0))
+                                    .text_color(move || theme().foreground),
+                            )
+                            .into_element()
+                    }))
+                    .into_element();
+                crate::components::dialog::dialog(
+                    crate::components::dialog::DialogProps::new(title, "", close)
+                        .width(420.0)
+                        .body(body),
+                )
+                .into_element()
+            });
+        }
+    };
+    let delete = {
+        let server = server.clone();
+        let token = token.clone();
+        move || {
+            let values = selected.get();
+            let server = server.clone();
+            let token = token.clone();
+            spawn(async move {
+                for (kind, id) in values {
+                    let _ = match kind {
+                        Kind::Subscription | Kind::Budget => {
+                            api::delete_subscription(server.clone(), token.clone(), id).await
+                        }
+                        Kind::Transaction => {
+                            api::delete_transaction(server.clone(), token.clone(), id).await
+                        }
+                        Kind::Debt => api::delete_debt(server.clone(), token.clone(), id).await,
+                    };
+                }
+                selected.set(Vec::new());
+                bulk.set(false);
+                crate::ui::bump_data();
+            });
+        }
+    };
+    let to_account = change.clone();
+    let to_category = change.clone();
+    view()
+        .w_full()
+        .flex_row()
+        .flex_wrap()
+        .items_center()
+        .gap(px(8.0))
+        .p(px(10.0))
+        .rounded(px(8.0))
+        .border(px(1.0))
+        .border_color(move || theme().primary.opacity(0.4))
+        .bg(move || theme().primary.opacity(0.06))
+        .child(
+            text(move || format!("{} selected", count()))
+                .text_size(px(12.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || theme().foreground),
+        )
+        .child(crate::ui::action_button("Select all", false, {
+            let all_ids = all_ids.clone();
+            move || selected.set((*all_ids).clone())
+        }))
+        .child(crate::ui::action_button("Clear", false, move || {
+            selected.set(Vec::new())
+        }))
+        .child(crate::ui::mini_icon_button_labeled(
+            crate::components::icons::Lucide::Wallet,
+            "Change account",
+            false,
+            move || to_account(BulkField::Account),
+        ))
+        .child(crate::ui::mini_icon_button_labeled(
+            crate::components::icons::Lucide::Tag,
+            "Change category",
+            false,
+            move || to_category(BulkField::Category),
+        ))
+        .child(crate::ui::mini_icon_button_labeled(
+            crate::components::icons::Lucide::Pause,
+            "Mark inactive",
+            false,
+            {
+                let apply = set_active.clone();
+                move || apply(false)
+            },
+        ))
+        .child(crate::ui::mini_icon_button_labeled(
+            crate::components::icons::Lucide::Play,
+            "Mark active",
+            false,
+            {
+                let apply = set_active.clone();
+                move || apply(true)
+            },
+        ))
+        .child(crate::ui::row_icon_button_labeled(
+            crate::components::icons::Lucide::Trash,
+            "Delete selected",
+            true,
+            delete,
+        ))
+        .into_element()
+}
+
 fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElement {
     let item_id = item.id;
     let logo = item.logo.clone();
@@ -1534,54 +1715,106 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
     let account = item.account.clone();
     let category = item.category.clone();
     let kind = item.kind;
-    let progress = item.progress;
-    card()
+    let is_active = item.active;
+    // The strip along the top edge is the account's colour, as in the
+    // frontend's cards.
+    let accent = account
+        .color
+        .clone()
+        .unwrap_or_else(|| crate::components::color_picker::DEFAULT_COLOR.to_string());
+    let paused = !is_active;
+    view()
         .relative()
         .overflow_hidden()
         .w_full()
-        .p(px(18.0))
-        .gap(px(12.0))
-        .cursor_pointer()
-        .child(logo_wash(logo.clone()))
+        .rounded(px(12.0))
+        .border(px(1.0))
         .border_color(move || {
             if money_is_selected(kind, item_id) {
                 theme().primary
+            } else if paused {
+                theme().border.opacity(0.25)
             } else {
-                theme().border
+                theme().border.opacity(0.4)
             }
         })
+        .bg(move || theme().card.opacity(if paused { 0.5 } else { 0.8 }))
+        .cursor_pointer()
         .on_press(move || {
             if money_bulk_active() {
                 money_toggle(kind, item_id);
             }
         })
+        .child(logo_wash(logo.clone()))
         .child(
             view()
+                .absolute()
+                .top(px(0.0))
+                .left(px(0.0))
+                .right(px(0.0))
+                .h(px(3.0))
+                .bg(move || {
+                    AdaptiveColor::from(rgba((crate::theme::parse_hex(&accent) << 8) | 0xff))
+                }),
+        )
+        .child(
+            view()
+                .relative()
                 .w_full()
-                .flex_row()
-                .items_center()
-                .gap(px(10.0))
-                .child(crate::components::logo_avatar::logo_avatar(
-                    logo,
-                    kind_icon(kind),
-                    38.0,
-                    false,
-                ))
+                .flex_col()
+                .gap(px(12.0))
+                .p(px(20.0))
+                .pb(px(16.0))
+                // Logo and the two badges.
                 .child(
                     view()
-                        .flex_col()
+                        .w_full()
+                        .flex_row()
+                        .items_start()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .child(
+                            view()
+                                .h(px(48.0))
+                                .w(px(48.0))
+                                .flex_shrink_0()
+                                .rounded(px(12.0))
+                                .overflow_hidden()
+                                .child(crate::components::logo_avatar::logo_avatar(
+                                    logo,
+                                    kind_icon(kind),
+                                    48.0,
+                                    false,
+                                )),
+                        )
+                        .child(
+                            view()
+                                .flex_row()
+                                .flex_wrap()
+                                .items_center()
+                                .justify_end()
+                                .gap(px(4.0))
+                                .child(type_badge(kind))
+                                .child(status_badge(is_active)),
+                        ),
+                )
+                // Name, its date and the type's own line.
+                .child(
+                    view()
+                        .w_full()
                         .min_w(px(0.0))
-                        .flex_grow(1.0)
+                        .flex_col()
                         .child(
                             text(name)
                                 .number_of_lines(1)
-                                .text_size(px(15.0))
+                                .text_size(px(14.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(move || theme().foreground),
                         )
                         .child(
                             text(detail)
-                                .text_size(px(11.0))
+                                .mt(px(4.0))
+                                .text_size(px(12.0))
                                 .text_color(move || theme().muted_foreground),
                         ),
                 )
@@ -1590,85 +1823,117 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                     &item.currency,
                     currency,
                     rates,
-                    15.0,
+                    24.0,
                     FontWeight::BOLD,
                     true,
-                )),
-        )
-        .child(
-            view()
-                .w_full()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
-                .gap(px(6.0))
-                .child(type_badge(kind))
+                ))
                 .child(
                     view()
+                        .w_full()
                         .flex_row()
                         .flex_wrap()
                         .items_center()
-                        .justify_end()
                         .gap(px(6.0))
                         .child(tagged_chip(&account))
                         .child(tagged_chip(&category)),
+                )
+                .child(
+                    view()
+                        .w_full()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(2.0))
+                        .child(crate::ui::mini_icon_button(
+                            crate::components::icons::Lucide::Copy,
+                            false,
+                            move || money_duplicate(kind, item_id),
+                        ))
+                        .child(crate::ui::mini_icon_button(
+                            crate::components::icons::Lucide::NotebookPen,
+                            false,
+                            move || money_notes(kind, item_id),
+                        ))
+                        .when(kind == Kind::Debt, |row| {
+                            row.child(crate::ui::mini_icon_button(
+                                crate::components::icons::Lucide::CreditCard,
+                                false,
+                                move || money_pay(kind, item_id),
+                            ))
+                        })
+                        .when(matches!(kind, Kind::Subscription | Kind::Budget), |row| {
+                            row.child(crate::ui::mini_icon_button(
+                                if is_active {
+                                    crate::components::icons::Lucide::Pause
+                                } else {
+                                    crate::components::icons::Lucide::Play
+                                },
+                                false,
+                                move || {
+                                    money_set_active(kind, item_id, !is_active);
+                                },
+                            ))
+                        })
+                        .child(crate::ui::mini_icon_button(
+                            crate::components::icons::Lucide::Pencil,
+                            false,
+                            move || money_edit(kind, item_id),
+                        ))
+                        .child(crate::ui::mini_icon_button(
+                            crate::components::icons::Lucide::Trash,
+                            true,
+                            move || money_delete(kind, item_id),
+                        )),
                 ),
         )
-        .child(
-            view()
-                .w_full()
-                .flex_row()
-                .items_center()
-                .justify_end()
-                .gap(px(4.0))
-                .when(kind == Kind::Debt, |row| {
-                    row.child(crate::ui::mini_icon_button(
-                        crate::components::icons::Lucide::CreditCard,
-                        false,
-                        move || money_pay(kind, item_id),
-                    ))
-                })
-                .child(crate::ui::mini_icon_button(
-                    crate::components::icons::Lucide::NotebookPen,
-                    false,
-                    move || money_notes(kind, item_id),
-                ))
-                .child(crate::ui::mini_icon_button(
-                    crate::components::icons::Lucide::Pencil,
-                    false,
-                    move || money_edit(kind, item_id),
-                ))
-                .child(crate::ui::mini_icon_button(
-                    crate::components::icons::Lucide::Copy,
-                    false,
-                    move || money_duplicate(kind, item_id),
-                ))
-                .child(crate::ui::mini_icon_button(
-                    crate::components::icons::Lucide::Trash,
-                    true,
-                    move || money_delete(kind, item_id),
-                )),
-        )
-        .when_some(progress, |card, value| {
-            card.child(
-                view()
-                    .w_full()
-                    .h(px(6.0))
-                    .rounded(px(999.0))
-                    .bg(move || theme().muted)
-                    .child(
-                        view()
-                            .h_full()
-                            .w(nsh_core::geometry::Length::from(
-                                nsh_core::geometry::Percentage(value),
-                            ))
-                            .rounded(px(999.0))
-                            .bg(move || theme().primary),
-                    ),
-            )
-        })
         .into_element()
+}
+
+/// The small state tag a card wears: active, paused, or done.
+fn status_badge(active: bool) -> AnyElement {
+    let (label, color) = if active {
+        ("Active", crate::theme::success())
+    } else {
+        ("Inactive", theme().muted_foreground)
+    };
+    view()
+        .px(px(8.0))
+        .py(px(2.0))
+        .rounded(px(6.0))
+        .border(px(1.0))
+        .border_color(move || color.opacity(0.25))
+        .bg(move || color.opacity(0.10))
+        .child(
+            text(label)
+                .text_size(px(11.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || color),
+        )
+        .into_element()
+}
+
+/// Pauses or resumes an item that can be paused.
+fn money_set_active(kind: Kind, id: Uuid, active: bool) {
+    if !matches!(kind, Kind::Subscription | Kind::Budget) {
+        return;
+    }
+    let server = crate::auth::stored_server();
+    let token = crate::auth::stored_token();
+    spawn(async move {
+        match api::update_subscription(
+            server,
+            token,
+            id,
+            &serde_json::json!({ "is_active": active }),
+        )
+        .await
+        {
+            Ok(_) => {
+                crate::components::toast::success(if active { "Resumed." } else { "Paused." });
+                crate::ui::bump_data();
+            }
+            Err(message) => crate::components::toast::error(message),
+        }
+    });
 }
 
 fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElement {

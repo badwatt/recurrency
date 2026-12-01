@@ -114,7 +114,7 @@ const SUBTITLE: &str = "Money you owe, manual or paid automatically";
 pub fn debts(
     auth: AuthSession,
     modal: ui::ModalHost,
-    intent: Signal<Option<crate::Route>>,
+    _intent: Signal<Option<crate::Route>>,
     compact: Signal<bool>,
 ) -> AnyElement {
     let server = crate::auth::stored_server();
@@ -250,15 +250,6 @@ pub fn debts(
     };
 
     let open_form = std::rc::Rc::new(open_form);
-
-    let intent_open = open_form.clone();
-    effect(move || {
-        if intent.get() == Some(crate::Route::Debts) {
-            intent.set(None);
-            let open = intent_open.clone();
-            open();
-        }
-    });
 
     let type_filter = signal("all".to_string());
     let sort_field = signal("name".to_string());

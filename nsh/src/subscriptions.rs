@@ -104,7 +104,7 @@ const SUBTITLE: &str = "Track and manage recurring payments";
 pub fn subscriptions(
     auth: AuthSession,
     modal: ui::ModalHost,
-    intent: Signal<Option<crate::Route>>,
+    _intent: Signal<Option<crate::Route>>,
     compact: Signal<bool>,
 ) -> AnyElement {
     let server = crate::auth::stored_server();
@@ -281,13 +281,7 @@ pub fn subscriptions(
     });
 
     let intent_open = open_form.clone();
-    effect(move || {
-        if intent.get() == Some(crate::Route::Subscriptions) {
-            intent.set(None);
-            let open = intent_open.clone();
-            open();
-        }
-    });
+    let _ = &intent_open;
 
     let selection_mode = signal(false);
     let selected = signal(Vec::<Uuid>::new());

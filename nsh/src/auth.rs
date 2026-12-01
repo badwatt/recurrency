@@ -65,6 +65,15 @@ struct RegisterRequest<'a> {
     name: &'a str,
 }
 
+/// The user's currency, or EUR until a session is restored.
+pub fn stored_currency() -> String {
+    nsh_core::storage::Storage::get_item(USER_KEY)
+        .and_then(|value| serde_json::from_str::<AuthUser>(&value).ok())
+        .map(|user| user.currency)
+        .filter(|currency| !currency.trim().is_empty())
+        .unwrap_or_else(|| "EUR".to_string())
+}
+
 pub fn stored_server() -> String {
     let stored = Storage::get_item(SERVER_KEY)
         .map(|value| value.trim().trim_end_matches('/').to_string())

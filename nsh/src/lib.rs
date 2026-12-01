@@ -44,12 +44,14 @@ use nsh_core::prelude::*;
 pub enum Route {
     Dashboard,
     Money,
-    Subscriptions,
-    Transactions,
-    Debts,
     Calendar,
     Reports,
     Settings,
+    /// Kept for the forms and requests shared with Money: no key, no nav entry,
+    /// and nothing navigates to them.
+    Subscriptions,
+    Transactions,
+    Debts,
 }
 
 impl Route {
@@ -64,22 +66,18 @@ impl Route {
         match self {
             Route::Dashboard => "dashboard",
             Route::Money => "money",
-            Route::Subscriptions => "subscriptions",
-            Route::Transactions => "transactions",
-            Route::Debts => "debts",
             Route::Calendar => "calendar",
             Route::Reports => "reports",
             Route::Settings => "settings",
+            Route::Subscriptions | Route::Transactions | Route::Debts => "money",
         }
     }
 
     pub fn from_key(value: &str) -> Option<Self> {
         Some(match value.trim().trim_start_matches('#') {
             "dashboard" => Route::Dashboard,
-            "money" => Route::Money,
-            "subscriptions" => Route::Subscriptions,
-            "transactions" => Route::Transactions,
-            "debts" => Route::Debts,
+            // The old screens live inside Money now.
+            "money" | "subscriptions" | "transactions" | "debts" => Route::Money,
             "calendar" => Route::Calendar,
             "reports" => Route::Reports,
             "settings" => Route::Settings,
@@ -91,12 +89,10 @@ impl Route {
         match self {
             Route::Dashboard => "Dashboard",
             Route::Money => "Money",
-            Route::Subscriptions => "Subscriptions",
-            Route::Transactions => "Transactions",
-            Route::Debts => "Debts",
             Route::Calendar => "Calendar",
             Route::Reports => "Reports",
             Route::Settings => "Settings",
+            Route::Subscriptions | Route::Transactions | Route::Debts => "Money",
         }
     }
 
@@ -104,12 +100,12 @@ impl Route {
         match self {
             Route::Dashboard => crate::components::icons::Lucide::LayoutGrid,
             Route::Money => crate::components::icons::Lucide::Wallet,
-            Route::Subscriptions => crate::components::icons::Lucide::Repeat,
-            Route::Transactions => crate::components::icons::Lucide::ArrowLeftRight,
-            Route::Debts => crate::components::icons::Lucide::HandCoins,
             Route::Calendar => crate::components::icons::Lucide::CalendarDays,
             Route::Reports => crate::components::icons::Lucide::ChartColumn,
             Route::Settings => crate::components::icons::Lucide::ChartColumn,
+            Route::Subscriptions => crate::components::icons::Lucide::Repeat,
+            Route::Transactions => crate::components::icons::Lucide::ArrowLeftRight,
+            Route::Debts => crate::components::icons::Lucide::HandCoins,
         }
     }
 }
@@ -389,6 +385,10 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                                         move || money::money(auth_signal.get(), modal, compact),
                                     )
                                     .otherwise(move || {
+                                        // Nothing navigates to these three:
+                                        // their screens live in Money. Their
+                                        // forms are still shared, so they stay
+                                        // wired.
                                         when(
                                             move || route.get() == Route::Subscriptions,
                                             move || {

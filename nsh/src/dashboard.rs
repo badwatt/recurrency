@@ -721,6 +721,56 @@ fn upcoming_card(
         })
 }
 
+/// Opens the form that owns an upcoming payment: a one-off payment's or a
+/// subscription's, wherever the user clicked from.
+fn open_upcoming_edit(id: Uuid, is_transaction: bool) {
+    let server = crate::auth::stored_server();
+    let token = crate::auth::stored_token();
+    let currency = crate::auth::stored_currency();
+    crate::ui::run_in_shell(move || {
+        let modal = crate::ui::modal_host();
+        spawn(async move {
+            if is_transaction {
+                let data =
+                    api::transactions_resource(server.clone(), token.clone(), currency.clone());
+                let found = data.get().and_then(|snapshot| {
+                    snapshot
+                        .transactions
+                        .into_iter()
+                        .find(|transaction| transaction.id == id)
+                });
+                if let Some(transaction) = found {
+                    crate::transactions::open_edit_dialog(
+                        data,
+                        transaction,
+                        signal(server),
+                        signal(token),
+                        currency,
+                        modal,
+                    );
+                }
+            } else {
+                let data = api::subscriptions_resource(server.clone(), token.clone(), currency);
+                let found = data.get().and_then(|snapshot| {
+                    snapshot
+                        .subscriptions
+                        .into_iter()
+                        .find(|subscription| subscription.id == id)
+                });
+                if let Some(subscription) = found {
+                    crate::subscriptions::open_edit_dialog(
+                        data,
+                        subscription,
+                        signal(server),
+                        signal(token),
+                        modal,
+                    );
+                }
+            }
+        });
+    });
+}
+
 fn upcoming_row(
     payment: UpcomingPayment,
     data: Resource<DashboardData, String>,
@@ -738,6 +788,8 @@ fn upcoming_row(
     let date = short_date(payment.date);
     let days = days_text(payment.date, today);
     let is_transaction = payment.is_transaction;
+    let payment_kind = payment.kind;
+    let payment_id = payment.id;
     let logo = payment.logo_url;
     let account_id = payment.account_id;
     let category_id = payment.category_id;
@@ -769,6 +821,9 @@ fn upcoming_row(
             }
         })
         .cursor_pointer()
+        .on_press(move |_event: &nsh_core::element::PressEvent| {
+            open_upcoming_edit(payment_id, is_transaction);
+        })
         .on_mouse_enter(move |_: &MouseEvent| {
             hovered.set(Some(account_id));
             hovered_category.set(Some(category_id));
@@ -831,9 +886,9 @@ fn upcoming_row(
                                         .line_height(px(16.0))
                                         .text_color(move || theme().muted_foreground),
                                 )
-                                .when(is_transaction, |row| {
+                                .when(true, |row| {
                                     row.child(
-                                        text("ONE-TIME")
+                                        text(payment_kind.to_uppercase())
                                             .text_size(px(9.0))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(move || theme().muted_foreground)
@@ -1155,6 +1210,15 @@ fn account_row(
         .w_full()
         .px(if compact { px(20.0) } else { px(24.0) })
         .py(px(16.0))
+        .cursor_pointer()
+        .on_press(move |_event: &PressEvent| {
+            // Editing the account (or the category) from where it is shown.
+            crate::ui::request_settings(
+                crate::ui::route_signal().unwrap_or_else(|| signal(Route::Dashboard)),
+                "money",
+            );
+            crate::ui::navigate(Route::Settings);
+        })
         .bg(move || {
             if hovered.get() == Some(id) {
                 theme().primary.opacity(0.05)

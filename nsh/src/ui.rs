@@ -284,7 +284,7 @@ pub fn request_subscription_edit(id: Uuid) {
             intent.set(Some(SubscriptionIntent::Edit(id)));
         }
     });
-    navigate(Route::Subscriptions);
+    navigate(Route::Money);
 }
 
 pub fn take_subscription_intent() -> Option<SubscriptionIntent> {
@@ -469,6 +469,11 @@ pub fn persist_route(route: Route) {
     let _ = Storage::set_item(ROUTE_KEY, route.key());
     #[cfg(target_arch = "wasm32")]
     crate::web_files::set_page_hash(route.key());
+}
+
+/// The route signal the shell keeps, when there is one.
+pub fn route_signal() -> Option<Signal<Route>> {
+    ROUTE.with(|slot| *slot.borrow())
 }
 
 pub fn init_route(route: Signal<Route>) {
@@ -1171,8 +1176,6 @@ pub fn bottom_bar(route: Signal<Route>) -> impl IntoElement {
                     .child(
                         text(match item {
                             Route::Dashboard => "Home",
-                            Route::Subscriptions => "Subs",
-                            Route::Transactions => "Trans",
                             Route::Calendar => "Cal",
                             _ => item.label(),
                         })
