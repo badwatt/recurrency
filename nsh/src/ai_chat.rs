@@ -14,8 +14,7 @@ use crate::api::{self, AiMessage};
 use crate::auth::{self, AuthSession};
 use crate::components::button::{ButtonProps, button as shared_button};
 
-const WELCOME: &str =
-    "Hi, I can create, update or delete subscriptions, transactions and debts. What do you need?";
+const WELCOME: &str = "Hi, I can create, update or delete subscriptions, one-off payments and debts. What do you need?";
 
 #[derive(Clone, Debug, PartialEq)]
 struct ChatLine {

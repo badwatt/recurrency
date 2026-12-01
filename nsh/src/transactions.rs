@@ -75,7 +75,7 @@ struct TransactionGroup {
     items: Vec<Transaction>,
 }
 
-const TITLE: &str = "Transactions";
+const TITLE: &str = "One-off payments";
 const SUBTITLE: &str = "Track your one-time expenses";
 
 pub fn transactions(
@@ -296,7 +296,7 @@ fn header(on_add: impl Fn() + 'static, compact: Signal<bool>) -> impl IntoElemen
             .items_center()
             .gap(px(8.0))
             .child(shared_button(
-                ButtonProps::new("Add Transaction")
+                ButtonProps::new("Add one-off payment")
                     .icon(crate::components::icons::Lucide::Plus)
                     .min_width(155.0)
                     .on_press(on_add),
@@ -524,9 +524,9 @@ fn form(
     };
 
     let title = if editing.get().is_some() {
-        "Edit Transaction"
+        "Edit one-off payment"
     } else {
-        "Add Transaction"
+        "Add one-off payment"
     };
     let title_element = crate::components::money_title::money_title(
         if editing.get().is_some() {
@@ -871,10 +871,10 @@ fn content(
     when(empty, move || {
         empty_state(
             crate::components::icons::Lucide::ArrowLeftRight,
-            "No transactions yet",
+            "No one-off payments yet",
             "Add your first one-time expense",
             shared_button(
-                ButtonProps::new("Add Transaction")
+                ButtonProps::new("Add one-off payment")
                     .icon(crate::components::icons::Lucide::Plus)
                     .min_width(113.0)
                     .on_press(move || crate::ui::create_transaction(None)),
@@ -936,7 +936,7 @@ fn group_card(
     selection_mode: Signal<bool>,
     selected: Signal<Vec<Uuid>>,
 ) -> impl IntoElement {
-    let count = ui::count_label(group.items.len(), "transaction", "transactions");
+    let count = ui::count_label(group.items.len(), "one-off payment", "one-off payments");
     let total = format_currency(group.total, &currency);
     let list_items = group.items.clone();
     let grid_items = group.items.clone();
@@ -1450,7 +1450,7 @@ fn bulk_bar(
                 let delete = delete.clone();
                 crate::components::dialog::dialog(
                     crate::components::dialog::DialogProps::new(
-                        format!("Delete {} transactions?", count()),
+                        format!("Delete {} one-off payments?", count()),
                         "This cannot be undone.",
                         move || modal.close(),
                     )
@@ -1635,7 +1635,7 @@ fn transaction_actions(
         spawn(async move {
             match api::delete_transaction(server_value, token_value, id).await {
                 Ok(()) => {
-                    crate::components::toast::success("Transaction deleted.");
+                    crate::components::toast::success("One-off payment deleted.");
                     data.refetch();
                     crate::ui::bump_data();
                 }
@@ -1678,7 +1678,7 @@ fn transaction_actions(
         move || {
             let delete = delete.clone();
             confirm_row(ConfirmProps::new(
-                "Delete this transaction?",
+                "Delete this one-off payment?",
                 "Delete",
                 move || delete(),
                 move || actions.delete_confirm.set(None),
@@ -1700,13 +1700,13 @@ fn transaction_actions(
             ))
             .child(ui::row_icon_button_labeled(
                 crate::components::icons::Lucide::Pencil,
-                "Edit transaction",
+                "Edit one-off payment",
                 false,
                 edit,
             ))
             .child(ui::row_icon_button_labeled(
                 crate::components::icons::Lucide::Trash,
-                "Delete transaction",
+                "Delete one-off payment",
                 true,
                 move || {
                     confirm.set(Some(id));
@@ -1829,7 +1829,7 @@ fn loading_card() -> AnyElement {
     ui::surface()
         .p(px(28.0))
         .child(
-            text("Loading transactions…")
+            text("Loading one-off payments…")
                 .text_size(px(14.0))
                 .text_color(move || theme().muted_foreground),
         )
@@ -1842,7 +1842,7 @@ fn error_card(message: &str, data: Resource<TransactionsData, String>) -> AnyEle
         .p(px(24.0))
         .gap(px(12.0))
         .child(
-            text("Transactions could not be loaded.")
+            text("One-off payments could not be loaded.")
                 .text_size(px(15.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(move || theme().foreground),
@@ -1990,7 +1990,7 @@ mod tests {
     #[test]
     fn empty_transactions_reuse_the_shared_empty_state() {
         let source = include_str!("transactions.rs");
-        assert!(source.contains("No transactions yet"));
+        assert!(source.contains("No one-off payments yet"));
         assert!(source.contains("empty_state("));
         assert!(source.contains("let has_items"));
     }

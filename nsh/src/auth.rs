@@ -165,10 +165,17 @@ pub async fn restore_session() -> Session {
             user,
             requires_verification: false,
         }),
-        Ok(_) | Err(_) => {
+        // Only a server that says the token is no good ends the session: a
+        // reload while it restarts, or a lost connection, must not.
+        Ok(response) if matches!(response.status(), 401 | 403) => {
             clear_session();
             Session::SignedOut
         }
+        _ => Session::SignedIn(AuthSession {
+            token,
+            user,
+            requires_verification: false,
+        }),
     }
 }
 

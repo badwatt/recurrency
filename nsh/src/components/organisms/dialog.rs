@@ -43,6 +43,8 @@ impl DialogHost {
 
     pub fn open(&self, build: impl Fn() -> AnyElement + 'static) {
         // A fresh dialog starts at the top, not where the last one was left.
+        // A re-render of an open one keeps its place instead.
+        crate::ui::reset_dialog_scroll();
         #[cfg(target_arch = "wasm32")]
         crate::web_files::clear_dialog_scroll("none");
         SLOTS.with(|slots| {
@@ -199,7 +201,6 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
     CURRENT_CLOSE.with(|slot| {
         *slot.borrow_mut() = Some(on_close.clone());
     });
-    crate::ui::reset_dialog_scroll();
     let close = on_close.clone();
     let compact = !crate::ui::room_for(width);
     let body_scroll = element_ref();

@@ -72,6 +72,43 @@ pub fn install_layout_css() {
 /// Clear the page search field when Escape is pressed. The native input owns
 /// its keys, so the browser listener edits the field and replays the input
 /// event the app already listens to.
+/// `/` or Ctrl+K puts the cursor in the money search, wherever the app is.
+pub fn install_search_shortcut() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let listener_document = document.clone();
+    let on_key =
+        Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
+            let typing = listener_document
+                .active_element()
+                .and_then(|element| element.dyn_into::<HtmlInputElement>().ok())
+                .is_some();
+            let slash = event.key() == "/" && !typing;
+            let command_k =
+                (event.ctrl_key() || event.meta_key()) && event.key().eq_ignore_ascii_case("k");
+            if !slash && !command_k {
+                return;
+            }
+            let Ok(Some(field)) =
+                listener_document.query_selector("input[placeholder^='Search money']")
+            else {
+                return;
+            };
+            let Ok(input) = field.dyn_into::<HtmlInputElement>() else {
+                return;
+            };
+            event.prevent_default();
+            let _ = input.focus();
+            input.select();
+        });
+    let _ = document.add_event_listener_with_callback("keydown", on_key.as_ref().unchecked_ref());
+    on_key.forget();
+}
+
 pub fn install_search_escape() {
     let Ok(document) = document() else { return };
     let on_key =

@@ -4,7 +4,7 @@
 use crate::Route;
 use crate::auth::AuthSession;
 use crate::components::theme_picker;
-use nsh_base::{button, theme};
+use nsh_base::{button, input, theme};
 use nsh_core::element::Owner;
 use nsh_core::prelude::*;
 use nsh_core::storage::Storage;
@@ -137,6 +137,80 @@ pub fn create_subscription(date: Option<chrono::NaiveDate>) {
             run_in_shell(move || create(date));
         }
     });
+}
+
+thread_local! {
+    /// What Money is looking for. It lives at the shell so the top bar's field
+    /// and the page share it, and so `/` or Ctrl+K can reach it from anywhere.
+    static MONEY_SEARCH: RefCell<Option<Signal<String>>> = const { RefCell::new(None) };
+}
+
+pub fn money_search() -> Signal<String> {
+    MONEY_SEARCH.with(|slot| {
+        if let Some(search) = *slot.borrow()
+            && search.try_get().is_some()
+        {
+            return search;
+        }
+        let search = run_in_shell_with(|| signal(String::new()));
+        *slot.borrow_mut() = Some(search);
+        search
+    })
+}
+
+/// The field the top bar shows and Money filters by.
+fn money_search_field() -> impl IntoElement {
+    let search = money_search();
+    view()
+        .w(px(248.0))
+        .h(px(34.0))
+        .flex_row()
+        .items_center()
+        .gap(px(8.0))
+        .px(px(11.0))
+        .rounded(px(999.0))
+        .border(px(1.0))
+        .border_color(move || theme().border)
+        .bg(move || theme().card)
+        .child(
+            nsh_icon::icon(crate::components::icons::Lucide::Search)
+                .size(px(14.0))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(
+            input()
+                .value(search)
+                .on_change(move |next: &str| {
+                    search.set(next.to_string());
+                    // Typing about money takes you to it.
+                    if !next.is_empty() && crate::ui::stored_route() != Route::Money {
+                        crate::ui::navigate(Route::Money);
+                    }
+                })
+                .placeholder("Search money")
+                .auto_fill(nsh_core::element::AutoFill::Off)
+                .h(px(30.0))
+                .flex_grow(1.0)
+                .basis(px(0.0))
+                .min_w(px(0.0))
+                .bg(move || theme().card.opacity(0.0))
+                .text_size(px(13.0))
+                .text_color(move || theme().foreground),
+        )
+        .child(
+            // The keyboard shortcut, as a quiet hint.
+            view()
+                .px(px(5.0))
+                .py(px(1.0))
+                .rounded(px(4.0))
+                .border(px(1.0))
+                .border_color(move || theme().border.opacity(0.7))
+                .child(
+                    text("/")
+                        .text_size(px(10.0))
+                        .text_color(move || theme().muted_foreground),
+                ),
+        )
 }
 
 pub fn init_selects() {
@@ -885,6 +959,15 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                     .otherwise(|| view().h(px(0.0))),
                 )
                 .child(view().flex_1())
+                .child(
+                    // The money search, beside the actions: `/` or Ctrl+K
+                    // reaches it from anywhere. A phone has no room for it.
+                    when(
+                        move || !compact.get(),
+                        move || money_search_field().into_element(),
+                    )
+                    .otherwise(|| view().h(px(0.0)).into_element()),
+                )
                 .child(
                     when(
                         move || !crate::local::enabled(),

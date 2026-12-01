@@ -22,6 +22,8 @@ pub fn page_header(
         .child(
             view()
                 .min_w(px(0.0))
+                .flex_grow(1.0)
+                .basis(px(0.0))
                 .mt(px(-10.0))
                 .pb(px(10.0))
                 .flex_col()
@@ -37,6 +39,7 @@ pub fn page_header(
                 )
                 .child(
                     text(subtitle)
+                        .w_full()
                         .text_size(px(16.0))
                         .line_height(px(24.0))
                         .text_color(move || theme().muted_foreground),

@@ -14,7 +14,6 @@ use crate::components::empty_state::empty_state;
 use crate::components::entity_icon::entity_icon_colored;
 use crate::components::logo_wash::logo_wash;
 use crate::components::page_header::page_header;
-use crate::components::search_input::search_input;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::format::format_date;
 use crate::ui;
@@ -244,7 +243,8 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
     let transactions = api::transactions_resource(server.clone(), token.clone(), currency.clone());
     let debts = api::debts_resource(server.clone(), token.clone(), currency.clone());
     let filter = signal(Filter::All);
-    let search = signal(String::new());
+    // The top bar's field owns it, so `/` and Ctrl+K work from any screen.
+    let search = crate::ui::money_search();
     let list_view = signal(crate::view_state::money_list());
     effect(move || crate::view_state::save_money_list(list_view.get()));
     let sort_field = signal(crate::view_state::money_sort_field());
@@ -807,7 +807,7 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                 .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
-                .child(search_input(search, "Search money"))
+                .child(view().flex_grow(1.0).basis(px(0.0)))
                 .child(crate::components::button::icon_button_when(
                     crate::components::icons::Lucide::SquareDashed,
                     "Select items",

@@ -1519,7 +1519,7 @@ fn data_card(
     let file_detail = if admin {
         "Every table, including users, accounts and server settings"
     } else {
-        "Accounts, subscriptions, transactions and debts"
+        "Accounts, subscriptions, one-off payments and debts"
     };
     let note = if admin {
         "Keep it private; it contains every server table."
@@ -1529,7 +1529,7 @@ fn data_card(
     let warning = if admin {
         "All current users, financial data and server settings will be replaced."
     } else {
-        "This replaces your current accounts, categories, subscriptions, transactions and debts."
+        "This replaces your current accounts, categories, subscriptions, one-off payments and debts."
     };
     let export = {
         let server = server.clone();
@@ -2699,7 +2699,7 @@ fn ai_hero(configured: impl Fn() -> bool + 'static) -> AnyElement {
                                 .child(badge(BadgeProps::new("BYOK").tone(BadgeTone::Outline))),
                         )
                         .child(
-                            text("Connect an OpenAI-compatible model to create and change your subscriptions, transactions and debts. Choose your provider, model and how you want to dictate.")
+                            text("Connect an OpenAI-compatible model to create and change your subscriptions, one-off payments and debts. Choose your provider, model and how you want to dictate.")
                                 .w_full()
                                 .number_of_lines(if compact { 5 } else { 3 })
                                 .max_w(if compact { px(250.0) } else { px(680.0) })
@@ -3111,7 +3111,7 @@ fn ai_card(server: String, token: String) -> impl IntoElement {
                                 .text_color(move || theme().foreground),
                         )
                         .child(
-                            text("The assistant receives a compact snapshot of your subscriptions, transactions, debts, accounts and categories. Actions run with your permissions.")
+                            text("The assistant receives a compact snapshot of your subscriptions, one-off payments, debts, accounts and categories. Actions run with your permissions.")
                                 .text_size(px(12.0))
                                 .line_height(px(16.0))
                                 .text_color(move || theme().muted_foreground),
@@ -4707,7 +4707,7 @@ fn admin_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                                                         crate::components::dialog::dialog(
                                                             crate::components::dialog::DialogProps::new(
                                                                 format!("Delete {email}?"),
-                                                                "This permanently deletes the user and all of their accounts, categories, subscriptions, transactions, debts and settings.",
+                                                                "This permanently deletes the user and all of their accounts, categories, subscriptions, one-off payments, debts and settings.",
                                                                 move || modal.close(),
                                                             )
                                                             .width(420.0)

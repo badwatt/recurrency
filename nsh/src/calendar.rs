@@ -118,6 +118,13 @@ pub fn month_group(
         .h(px(38.0))
         .p(px(2.0))
         .gap(px(4.0))
+        // A fixed width on a wide screen: the arrows stay where they are
+        // whatever the month's name is.
+        .w(if compact {
+            nsh_core::geometry::Length::Auto
+        } else {
+            nsh_core::geometry::Length::from(px(232.0))
+        })
         .flex_grow(if compact { 1.0 } else { 0.0 })
         .rounded(px(8.0))
         .border(px(1.0))
