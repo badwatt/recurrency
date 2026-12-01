@@ -4,69 +4,69 @@ use uuid::Uuid;
 
 use crate::categories::service::CategoryService;
 use crate::shared::error::{AppError, AppResult};
-use crate::transactions::models::{
-    CreateTransactionRequest, Transaction, UpdateTransactionRequest,
+use crate::one_off_payments::models::{
+    CreateOneOffPaymentRequest, OneOffPayment, UpdateOneOffPaymentRequest,
 };
 
-pub struct TransactionService;
+pub struct OneOffPaymentService;
 
-/// Transaction port, injected into `AppState` as `Arc<dyn TransactionServiceTrait>`.
+/// OneOffPayment port, injected into `AppState` as `Arc<dyn OneOffPaymentServiceTrait>`.
 #[async_trait::async_trait]
-pub trait TransactionServiceTrait: Send + Sync {
-    async fn create(&self, user_id: Uuid, req: CreateTransactionRequest) -> AppResult<Transaction>;
-    async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<Transaction>>;
-    async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<Transaction>;
+pub trait OneOffPaymentServiceTrait: Send + Sync {
+    async fn create(&self, user_id: Uuid, req: CreateOneOffPaymentRequest) -> AppResult<OneOffPayment>;
+    async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<OneOffPayment>>;
+    async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment>;
     async fn update(
         &self,
         user_id: Uuid,
         id: Uuid,
-        req: UpdateTransactionRequest,
-    ) -> AppResult<Transaction>;
+        req: UpdateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment>;
     async fn delete(&self, user_id: Uuid, id: Uuid) -> AppResult<()>;
     async fn get_by_date_range(
         &self,
         user_id: Uuid,
         from_date: NaiveDate,
         to_date: NaiveDate,
-    ) -> AppResult<Vec<Transaction>>;
+    ) -> AppResult<Vec<OneOffPayment>>;
 }
 
-/// SQLx adapter delegating to the existing, tested [`TransactionService`] functions.
-pub struct SqlxTransactionService {
+/// SQLx adapter delegating to the existing, tested [`OneOffPaymentService`] functions.
+pub struct SqlxOneOffPaymentService {
     pool: PgPool,
 }
 
-impl SqlxTransactionService {
+impl SqlxOneOffPaymentService {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
 }
 
 #[async_trait::async_trait]
-impl TransactionServiceTrait for SqlxTransactionService {
-    async fn create(&self, user_id: Uuid, req: CreateTransactionRequest) -> AppResult<Transaction> {
-        TransactionService::create(&self.pool, user_id, req).await
+impl OneOffPaymentServiceTrait for SqlxOneOffPaymentService {
+    async fn create(&self, user_id: Uuid, req: CreateOneOffPaymentRequest) -> AppResult<OneOffPayment> {
+        OneOffPaymentService::create(&self.pool, user_id, req).await
     }
 
-    async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<Transaction>> {
-        TransactionService::get_all(&self.pool, user_id).await
+    async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<OneOffPayment>> {
+        OneOffPaymentService::get_all(&self.pool, user_id).await
     }
 
-    async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<Transaction> {
-        TransactionService::get_by_id(&self.pool, user_id, id).await
+    async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment> {
+        OneOffPaymentService::get_by_id(&self.pool, user_id, id).await
     }
 
     async fn update(
         &self,
         user_id: Uuid,
         id: Uuid,
-        req: UpdateTransactionRequest,
-    ) -> AppResult<Transaction> {
-        TransactionService::update(&self.pool, user_id, id, req).await
+        req: UpdateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment> {
+        OneOffPaymentService::update(&self.pool, user_id, id, req).await
     }
 
     async fn delete(&self, user_id: Uuid, id: Uuid) -> AppResult<()> {
-        TransactionService::delete(&self.pool, user_id, id).await
+        OneOffPaymentService::delete(&self.pool, user_id, id).await
     }
 
     async fn get_by_date_range(
@@ -74,16 +74,16 @@ impl TransactionServiceTrait for SqlxTransactionService {
         user_id: Uuid,
         from_date: NaiveDate,
         to_date: NaiveDate,
-    ) -> AppResult<Vec<Transaction>> {
-        TransactionService::get_by_date_range(&self.pool, user_id, from_date, to_date).await
+    ) -> AppResult<Vec<OneOffPayment>> {
+        OneOffPaymentService::get_by_date_range(&self.pool, user_id, from_date, to_date).await
     }
 }
 
-/// Resolve updated fields from an existing transaction + update request.
+/// Resolve updated fields from an existing one_off_payment + update request.
 /// Returns tuple: (name, amount, currency, date, account_id, category_id, notes, logo_url).
 pub fn resolve_update_fields(
-    existing: &Transaction,
-    req: &UpdateTransactionRequest,
+    existing: &OneOffPayment,
+    req: &UpdateOneOffPaymentRequest,
 ) -> (
     String,
     rust_decimal::Decimal,
@@ -112,12 +112,12 @@ pub fn resolve_update_fields(
     )
 }
 
-impl TransactionService {
+impl OneOffPaymentService {
     pub async fn create(
         pool: &PgPool,
         user_id: Uuid,
-        req: CreateTransactionRequest,
-    ) -> AppResult<Transaction> {
+        req: CreateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment> {
         let account_id = if req.account_id.is_nil() {
             crate::accounts::service::AccountService::get_default(pool, user_id)
                 .await?
@@ -133,9 +133,9 @@ impl TransactionService {
             None => CategoryService::get_default(pool, user_id).await?.id,
         };
 
-        let transaction = sqlx::query_as::<_, Transaction>(
+        let one_off_payment = sqlx::query_as::<_, OneOffPayment>(
             r#"
-            INSERT INTO transactions (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at)
+            INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
             RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at
             "#,
@@ -154,41 +154,41 @@ impl TransactionService {
         .fetch_one(pool)
         .await?;
 
-        Ok(transaction)
+        Ok(one_off_payment)
     }
 
-    pub async fn get_all(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<Transaction>> {
-        let transactions = sqlx::query_as::<_, Transaction>(
+    pub async fn get_all(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<OneOffPayment>> {
+        let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
             "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at 
-             FROM transactions WHERE user_id = $1 ORDER BY date DESC",
+             FROM one_off_payments WHERE user_id = $1 ORDER BY date DESC",
         )
         .bind(user_id)
         .fetch_all(pool)
         .await?;
 
-        Ok(transactions)
+        Ok(one_off_payments)
     }
 
-    pub async fn get_by_id(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<Transaction> {
-        let transaction = sqlx::query_as::<_, Transaction>(
+    pub async fn get_by_id(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment> {
+        let one_off_payment = sqlx::query_as::<_, OneOffPayment>(
             "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at 
-             FROM transactions WHERE id = $1 AND user_id = $2",
+             FROM one_off_payments WHERE id = $1 AND user_id = $2",
         )
         .bind(id)
         .bind(user_id)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(|| AppError::NotFound("Transaction not found".to_string()))?;
+        .ok_or_else(|| AppError::NotFound("OneOffPayment not found".to_string()))?;
 
-        Ok(transaction)
+        Ok(one_off_payment)
     }
 
     pub async fn update(
         pool: &PgPool,
         user_id: Uuid,
         id: Uuid,
-        req: UpdateTransactionRequest,
-    ) -> AppResult<Transaction> {
+        req: UpdateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment> {
         let existing = Self::get_by_id(pool, user_id, id).await?;
 
         // Foreign keys do not enforce ownership; reject foreign account/category ids.
@@ -202,9 +202,9 @@ impl TransactionService {
         let (name, amount, currency, date, account_id, category_id, notes, logo_url) =
             resolve_update_fields(&existing, &req);
 
-        let transaction = sqlx::query_as::<_, Transaction>(
+        let one_off_payment = sqlx::query_as::<_, OneOffPayment>(
             r#"
-            UPDATE transactions 
+            UPDATE one_off_payments 
             SET name = $1, amount = $2, currency = $3, date = $4, account_id = $5, category_id = $6, notes = $7, logo_url = $8, updated_at = $9
             WHERE id = $10 AND user_id = $11
             RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at
@@ -224,7 +224,7 @@ impl TransactionService {
         .fetch_one(pool)
         .await?;
 
-        Ok(transaction)
+        Ok(one_off_payment)
     }
 
     pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<()> {
@@ -236,17 +236,17 @@ impl TransactionService {
             crate::debts::service::DebtService::reverse_payment_for_transaction(pool, user_id, id)
                 .await
         {
-            tracing::warn!(%error, "could not reverse the debt payment of a deleted transaction");
+            tracing::warn!(%error, "could not reverse the debt payment of a deleted one_off_payment");
         }
 
-        let result = sqlx::query("DELETE FROM transactions WHERE id = $1 AND user_id = $2")
+        let result = sqlx::query("DELETE FROM one_off_payments WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
             .execute(pool)
             .await?;
 
         if result.rows_affected() == 0 {
-            return Err(AppError::NotFound("Transaction not found".to_string()));
+            return Err(AppError::NotFound("OneOffPayment not found".to_string()));
         }
 
         Ok(())
@@ -257,11 +257,11 @@ impl TransactionService {
         user_id: Uuid,
         from_date: NaiveDate,
         to_date: NaiveDate,
-    ) -> AppResult<Vec<Transaction>> {
-        let transactions = sqlx::query_as::<_, Transaction>(
+    ) -> AppResult<Vec<OneOffPayment>> {
+        let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
             r#"
             SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at 
-            FROM transactions 
+            FROM one_off_payments 
             WHERE user_id = $1 AND date >= $2 AND date <= $3
             ORDER BY date DESC
             "#,
@@ -272,7 +272,7 @@ impl TransactionService {
         .fetch_all(pool)
         .await?;
 
-        Ok(transactions)
+        Ok(one_off_payments)
     }
 }
 
@@ -285,8 +285,8 @@ mod tests {
         amount: rust_decimal::Decimal,
         date: NaiveDate,
         notes: Option<&str>,
-        logo_url: Option<&str>,) -> Transaction {
-        Transaction {
+        logo_url: Option<&str>,) -> OneOffPayment {
+        OneOffPayment {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -307,8 +307,8 @@ mod tests {
         currency: Option<&str>,
         date: Option<NaiveDate>,
         notes: Option<&str>,
-        logo_url: Option<&str>,) -> UpdateTransactionRequest {
-        UpdateTransactionRequest {
+        logo_url: Option<&str>,) -> UpdateOneOffPaymentRequest {
+        UpdateOneOffPaymentRequest {
             name: name.map(String::from),
             amount,
             currency: currency.map(String::from),
@@ -393,7 +393,7 @@ mod tests {
             Some("keep notes"),
             Some("http://logo.png"),
         );
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             name: Some("Changed".to_string()),
             amount: None,
             currency: None,
@@ -470,7 +470,7 @@ mod tests {
     #[test]
     fn resolve_update_preserves_category_id() {
         let cat_id = Uuid::new_v4();
-        let existing = Transaction {
+        let existing = OneOffPayment {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -497,7 +497,7 @@ mod tests {
             None,
             None,
         ); // 19.99
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             account_id: None,
             name: None,
             amount: Some(rust_decimal::Decimal::new(2999, 2)),
@@ -525,11 +525,11 @@ mod tests {
         assert_eq!(name, "Café Premium 日本語");
     }
 
-    // ── TransactionService struct ──
+    // ── OneOffPaymentService struct ──
 
     #[test]
-    fn transaction_service_struct_reference() {
-        let _ = TransactionService;
+    fn one_off_payment_service_struct_reference() {
+        let _ = OneOffPaymentService;
     }
 
     // ── resolve_update_fields edge cases ──
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn resolve_update_category_only() {
         let cat_id = Uuid::new_v4();
-        let existing = Transaction {
+        let existing = OneOffPayment {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -620,7 +620,7 @@ mod tests {
             logo_url: None,created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             account_id: None,
             name: None,
             amount: None,
@@ -656,7 +656,7 @@ mod tests {
             None,
             None,
         );
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             name: None,
             amount: Some(rust_decimal::Decimal::new(50, 3)),
             currency: None,
@@ -797,7 +797,7 @@ mod tests {
             Some("n"),
             Some("http://x.png"),
         );
-        let r = UpdateTransactionRequest {
+        let r = UpdateOneOffPaymentRequest {
             name: None,
             amount: None,
             currency: None,
@@ -824,6 +824,6 @@ mod tests {
     }
     #[test]
     fn txn_svc() {
-        let _ = TransactionService;
+        let _ = OneOffPaymentService;
     }
 }

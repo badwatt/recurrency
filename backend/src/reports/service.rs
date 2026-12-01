@@ -119,7 +119,7 @@ pub(crate) fn calculate_percentage(total: Decimal, overall_total: Decimal) -> f6
     }
 }
 
-/// Combine subscription and transaction category totals into a breakdown.
+/// Combine subscription and one_off_payment category totals into a breakdown.
 pub(crate) fn combine_category_totals(
     subs_by_cat: Vec<(Option<String>, String, Decimal)>,
     txns_by_cat: Vec<(Option<String>, String, Decimal)>,
@@ -214,10 +214,10 @@ impl ReportService {
         }
         let _ = (from_date, to_date);
 
-        let transaction_rows: Vec<(Decimal, String)> = sqlx::query_as(
+        let one_off_payment_rows: Vec<(Decimal, String)> = sqlx::query_as(
             r#"
             SELECT amount, currency
-            FROM transactions
+            FROM one_off_payments
             WHERE user_id = $1 AND date >= $2 AND date <= $3
             "#,
         )
@@ -226,8 +226,8 @@ impl ReportService {
         .bind(to_date)
         .fetch_all(pool)
         .await?;
-        let transactions_count = i64::try_from(transaction_rows.len()).unwrap_or(0);
-        let transactions_total: Decimal = transaction_rows
+        let one_off_payments_count = i64::try_from(one_off_payment_rows.len()).unwrap_or(0);
+        let one_off_payments_total: Decimal = one_off_payment_rows
             .into_iter()
             .map(|(amount, currency)| convert(amount, &currency, &base, &rates))
             .sum();
@@ -236,10 +236,10 @@ impl ReportService {
             year,
             month,
             subscriptions_total,
-            transactions_total,
-            overall_total: subscriptions_total + transactions_total,
+            one_off_payments_total,
+            overall_total: subscriptions_total + one_off_payments_total,
             subscriptions_count,
-            transactions_count,
+            one_off_payments_count,
         })
     }
 
@@ -298,11 +298,11 @@ impl ReportService {
             .map(|(name, (id, total))| (id, name, total))
             .collect();
 
-        // Get transactions by category and convert each row before aggregating.
+        // Get one_off_payments by category and convert each row before aggregating.
         let txn_rows: Vec<(Option<String>, String, Decimal, String)> = sqlx::query_as(
             r#"
             SELECT c.id::text, COALESCE(c.name, 'Uncategorized'), t.amount, t.currency
-            FROM transactions t
+            FROM one_off_payments t
             LEFT JOIN categories c ON t.category_id = c.id AND c.user_id = t.user_id
             WHERE t.user_id = $1 AND t.date >= $2 AND t.date <= $3
             "#,
@@ -377,7 +377,7 @@ impl ReportService {
             SELECT EXTRACT(YEAR FROM date)::int AS year,
                    EXTRACT(MONTH FROM date)::int AS month,
                    amount, currency
-            FROM transactions
+            FROM one_off_payments
             WHERE user_id = $1 AND date >= $2 AND date <= $3
             "#,
         )
@@ -387,10 +387,10 @@ impl ReportService {
         .fetch_all(pool)
         .await?;
 
-        let mut transaction_totals: HashMap<(i32, u32), Decimal> = HashMap::new();
+        let mut one_off_payment_totals: HashMap<(i32, u32), Decimal> = HashMap::new();
         for (year, month, amount, currency) in by_month {
             if let Ok(month) = u32::try_from(month) {
-                *transaction_totals.entry((year, month)).or_default() +=
+                *one_off_payment_totals.entry((year, month)).or_default() +=
                     convert(amount, &currency, &base, &rates);
             }
         }
@@ -418,7 +418,7 @@ impl ReportService {
                 SpendingTrend {
                     period: format!("{}/{:02}", month, year % 100),
                     total: subscription_total
-                        + transaction_totals
+                        + one_off_payment_totals
                             .get(&(year, month))
                             .copied()
                             .unwrap_or(Decimal::ZERO),
@@ -757,10 +757,10 @@ mod tests {
             year: 2024,
             month: 6,
             subscriptions_total: sub_total,
-            transactions_total: txn_total,
+            one_off_payments_total: txn_total,
             overall_total: sub_total + txn_total,
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         assert_eq!(summary.overall_total, dec("700"));
     }

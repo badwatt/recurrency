@@ -234,6 +234,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let auth_signal = signal(auth);
     let compact = ui::compact_signal();
     ui::init_selects();
+    ui::init_search();
     let modal = ui::modal_host();
     ui::init_modal_host(modal);
     effect(move || {
@@ -266,14 +267,8 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     });
     let create_intent = signal(None::<Route>);
     // A resize redraws every screen at the width the page now has, as a
-    // reload would — dialogs included. The surface's own size is the signal
-    // to wait on: the web host updates it when the window changes.
-    effect(move || {
-        let width = window().width.0;
-        if width > 0.0 {
-            ui::sync_viewport(width);
-        }
-    });
+    // reload would — dialogs included. The page's resize listener presses the
+    // node below, so the update runs inside the reactive runtime.
     let _ = ui::viewport_epoch().get();
     let data_key = signal(0_u64);
     effect(move || data_key.set(ui::data_revision()));
@@ -298,6 +293,18 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
         .bg(move || theme().background)
         .font_family(theme::SANS)
         .text_color(move || theme().foreground)
+        .child(
+            // Invisible: the page presses it when the window changes size.
+            view()
+                .test_id("nsh-viewport-sync")
+                .h(px(0.0))
+                .w(px(0.0))
+                .on_press(move || {
+                    if let Some(width) = ui::page_width() {
+                        ui::sync_viewport(width);
+                    }
+                }),
+        )
         .child(ui::top_bar(route, auth_signal.get(), compact))
         .child(update_banner::update_banner())
         .child(

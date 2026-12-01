@@ -29,7 +29,7 @@ pub struct SummarySubscription {
 }
 
 #[derive(Debug, Clone)]
-pub struct SummaryTransaction {
+pub struct SummaryOneOffPayment {
     pub account_id: Uuid,
     pub amount: Decimal,
     pub currency: String,
@@ -57,7 +57,7 @@ pub fn monthly_equivalent(amount: Decimal, frequency: &str) -> Decimal {
 pub fn build_account_summaries(
     accounts: &[SummaryAccount],
     subscriptions: &[SummarySubscription],
-    transactions: &[SummaryTransaction],
+    one_off_payments: &[SummaryOneOffPayment],
     today: NaiveDate,
     rates: &RatesResponse,
 ) -> Vec<AccountSummary> {
@@ -101,17 +101,17 @@ pub fn build_account_summaries(
         }
     }
 
-    for transaction in transactions.iter().filter(|item| {
+    for one_off_payment in one_off_payments.iter().filter(|item| {
         item.date.year() == today.year() && item.date.month() == today.month()
     }) {
-        let entry = plan.entry(transaction.account_id).or_insert_with(|| AccountSummary {
+        let entry = plan.entry(one_off_payment.account_id).or_insert_with(|| AccountSummary {
             name: "No account".to_string(),
             budget: Decimal::ZERO,
             pending: Decimal::ZERO,
         });
-        let amount = convert(transaction.amount, &transaction.currency, &rates.base, rates);
+        let amount = convert(one_off_payment.amount, &one_off_payment.currency, &rates.base, rates);
         entry.budget += amount;
-        if transaction.date > today {
+        if one_off_payment.date > today {
             entry.pending += amount;
         }
     }
@@ -132,12 +132,12 @@ pub fn total_pending(accounts: &[AccountSummary]) -> Decimal {
 pub fn build_message(
     accounts: &[SummaryAccount],
     subscriptions: &[SummarySubscription],
-    transactions: &[SummaryTransaction],
+    one_off_payments: &[SummaryOneOffPayment],
     today: NaiveDate,
     currency: &str,
     rates: &RatesResponse,
 ) -> String {
-    let plan = build_account_summaries(accounts, subscriptions, transactions, today, rates);
+    let plan = build_account_summaries(accounts, subscriptions, one_off_payments, today, rates);
     let budget = total_budget(&plan);
     let pending = total_pending(&plan);
     let month = today.format("%B %Y");
@@ -239,21 +239,21 @@ mod tests {
                 is_active: true,
             },
         ];
-        let transactions = vec![
-            SummaryTransaction {
+        let one_off_payments = vec![
+            SummaryOneOffPayment {
                 account_id,
                 amount: Decimal::from(7),
                 currency: "EUR".to_string(),
                 date: NaiveDate::from_ymd_opt(2026, 11, 10).unwrap(),
             },
-            SummaryTransaction {
+            SummaryOneOffPayment {
                 account_id,
                 amount: Decimal::from(3),
                 currency: "EUR".to_string(),
                 date: NaiveDate::from_ymd_opt(2026, 11, 20).unwrap(),
             },
         ];
-        let summaries = build_account_summaries(&accounts, &subscriptions, &transactions, today, &test_rates());
+        let summaries = build_account_summaries(&accounts, &subscriptions, &one_off_payments, today, &test_rates());
         assert_eq!(summaries[0].budget, Decimal::from(35));
         assert_eq!(summaries[0].pending, Decimal::from(18));
         assert_eq!(total_budget(&summaries), Decimal::from(35));

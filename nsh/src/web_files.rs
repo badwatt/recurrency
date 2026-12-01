@@ -284,10 +284,39 @@ pub fn clear_dialog_scroll(id: &str) {
     }
 }
 
-/// A browser resize redraws the app at its new width, without a reload. The
-/// shell watches the surface's own size, so nothing is needed here.
+/// A browser resize redraws the app at its new width, without a reload: the
+/// listener presses a hidden node in the shell, so the update runs inside the
+/// reactive runtime instead of writing signals from JavaScript.
 #[cfg(target_arch = "wasm32")]
-pub fn install_resize_bridge() {}
+pub fn install_resize_bridge() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let on_resize = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return;
+        };
+        let Ok(Some(node)) = document.query_selector("[data-testid='nsh-viewport-sync']") else {
+            return;
+        };
+        let init = web_sys::PointerEventInit::new();
+        init.set_bubbles(true);
+        init.set_cancelable(true);
+        init.set_composed(true);
+        init.set_pointer_id(1);
+        init.set_pointer_type("mouse");
+        init.set_is_primary(true);
+        for kind in ["pointerdown", "pointerup"] {
+            if let Ok(synthetic) = web_sys::PointerEvent::new_with_event_init_dict(kind, &init) {
+                let _ = node.dispatch_event(synthetic.as_ref());
+            }
+        }
+    });
+    for event in ["resize", "orientationchange"] {
+        let _ = window.add_event_listener_with_callback(event, on_resize.as_ref().unchecked_ref());
+    }
+    on_resize.forget();
+}
 
 /// Close an inline select when the pointer goes down outside its panel and
 /// field. The document listener presses the field's own hidden dismiss node,

@@ -160,7 +160,7 @@ pub fn search_open() -> Signal<bool> {
         {
             return open;
         }
-        let open = run_in_shell_with(|| signal(false));
+        let open = signal(false);
         *slot.borrow_mut() = Some(open);
         open
     })
@@ -184,26 +184,33 @@ pub fn money_search() -> Signal<String> {
         {
             return search;
         }
-        let search = run_in_shell_with(|| signal(String::new()));
+        let search = signal(String::new());
         *slot.borrow_mut() = Some(search);
         search
     })
 }
 
+/// Made once, at the shell's start, so a rebuilding bar never replaces the
+/// field's text or the flag that shows it.
+pub fn init_search() {
+    let _ = money_search();
+    let _ = search_open();
+}
+
 /// The field the top bar shows and Money filters by.
-fn money_search_field() -> impl IntoElement {
+fn money_search_field(grow: bool) -> impl IntoElement {
     let search = money_search();
-    let compact = crate::ui::compact_active();
     view()
-        // The pill keeps its width on a wide screen and takes what is left on
-        // a phone, where it only appears when asked for.
-        .w(if compact {
+        // The pill keeps its width on a wide screen and takes what is left
+        // while it stands in for the phone's bar.
+        .w(if grow {
             nsh_core::geometry::Length::Auto
         } else {
             nsh_core::geometry::Length::from(px(248.0))
         })
-        .flex_grow(if compact { 1.0 } else { 0.0 })
-        .basis(px(0.0))
+        .flex_grow(if grow { 1.0 } else { 0.0 })
+        .flex_shrink(if grow { 1.0 } else { 0.0 })
+        .basis(if grow { px(0.0) } else { px(248.0) })
         .min_w(px(0.0))
         .h(px(34.0))
         .flex_row()
@@ -285,8 +292,6 @@ pub fn viewport_epoch() -> Signal<u64> {
 /// Called from the page's resize listener and from the shell's own layout.
 pub fn sync_viewport(width: f32) {
     let previous = VIEWPORT_LAST.with(std::cell::Cell::get);
-    #[cfg(target_arch = "wasm32")]
-    web_sys::console::log_1(&format!("sync {previous} -> {width}").into());
     if (previous - width).abs() < 1.0 {
         return;
     }
@@ -840,11 +845,7 @@ pub fn close_ai_chat() {
     });
 }
 
-pub fn request_settings(_route: Signal<Route>, section: &'static str) {
-    request_settings_section(section);
-}
-
-/// The same jump, for a caller with no route signal in hand (the assistant).
+/// Jump to a settings section, for a caller with no route signal in hand.
 pub fn request_settings_section(section: &'static str) {
     SETTINGS_INTENT.with(|slot| {
         if let Some(intent) = *slot.borrow() {
@@ -974,7 +975,54 @@ pub fn set_compact(compact: bool) {
     }
 }
 
-pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> impl IntoElement {
+/// The page's own width, or the surface's when the host does not say.
+pub fn page_width() -> Option<f32> {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(width) = crate::web_files::page_width() {
+        return Some(width);
+    }
+    Some(window().width.0)
+}
+
+pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> AnyElement {
+    let open = search_open();
+    let _ = compact;
+    // Measured here, from the page, so the bar cannot wear a stale width.
+    let narrow = viewport_width() < COMPACT_BELOW;
+    // A phone with the search open shows the field and the way out, nothing
+    // else: the bar has no room for both.
+    if narrow && open.get() {
+        return view()
+            .min_h(px(57.0))
+            .pt_safe_area()
+            .w_full()
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .border_b(px(1.0))
+            .border_color(move || theme().border)
+            .bg(move || theme().background)
+            .child(
+                view()
+                    .h(px(57.0))
+                    .w_full()
+                    .max_w(px(1280.0))
+                    .flex_row()
+                    .items_center()
+                    .gap(px(8.0))
+                    .px(px(16.0))
+                    .child(money_search_field(true))
+                    .child(crate::components::button::icon_button(
+                        crate::components::icons::Lucide::X,
+                        "Close search",
+                        false,
+                        move || {
+                            let _ = open.try_set(false);
+                        },
+                    )),
+            )
+            .into_element();
+    }
     let auth_for_ai = auth.clone();
     view()
         // The status bar is not ours: the row starts below it and keeps its
@@ -1013,7 +1061,7 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                         )
                         .child(
                             when(
-                                move || !compact.get(),
+                                move || !narrow,
                                 move || {
                                     text("Recurrency")
                                         .text_size(px(16.0))
@@ -1028,7 +1076,7 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                 )
                 .child(
                     when(
-                        move || !compact.get(),
+                        move || !narrow,
                         move || {
                             view()
                                 .flex_row()
@@ -1040,41 +1088,45 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                     )
                     .otherwise(|| view().h(px(0.0))),
                 )
+                // The cluster on the right: one spacer before it, and a
+                // second one around the field so it sits halfway between the
+                // navigation and the assistant.
                 .child(view().flex_1())
                 .child(
-                    // A phone hides the field until the magnifier asks for it;
-                    // a wide screen always has it, halfway between the two.
                     when(
-                        move || !compact.get() || search_open().get(),
-                        move || money_search_field().into_element(),
+                        move || !narrow,
+                        move || money_search_field(false).into_element(),
                     )
                     .otherwise(|| view().h(px(0.0)).into_element()),
                 )
                 .child(
+                    when(move || !narrow, || view().flex_1().into_element())
+                        .otherwise(|| view().h(px(0.0)).into_element()),
+                )
+                .child(
                     when(
-                        move || compact.get(),
+                        move || narrow,
                         move || {
-                            let open = search_open();
-                            crate::components::button::icon_button(
-                                crate::components::icons::Lucide::Search,
-                                "Search",
-                                false,
-                                move || {
-                                    if open.get() {
-                                        let _ = open.try_set(false);
-                                    } else {
-                                        open_search();
-                                    }
-                                },
-                            )
-                            .into_element()
+                            // A bare magnifier, like the controls beside it.
+                            view()
+                                .cursor_pointer()
+                                .accessible(true)
+                                .items_center()
+                                .justify_center()
+                                .h(px(35.0))
+                                .w(px(35.0))
+                                .rounded(px(6.0))
+                                .on_press(open_search)
+                                .child(
+                                    nsh_icon::icon(crate::components::icons::Lucide::Search)
+                                        .size(px(19.0))
+                                        .text_color(move || theme().muted_foreground),
+                                )
+                                .into_element()
                         },
                     )
                     .otherwise(|| view().h(px(0.0)).into_element()),
                 )
-                // Equal free space on both sides keeps the field halfway
-                // between the navigation and the assistant.
-                .child(view().flex_1())
                 .child(
                     when(
                         move || !crate::local::enabled(),
@@ -1086,6 +1138,7 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                 .child(theme_action())
                 .child(avatar(route, auth)),
         )
+        .into_element()
 }
 
 /// Gap a floating menu keeps from the surface's edges.

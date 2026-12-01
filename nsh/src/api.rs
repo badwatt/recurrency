@@ -293,7 +293,7 @@ pub async fn load_dashboard(
     let api = Client::new(server.clone(), token);
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let subscriptions: Vec<Subscription> = api.get("/api/subscriptions").await?;
-    let transactions: Vec<Transaction> = api.get("/api/transactions").await?;
+    let transactions: Vec<Transaction> = api.get("/api/one-off-payments").await?;
     let debts: Vec<Debt> = api.get("/api/debts").await?;
     let categories: Vec<Category> = api.get("/api/categories").await?;
     let rates = api.rates(&currency).await;
@@ -346,7 +346,7 @@ pub async fn load_transactions(
         return Ok(value);
     }
     let api = Client::new(server.clone(), token);
-    let transactions: Vec<Transaction> = api.get("/api/transactions").await?;
+    let transactions: Vec<Transaction> = api.get("/api/one-off-payments").await?;
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let categories: Vec<Category> = api.get("/api/categories").await?;
     let rates = api.rates(&currency).await;
@@ -369,7 +369,7 @@ pub async fn create_transaction(
         return crate::local::create_transaction(request);
     }
     Client::new(server, token)
-        .post("/api/transactions", request)
+        .post("/api/one-off-payments", request)
         .await
 }
 
@@ -384,7 +384,7 @@ pub async fn update_transaction<B: Serialize>(
         return crate::local::update_entity("transactions", id, &patch);
     }
     Client::new(server, token)
-        .put(&format!("/api/transactions/{id}"), request)
+        .put(&format!("/api/one-off-payments/{id}"), request)
         .await
 }
 
@@ -402,7 +402,7 @@ pub async fn delete_transaction(
         return crate::local::delete_entity(name, id);
     }
     Client::new(server, token)
-        .delete(&format!("/api/transactions/{id}"))
+        .delete(&format!("/api/one-off-payments/{id}"))
         .await
 }
 
@@ -1322,7 +1322,7 @@ pub async fn load_calendar(
             "/api/subscriptions/calendar?year={year}&month={month}"
         ))
         .await?;
-    let transactions: Vec<Transaction> = api.get("/api/transactions").await?;
+    let transactions: Vec<Transaction> = api.get("/api/one-off-payments").await?;
     let rates = api.rates(&currency).await;
     Ok(CalendarData {
         items,

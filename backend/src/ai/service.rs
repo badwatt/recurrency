@@ -19,8 +19,8 @@ use crate::notifications::crypto::{decrypt_with_secret, encrypt_with_secret};
 use crate::shared::error::{AppError, AppResult};
 use crate::subscriptions::models::{CreateSubscriptionRequest, UpdateSubscriptionRequest};
 use crate::subscriptions::service::{SqlxSubscriptionService, SubscriptionServiceTrait};
-use crate::transactions::models::{CreateTransactionRequest, UpdateTransactionRequest};
-use crate::transactions::service::{SqlxTransactionService, TransactionServiceTrait};
+use crate::one_off_payments::models::{CreateOneOffPaymentRequest, UpdateOneOffPaymentRequest};
+use crate::one_off_payments::service::{SqlxOneOffPaymentService, OneOffPaymentServiceTrait};
 
 const JWT_SECRET_KEY: &str = "jwt_secret";
 const API_KEY_FIELD: &str = "api_key";
@@ -134,7 +134,7 @@ impl SqlxAiService {
         let subscriptions = SqlxSubscriptionService::new(self.pool.clone())
             .get_all(user_id)
             .await?;
-        let transactions = SqlxTransactionService::new(self.pool.clone())
+        let one_off_payments = SqlxOneOffPaymentService::new(self.pool.clone())
             .get_all(user_id)
             .await?;
         let debts = SqlxDebtService::new(self.pool.clone())
@@ -168,7 +168,7 @@ impl SqlxAiService {
                 "is_active": value.is_active,
                 "logo_url": value.logo_url,
             })).collect::<Vec<_>>(),
-            "transactions": transactions.into_iter().take(MAX_CONTEXT_ITEMS).map(|value| json!({
+            "one_off_payments": one_off_payments.into_iter().take(MAX_CONTEXT_ITEMS).map(|value| json!({
                 "id": value.id,
                 "name": value.name,
                 "amount": value.amount,
@@ -323,44 +323,44 @@ impl SqlxAiService {
     async fn create_transaction(&self, user_id: Uuid, data: &Value) -> AppResult<String> {
         let currency = self.user_currency(user_id).await?;
         let mut data = data.as_object().cloned().ok_or_else(|| {
-            AppError::BadRequest("Transaction data must be an object".to_string())
+            AppError::BadRequest("OneOffPayment data must be an object".to_string())
         })?;
         data.entry("currency").or_insert_with(|| json!(currency));
         attach_logo(&mut data).await;
         data.entry("date")
             .or_insert_with(|| json!(Utc::now().date_naive().to_string()));
-        let request: CreateTransactionRequest = serde_json::from_value(Value::Object(data))
-            .map_err(|error| AppError::BadRequest(format!("Invalid transaction: {error}")))?;
-        let transaction = SqlxTransactionService::new(self.pool.clone())
+        let request: CreateOneOffPaymentRequest = serde_json::from_value(Value::Object(data))
+            .map_err(|error| AppError::BadRequest(format!("Invalid one_off_payment: {error}")))?;
+        let one_off_payment = SqlxOneOffPaymentService::new(self.pool.clone())
             .create(user_id, request)
             .await?;
         Ok(format!(
-            "Created transaction {} ({})",
-            transaction.name, transaction.id
+            "Created one_off_payment {} ({})",
+            one_off_payment.name, one_off_payment.id
         ))
     }
 
     async fn update_transaction(&self, user_id: Uuid, action: &AiAction) -> AppResult<String> {
         let id = action_uuid(action)?;
         let data = resolve_update_logo(&action.data).await;
-        let request: UpdateTransactionRequest = serde_json::from_value(data).map_err(|error| {
-            AppError::BadRequest(format!("Invalid transaction update: {error}"))
+        let request: UpdateOneOffPaymentRequest = serde_json::from_value(data).map_err(|error| {
+            AppError::BadRequest(format!("Invalid one_off_payment update: {error}"))
         })?;
-        let transaction = SqlxTransactionService::new(self.pool.clone())
+        let one_off_payment = SqlxOneOffPaymentService::new(self.pool.clone())
             .update(user_id, id, request)
             .await?;
         Ok(format!(
-            "Updated transaction {} ({})",
-            transaction.name, transaction.id
+            "Updated one_off_payment {} ({})",
+            one_off_payment.name, one_off_payment.id
         ))
     }
 
     async fn delete_transaction(&self, user_id: Uuid, action: &AiAction) -> AppResult<String> {
         let id = action_uuid(action)?;
-        SqlxTransactionService::new(self.pool.clone())
+        SqlxOneOffPaymentService::new(self.pool.clone())
             .delete(user_id, id)
             .await?;
-        Ok(format!("Deleted transaction {id}"))
+        Ok(format!("Deleted one_off_payment {id}"))
     }
 
     async fn create_debt(&self, user_id: Uuid, data: &Value) -> AppResult<String> {

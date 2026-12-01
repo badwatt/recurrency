@@ -2,7 +2,7 @@
 
 use recurrency_backend::{
     accounts, admin, ai, auth, backup, categories, currency, debts, demo, logos, notifications,
-    preferences, reports, shared, subscriptions, transactions,
+    preferences, reports, shared, subscriptions, one_off_payments,
 };
 
 use axum::extract::{DefaultBodyLimit, State};
@@ -198,12 +198,32 @@ fn build_app(db_pool: sqlx::PgPool, enable_web: bool) -> Router {
         .route("/api/subscriptions/{id}", delete(subscriptions::handlers::delete))
         .route("/api/subscriptions/upcoming", get(subscriptions::handlers::upcoming))
         .route("/api/subscriptions/calendar", get(subscriptions::handlers::calendar))
-        .route("/api/transactions", post(transactions::handlers::create))
-        .route("/api/transactions", get(transactions::handlers::list))
-        .route("/api/transactions/date-range", get(transactions::handlers::by_date_range))
-        .route("/api/transactions/{id}", get(transactions::handlers::get))
-        .route("/api/transactions/{id}", put(transactions::handlers::update))
-        .route("/api/transactions/{id}", delete(transactions::handlers::delete))
+        .route("/api/one-off-payments", post(one_off_payments::handlers::create))
+        .route("/api/one-off-payments", get(one_off_payments::handlers::list))
+        .route(
+            "/api/one-off-payments/date-range",
+            get(one_off_payments::handlers::by_date_range),
+        )
+        .route("/api/one-off-payments/{id}", get(one_off_payments::handlers::get))
+        .route("/api/one-off-payments/{id}", put(one_off_payments::handlers::update))
+        .route(
+            "/api/one-off-payments/{id}",
+            delete(one_off_payments::handlers::delete),
+        )
+        // The Dioxus build still speaks the old path: the same handlers, so a
+        // client that already exists keeps working while the name changes.
+        .route("/api/transactions", post(one_off_payments::handlers::create))
+        .route("/api/transactions", get(one_off_payments::handlers::list))
+        .route(
+            "/api/transactions/date-range",
+            get(one_off_payments::handlers::by_date_range),
+        )
+        .route("/api/transactions/{id}", get(one_off_payments::handlers::get))
+        .route("/api/transactions/{id}", put(one_off_payments::handlers::update))
+        .route(
+            "/api/transactions/{id}",
+            delete(one_off_payments::handlers::delete),
+        )
         .route("/api/accounts", post(accounts::handlers::create))
         .route("/api/accounts", get(accounts::handlers::list))
         .route("/api/accounts/with-counts", get(accounts::handlers::list_with_counts))

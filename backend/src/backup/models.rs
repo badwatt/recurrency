@@ -5,7 +5,7 @@ use crate::accounts::models::Account;
 use crate::categories::models::Category;
 use crate::debts::models::{Debt, DebtPayment};
 use crate::subscriptions::models::Subscription;
-use crate::transactions::models::Transaction;
+use crate::one_off_payments::models::OneOffPayment;
 
 pub const BACKUP_FORMAT_VERSION: u32 = 1;
 
@@ -17,7 +17,9 @@ pub struct UserBackup {
     pub accounts: Vec<Account>,
     pub categories: Vec<Category>,
     pub subscriptions: Vec<Subscription>,
-    pub transactions: Vec<Transaction>,
+    // The wire keeps the name the Dioxus build and the exports already use.
+    #[serde(rename = "transactions")]
+    pub one_off_payments: Vec<OneOffPayment>,
     pub debts: Vec<Debt>,
     pub debt_payments: Vec<DebtPayment>,
 }
@@ -27,7 +29,8 @@ pub struct ImportResult {
     pub accounts: usize,
     pub categories: usize,
     pub subscriptions: usize,
-    pub transactions: usize,
+    #[serde(rename = "transactions")]
+    pub one_off_payments: usize,
     pub debts: usize,
     pub debt_payments: usize,
 }
@@ -47,7 +50,7 @@ mod tests {
             accounts: 1,
             categories: 2,
             subscriptions: 3,
-            transactions: 4,
+            one_off_payments: 4,
             debts: 5,
             debt_payments: 6,
         };

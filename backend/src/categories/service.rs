@@ -211,7 +211,7 @@ impl CategoryService {
             ));
         }
 
-        // Reassign all subscriptions and transactions from this category to the default category
+        // Reassign all subscriptions and one_off_payments from this category to the default category
         let default_category = Self::get_default(pool, user_id).await?;
 
         let mut tx = pool.begin().await?;
@@ -226,7 +226,7 @@ impl CategoryService {
         .await?;
 
         sqlx::query(
-            "UPDATE transactions SET category_id = $1 WHERE category_id = $2 AND user_id = $3",
+            "UPDATE one_off_payments SET category_id = $1 WHERE category_id = $2 AND user_id = $3",
         )
         .bind(default_category.id)
         .bind(id)
@@ -254,7 +254,7 @@ impl CategoryService {
     }
 
     /// Set a category as the default
-    /// Also reassigns all subscriptions and transactions that were using the previous default
+    /// Also reassigns all subscriptions and one_off_payments that were using the previous default
     pub async fn set_default(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<Category> {
         let category = Self::get_by_id(pool, user_id, id).await?;
         if !category.is_system {
@@ -263,7 +263,7 @@ impl CategoryService {
             ));
         }
 
-        // Use a transaction to ensure atomicity
+        // Use a one_off_payment to ensure atomicity
         let mut tx = pool.begin().await?;
 
         // Remove default flag from all categories for this user
@@ -315,8 +315,8 @@ impl CategoryService {
             .fetch_one(pool)
             .await?;
 
-            let transaction_count: (i64,) = sqlx::query_as(
-                "SELECT COUNT(*) FROM transactions WHERE category_id = $1 AND user_id = $2",
+            let one_off_payment_count: (i64,) = sqlx::query_as(
+                "SELECT COUNT(*) FROM one_off_payments WHERE category_id = $1 AND user_id = $2",
             )
             .bind(cat.id)
             .bind(user_id)
@@ -326,7 +326,7 @@ impl CategoryService {
             result.push(CategoryWithCounts {
                 category: cat.into(),
                 subscription_count: subscription_count.0,
-                transaction_count: transaction_count.0,
+                one_off_payment_count: one_off_payment_count.0,
             });
         }
 
@@ -338,7 +338,7 @@ impl CategoryService {
 pub struct CategoryWithCounts {
     pub category: crate::categories::models::CategoryResponse,
     pub subscription_count: i64,
-    pub transaction_count: i64,
+    pub one_off_payment_count: i64,
 }
 
 /// Resolve an optional JSON field against existing value.
@@ -452,10 +452,10 @@ mod tests {
         let with_counts = CategoryWithCounts {
             category: cat_response,
             subscription_count: 5,
-            transaction_count: 10,
+            one_off_payment_count: 10,
         };
         assert_eq!(with_counts.subscription_count, 5);
-        assert_eq!(with_counts.transaction_count, 10);
+        assert_eq!(with_counts.one_off_payment_count, 10);
     }
 
     // ── Business logic: is first category check ──
@@ -614,10 +614,10 @@ mod tests {
         let with_counts = CategoryWithCounts {
             category: cat_response,
             subscription_count: 0,
-            transaction_count: 0,
+            one_off_payment_count: 0,
         };
         assert_eq!(with_counts.subscription_count, 0);
-        assert_eq!(with_counts.transaction_count, 0);
+        assert_eq!(with_counts.one_off_payment_count, 0);
     }
 
     #[test]
@@ -636,17 +636,17 @@ mod tests {
         let with_counts = CategoryWithCounts {
             category: cat_response,
             subscription_count: 42,
-            transaction_count: 7,
+            one_off_payment_count: 7,
         };
         // Serialize CategoryWithCounts directly
         let json = serde_json::to_value(&with_counts).unwrap();
         assert_eq!(json["subscription_count"], 42);
-        assert_eq!(json["transaction_count"], 7);
+        assert_eq!(json["one_off_payment_count"], 7);
         assert_eq!(json["category"]["name"], "SerializeRoundtrip");
         // Deserialize back
         let rt: CategoryWithCounts = serde_json::from_value(json).unwrap();
         assert_eq!(rt.subscription_count, 42);
-        assert_eq!(rt.transaction_count, 7);
+        assert_eq!(rt.one_off_payment_count, 7);
     }
 
     #[test]
@@ -667,7 +667,7 @@ mod tests {
         let with_counts = CategoryWithCounts {
             category: cat_response,
             subscription_count: 10,
-            transaction_count: 20,
+            one_off_payment_count: 20,
         };
         assert_eq!(with_counts.category.name, "Converted");
         assert!(with_counts.category.is_default);
@@ -926,14 +926,14 @@ mod tests {
     }
 
     #[test]
-    fn delete_reassigns_transactions() {
-        // Transaction update query pattern
+    fn delete_reassigns_one_off_payments() {
+        // OneOffPayment update query pattern
         let sql =
-            "UPDATE transactions SET category_id = $1 WHERE category_id = $2 AND user_id = $3";
-        assert!(sql.contains("UPDATE transactions"));
+            "UPDATE one_off_payments SET category_id = $1 WHERE category_id = $2 AND user_id = $3";
+        assert!(sql.contains("UPDATE one_off_payments"));
     }
 
-    // ── set_default transaction pattern ──
+    // ── set_default one_off_payment pattern ──
 
     #[test]
     fn set_default_clears_old_default() {
@@ -975,9 +975,9 @@ mod tests {
     }
 
     #[test]
-    fn transaction_count_query() {
-        let sql = "SELECT COUNT(*) FROM transactions WHERE category_id = $1 AND user_id = $2";
-        assert!(sql.contains("transactions"));
+    fn one_off_payment_count_query() {
+        let sql = "SELECT COUNT(*) FROM one_off_payments WHERE category_id = $1 AND user_id = $2";
+        assert!(sql.contains("one_off_payments"));
         assert!(sql.contains("category_id"));
         assert!(sql.contains("user_id"));
     }
@@ -1125,13 +1125,13 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // ── Transaction usage in set_default ──
+    // ── OneOffPayment usage in set_default ──
 
     #[test]
-    fn transaction_begin_commit() {
-        // pool.begin() returns Transaction, commit() finalizes
-        // We verify the transaction type exists and can be created
-        // Transaction<sqlx::Postgres> is the return type of pool.begin()
+    fn one_off_payment_begin_commit() {
+        // pool.begin() returns OneOffPayment, commit() finalizes
+        // We verify the one_off_payment type exists and can be created
+        // OneOffPayment<sqlx::Postgres> is the return type of pool.begin()
         fn assert_transaction<T: Send>() {}
         assert_transaction::<()>();
     }
@@ -1154,10 +1154,10 @@ mod tests {
         let with_counts = CategoryWithCounts {
             category: cat,
             subscription_count: 0,
-            transaction_count: 0,
+            one_off_payment_count: 0,
         };
         assert_eq!(with_counts.subscription_count, 0);
-        assert_eq!(with_counts.transaction_count, 0);
+        assert_eq!(with_counts.one_off_payment_count, 0);
     }
 
     // ── resolve_optional_json_field with various types ──
@@ -1266,7 +1266,7 @@ fn category_with_counts_high_numbers() {
     let with_counts = CategoryWithCounts {
         category: cat,
         subscription_count: 9999,
-        transaction_count: 9999,
+        one_off_payment_count: 9999,
     };
     assert_eq!(with_counts.subscription_count, 9999);
 }

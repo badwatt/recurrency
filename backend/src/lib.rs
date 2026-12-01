@@ -23,4 +23,4 @@ pub mod preferences;
 pub mod reports;
 pub mod shared;
 pub mod subscriptions;
-pub mod transactions;
+pub mod one_off_payments;
