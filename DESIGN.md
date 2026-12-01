@@ -587,10 +587,10 @@ new instruction here.
   bar and the overlays cannot disagree about order.
 - **The AI assistant sits beside the privacy eye, the theme picker and the
   avatar**, in that order, right of the navigation.
-- **Money's search lives in the top bar**, between the navigation and the
-  assistant: a 248 × 34 pill with a magnifier, the placeholder `Search money`
-  and a quiet `/` hint. `/` or Ctrl+K focuses it from any screen; typing about
-  money navigates to Money. It is hidden on compact.
+- **Money's search lives in the top bar**, halfway between the navigation and
+  the assistant: a 248 × 34 pill with a magnifier, the placeholder `Search` and a
+  quiet `/` hint. `/` or Ctrl+K focuses it from any screen; typing about money
+  navigates to Money. It is hidden on compact.
 - **Android back**: the keyboard first, then whatever overlay is open, then
   Settings returns to the screen it was opened from, otherwise the first press
   asks for a second one within 3 s (*Press back again to exit*).
@@ -600,7 +600,12 @@ new instruction here.
 - **One screen for every cost**: Subscription, Budget, One-off payment and Debt
   share one list and one grid, one filter row and one sort.
 - **Filters are chips** under the header (`All · n`, `Subscriptions · n`, …) and
-  the view switch and sort sit on the right of the same row.
+  they share one control row with what acts on the list: the selection toggle,
+  the sort and the view switch sit at the right of the same line, on the same
+  gutters as the chips. A phone wraps the controls onto their own line, still
+  flush right, and the chips wrap so no type hides behind a drag.
+- **Inactive items are hidden until asked for**: an eye at the start of the
+  controls shows them, and the page always opens on what is still running.
 - **Grid breakpoints follow Tailwind**: one column, then 2 at 640 px, 3 at
   1024 px and 4 at 1280 px, measured from the page width.
 - **Cards look like the Dioxus frontend**: a 48 px logo tile on the left with the
@@ -619,13 +624,14 @@ new instruction here.
 - **Debt-linked subscriptions stay out of Money**: the debt represents them.
 - **Selection is whole-card**, never per-row checkboxes, and the cards that are
   not selected dim to 0.55.
-- **The bulk bar pins to the top of the page** and the grid scrolls under it;
-  it offers Select all, Clear, Change account, Change category, Mark active,
-  Mark inactive and Delete. Select all and Clear are 32 px rows; the X leaves
-  the selection.
-- **Bulk account and category changes open a 420 px sheet** with the list of
-  options and a Close at the bottom, under it, where the thumb lands. Cancel and
-  Close are neutral; accepting is primary.
+- **The bulk bar pins to the top of the page** and the grid scrolls under it.
+  It is a two-line card: a count badge with *selected*, `Select all`, `Clear` and
+  the way out on the first line; five tiles the thumb reaches — Account,
+  Category, Inactive, Active and a destructive Delete — on the second. Its
+  contents start on the same gutters as the chips above and the icons beside.
+- **Bulk account and category changes open the sort menu's bottom sheet on a
+  phone** — dimmed page, 18 px title with an X, 48 px rows with a chevron, a
+  Close at the bottom — and the same rows inside a dialog on a wide screen.
 - **Nothing is called a "transaction"** in the interface: the noun is *one-off
   payment* everywhere a person reads it (page, buttons, dialogs, counters, backup
   copy, assistant). API paths and table names stay as they are.
@@ -651,7 +657,8 @@ new instruction here.
 ### 15.4 Calendar
 
 - **Reports and the calendar share one navigation**: the arrows and the month
-  pill, with Today only when the shown month is not the current one.
+  pill. There is no Today button: the pill's picker already offers *This month*,
+  and one job keeps one control.
 - **The desktop month selector is 232 px wide**, so the arrows do not shift when
   the month's name changes.
 - **On a phone the pill takes the full width**, exactly as Reports draws it, and
@@ -684,7 +691,9 @@ new instruction here.
   opens, never when it redraws.
 - **Every select is the same component**, with a search box that focuses itself
   when it has one, and its options open as a panel anchored to the field, flipping
-  up when fewer than 240 px remain below.
+  up when fewer than 240 px remain below. A press outside closes it through the
+  shell — the field closes itself instead of being pressed shut, so the trigger
+  never flashes.
 - **Dropped:** native date popups — they cannot be styled, so the date picker is
   drawn by the app.
 - **Forms live in the shell's dialog**, so opening one from a menu, a card or the
@@ -756,5 +765,9 @@ new instruction here.
   the card shows.
 - **Sorting** covers date, name, amount and last modified, both ways, wherever
   the list has them.
+- **A debt's payment history can be corrected**: each entry carries a trash, a
+  confirm asks first, and deleting it gives the money back to the balance. The
+  one-off payment the *Pay* produced is linked to the entry both ways — delete
+  either one and the other goes with it, the debt owing that amount again.
 - **A new account, category or entity starts at `#6b7280`** and can take a colour
   and an icon chosen from the shared pickers.
