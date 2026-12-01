@@ -145,14 +145,9 @@ pub fn select(props: SelectProps) -> impl IntoElement {
             query.set(String::new());
         }
     });
-    // A press anywhere else closes the inline panel. Writing without reading
-    // keeps this from closing the panel the moment it opens.
-    if let Some(dismiss) = crate::ui::select_dismiss_tick() {
-        effect(move || {
-            let _ = dismiss.get();
-            let _ = inline_open.try_set(false);
-        });
-    }
+    // A press anywhere else closes the inline panel: the page's pointer
+    // listener presses this node, so the event goes through the runtime.
+    let dismiss_for_field = inline_open;
     let create_for_form = create.clone();
     let create_title_for_form = create_title.clone();
     let create_form = Rc::new(move || {
@@ -640,6 +635,17 @@ pub fn select(props: SelectProps) -> impl IntoElement {
                 },
             )
             .otherwise(|| view().h(px(0.0)).into_element()),
+        )
+        // The page presses this node when the pointer goes down outside: it
+        // closes the panel without touching the trigger.
+        .child(
+            view()
+                .test_id("nsh-select-dismiss")
+                .h(px(0.0))
+                .w(px(0.0))
+                .on_press(move || {
+                    let _ = dismiss_for_field.try_set(false);
+                }),
         )
 }
 

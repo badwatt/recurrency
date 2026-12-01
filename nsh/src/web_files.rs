@@ -284,22 +284,33 @@ pub fn clear_dialog_scroll(id: &str) {
     }
 }
 
-/// Close an inline select when the pointer goes down outside its panel and
-/// field. The document listener presses the panel's own trigger, so the toggle
-/// runs through NSH's event loop instead of writing signals from JavaScript.
-/// Bridges the page's dismissal event to the shell, so an open select closes
-/// itself instead of being pressed shut.
+/// A browser resize redraws the app at its new width, without a reload. The
+/// shell watches the surface's own size, so nothing is needed here.
 #[cfg(target_arch = "wasm32")]
-pub fn install_select_dismiss_bridge() {
-    let Ok(document) = document() else { return };
-    let on_dismiss = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
-        crate::ui::dismiss_selects();
+pub fn install_resize_bridge() {}
+
+/// Close an inline select when the pointer goes down outside its panel and
+/// field. The document listener presses the field's own hidden dismiss node,
+/// so the toggle runs through NSH's event loop instead of writing signals from
+/// JavaScript.
+/// Puts the cursor in the money search once the field is on screen.
+#[cfg(target_arch = "wasm32")]
+pub fn focus_search() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let focus = Closure::<dyn FnMut()>::new(move || {
+        if let Some(document) = web_sys::window().and_then(|window| window.document())
+            && let Ok(Some(field)) = document.query_selector("input[placeholder='Search']")
+            && let Ok(input) = field.dyn_into::<HtmlInputElement>()
+        {
+            let _ = input.focus();
+        }
     });
-    let _ = document.add_event_listener_with_callback(
-        "recurrency:dismiss-select",
-        on_dismiss.as_ref().unchecked_ref(),
-    );
-    on_dismiss.forget();
+    // After the commit that draws the field.
+    let _ = window
+        .set_timeout_with_callback_and_timeout_and_arguments_0(focus.as_ref().unchecked_ref(), 60);
+    focus.forget();
 }
 
 pub fn install_inline_select_dismiss() {

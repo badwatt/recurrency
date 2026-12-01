@@ -8,6 +8,7 @@ use uuid::Uuid;
 use crate::Route;
 use crate::api;
 use crate::auth::AuthSession;
+use crate::components::empty_state::empty_state;
 use crate::dashboard_data::{
     AccountBudget, CategoryBudget, DashboardData, UpcomingPayment, pending_ratio, total_budget,
     total_pending,
@@ -692,11 +693,21 @@ fn upcoming_card(
         )
         .when(total() == 0, |card| {
             card.child(
-                text("No upcoming payments or future transactions.")
-                    .text_size(px(14.0))
-                    .text_color(move || theme().muted_foreground)
-                    .p(px(22.0))
-                    .pt(px(8.0)),
+                view().p(px(16.0)).pb(px(8.0)).child(empty_state(
+                    crate::components::icons::Lucide::Wallet,
+                    "No money items yet",
+                    "Add a subscription, budget, one-off payment or debt.",
+                    crate::components::button::button(
+                        crate::components::button::ButtonProps::new("Add")
+                            .icon(crate::components::icons::Lucide::Plus)
+                            .on_press(move || {
+                                // The first kind a new account needs; the
+                                // rest are a choice in Money.
+                                crate::ui::request_create(crate::ui::Create::Subscription)
+                            }),
+                    )
+                    .into_element(),
+                )),
             )
         })
         .when(total() > 0, |card| {

@@ -202,6 +202,8 @@ pub fn dialog(dialog: DialogProps) -> impl IntoElement {
         *slot.borrow_mut() = Some(on_close.clone());
     });
     let close = on_close.clone();
+    // A resize must choose again between a sheet and a card.
+    let _ = crate::ui::viewport_epoch().get();
     let compact = !crate::ui::room_for(width);
     let body_scroll = element_ref();
     // A re-render (a select closing, a picker opening) rebuilds the body:

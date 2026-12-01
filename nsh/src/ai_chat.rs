@@ -89,6 +89,22 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
     };
     let transcribing = signal(false);
     let recording = signal(false);
+    // A key that is missing is a card inside the chat, with the way to fix it.
+    let configured = signal(true);
+    {
+        let server = auth::stored_server();
+        let token = auth.token.clone();
+        let configured = configured;
+        spawn(async move {
+            if let Ok(settings) = api::load_ai_settings(server, token).await {
+                configured.set(settings.enabled && settings.configured);
+            }
+        });
+    }
+    let connect: Rc<dyn Fn()> = Rc::new(move || {
+        crate::ui::request_settings_section("ai");
+        crate::ui::close_ai_chat();
+    });
     let voice = {
         let token = auth.token.clone();
         move || {
@@ -285,6 +301,52 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                         ),
                 )
                 .child(
+                    when(
+                        move || !configured.get(),
+                        {
+                            let connect = connect.clone();
+                            move || {
+                                view()
+                                    .w_full()
+                                    .m(px(16.0))
+                                    .p(px(14.0))
+                                    .rounded(px(10.0))
+                                    .border(px(1.0))
+                                    .border_color(move || theme().primary.opacity(0.4))
+                                    .bg(move || theme().primary.opacity(0.08))
+                                    .flex_col()
+                                    .gap(px(8.0))
+                                    .child(
+                                        text("Connect a model to start")
+                                            .text_size(px(13.0))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(move || theme().foreground),
+                                    )
+                                    .child(
+                                        text(
+                                            "The assistant runs on your own key: add it once and it works here, on every device.",
+                                        )
+                                        .text_size(px(11.0))
+                                        .line_height(px(16.0))
+                                        .text_color(move || theme().muted_foreground),
+                                    )
+                                    .child(
+                                        shared_button(
+                                            ButtonProps::new("Configure")
+                                                .icon(crate::components::icons::Lucide::Settings)
+                                                .on_press({
+                                                    let connect = connect.clone();
+                                                    move || connect()
+                                                }),
+                                        ),
+                                    )
+                                    .into_element()
+                            }
+                        },
+                    )
+                    .otherwise(|| view().h(px(0.0)).into_element()),
+                )
+                .child(
                     scroll()
                         .flex_1()
                         .p(px(16.0))
@@ -307,7 +369,7 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                                         .value(draft)
                                         .on_change(move |value: &str| draft.set(value.to_string()))
                                         .on_submit(move |_: &str| submit())
-                                        .placeholder("Ask for a subscription, transaction or debt…")
+                                        .placeholder("Ask for a subscription, one-off payment or debt…")
                                         .auto_fill(AutoFill::Off)
                                         .flex_grow(1.0)
                                         .h(px(38.0))

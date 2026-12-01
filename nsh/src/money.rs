@@ -249,8 +249,8 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
     effect(move || crate::view_state::save_money_list(list_view.get()));
     let sort_field = signal(crate::view_state::money_sort_field());
     let sort_desc = signal(crate::view_state::money_sort_descending());
-    // Only what is still running, unless asked otherwise.
-    let show_inactive = signal(false);
+    // What is still running, or what has stopped — never both.
+    let inactive_only = signal(false);
     effect(move || {
         crate::view_state::save_money_sort(sort_field.get(), sort_desc.get());
     });
@@ -280,7 +280,7 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
             search.get(),
             filter.get(),
             order(),
-            show_inactive.get(),
+            inactive_only.get(),
         )
     };
     let open_add = {
@@ -804,13 +804,11 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
             HEADER_ACTION_WIDTH,
         ))
         .child(
-            // One control row: the types on the left, what acts on the list on
-            // the right. A phone has no room for both, so the controls take
-            // the line under the chips, still flush right.
+            // One control row on every width: the types scroll sideways on
+            // the left, what acts on the list keeps its place on the right.
             view()
                 .w_full()
                 .flex_row()
-                .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
                 .child(
@@ -826,18 +824,9 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                                 search.get(),
                                 Filter::All,
                                 order(),
-                                show_inactive.get(),
+                                inactive_only.get(),
                             )
                         })),
-                )
-                .child(
-                    // Equal free space on a wide screen pushes the controls
-                    // to the right; a phone gives them their own line.
-                    when(
-                        move || !compact.get(),
-                        || view().flex_grow(1.0).basis(px(0.0)).into_element(),
-                    )
-                    .otherwise(|| view().h(px(0.0)).into_element()),
                 )
                 .child(
                     view()
@@ -846,22 +835,13 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                         .justify_end()
                         .gap(px(4.0))
                         .flex_shrink_0()
-                        .w(move || {
-                            if compact.get() {
-                                nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(
-                                    1.0,
-                                ))
-                            } else {
-                                nsh_core::geometry::Length::Auto
-                            }
-                        })
                         .child(crate::components::button::icon_button_when(
                             crate::components::icons::Lucide::Eye,
                             "Show inactive",
-                            move || show_inactive.get(),
+                            move || inactive_only.get(),
                             move || {
-                                if let Some(show) = show_inactive.try_get() {
-                                    let _ = show_inactive.try_set(!show);
+                                if let Some(inactive) = inactive_only.try_get() {
+                                    let _ = inactive_only.try_set(!inactive);
                                 }
                             },
                         ))
@@ -1084,6 +1064,9 @@ fn entries(
             .w_full()
             .grid()
             .grid_template_columns(move || {
+                // A resize must re-lay the tracks: the width itself is read
+                // from the page, which is not a signal.
+                let _ = crate::ui::viewport_epoch().get();
                 SharedString::from(grid_columns(crate::ui::viewport_width()))
             })
             .gap(px(16.0))
@@ -1168,10 +1151,39 @@ fn chips(filter: Signal<Filter>, items: impl Fn() -> Vec<Item> + Copy + 'static)
                 .into_element()
         },
     ));
-    // The filters wrap, so no type is ever hidden behind a drag.
+    // One row the thumb drags, as the settings tabs do, with the last pill
+    // fading out: there is more to the right.
+    let fade = |alpha: f32, width: f32| {
+        view()
+            .absolute()
+            .top(px(0.0))
+            .right(px(0.0))
+            .h(px(34.0))
+            .w(px(width))
+            .z_index(5)
+            .bg(move || theme().background.opacity(alpha))
+    };
     view()
         .w_full()
-        .child(row.w_full().flex_wrap())
+        .relative()
+        .child(
+            view()
+                .w_full()
+                .h(px(34.0))
+                .child(scroll().horizontal().w_full().h(px(34.0)).child(row)),
+        )
+        .child(fade(0.5, 10.0))
+        .child(
+            view()
+                .absolute()
+                .top(px(0.0))
+                .right(px(10.0))
+                .h(px(34.0))
+                .w(px(10.0))
+                .z_index(5)
+                .bg(move || theme().background.opacity(0.78)),
+        )
+        .child(fade(0.94, 10.0))
         .into_element()
 }
 
@@ -1320,7 +1332,7 @@ fn build_items(
     search: String,
     filter: Filter,
     order: Sort,
-    show_inactive: bool,
+    inactive_only: bool,
 ) -> Vec<Item> {
     let needle = search.trim().to_lowercase();
     let today = chrono::Local::now().date_naive();
@@ -1424,7 +1436,7 @@ fn build_items(
         }
     }
     items.retain(|item| {
-        (show_inactive || item.active)
+        item.active != inactive_only
             && filter.accepts(item.kind)
             && (needle.is_empty()
                 || item.name.to_lowercase().contains(&needle)

@@ -36,9 +36,11 @@ thread_local! {
 thread_local! {
     static SELECT_HOST: RefCell<Option<Signal<Option<u64>>>> = const { RefCell::new(None) };
     static SELECT_COUNTER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    /// Bumped when a press lands outside an open select: the field closes
-    /// itself, without a synthetic press arriving on its trigger.
-    static SELECT_DISMISS: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
+    /// Bumped when the surface changes size: every screen is measured again,
+    /// as a reload would, instead of keeping the width it was drawn at.
+    static VIEWPORT_EPOCH: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
+    /// The width the shell last answered for.
+    static VIEWPORT_LAST: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
 }
 
 thread_local! {
@@ -146,6 +148,33 @@ thread_local! {
     /// What Money is looking for. It lives at the shell so the top bar's field
     /// and the page share it, and so `/` or Ctrl+K can reach it from anywhere.
     static MONEY_SEARCH: RefCell<Option<Signal<String>>> = const { RefCell::new(None) };
+    /// Whether the search field is showing on a phone, where the bar has no
+    /// room for it until it is asked for.
+    static SEARCH_OPEN: RefCell<Option<Signal<bool>>> = const { RefCell::new(None) };
+}
+
+pub fn search_open() -> Signal<bool> {
+    SEARCH_OPEN.with(|slot| {
+        if let Some(open) = *slot.borrow()
+            && open.try_get().is_some()
+        {
+            return open;
+        }
+        let open = run_in_shell_with(|| signal(false));
+        *slot.borrow_mut() = Some(open);
+        open
+    })
+}
+
+/// The magnifier, the FAB and `/` all land here: Money's search, focused.
+pub fn open_search() {
+    let open = search_open();
+    let _ = open.try_set(true);
+    if stored_route() != Route::Money {
+        navigate(Route::Money);
+    }
+    #[cfg(target_arch = "wasm32")]
+    crate::web_files::focus_search();
 }
 
 pub fn money_search() -> Signal<String> {
@@ -164,8 +193,18 @@ pub fn money_search() -> Signal<String> {
 /// The field the top bar shows and Money filters by.
 fn money_search_field() -> impl IntoElement {
     let search = money_search();
+    let compact = crate::ui::compact_active();
     view()
-        .w(px(248.0))
+        // The pill keeps its width on a wide screen and takes what is left on
+        // a phone, where it only appears when asked for.
+        .w(if compact {
+            nsh_core::geometry::Length::Auto
+        } else {
+            nsh_core::geometry::Length::from(px(248.0))
+        })
+        .flex_grow(if compact { 1.0 } else { 0.0 })
+        .basis(px(0.0))
+        .min_w(px(0.0))
         .h(px(34.0))
         .flex_row()
         .items_center()
@@ -222,7 +261,7 @@ pub fn init_selects() {
             *slot.borrow_mut() = Some(signal(None::<u64>));
         }
     });
-    SELECT_DISMISS.with(|slot| {
+    VIEWPORT_EPOCH.with(|slot| {
         let mut slot = slot.borrow_mut();
         if slot.is_none() {
             *slot = Some(signal(0_u64));
@@ -230,14 +269,32 @@ pub fn init_selects() {
     });
 }
 
-pub fn select_dismiss_tick() -> Option<Signal<u64>> {
-    SELECT_DISMISS.with(|slot| *slot.borrow())
+/// Read by the shell so a resize redraws every screen at its new width.
+pub fn viewport_epoch() -> Signal<u64> {
+    VIEWPORT_EPOCH.with(|slot| {
+        if let Some(epoch) = *slot.borrow() {
+            return epoch;
+        }
+        let epoch = signal(0_u64);
+        *slot.borrow_mut() = Some(epoch);
+        epoch
+    })
 }
 
-/// Called from the page when a press outside an open select was seen.
-pub fn dismiss_selects() {
-    if let Some(tick) = select_dismiss_tick() {
-        tick.update(|value| *value = value.wrapping_add(1));
+/// The surface changed size: the compact flag moves and the shell redraws.
+/// Called from the page's resize listener and from the shell's own layout.
+pub fn sync_viewport(width: f32) {
+    let previous = VIEWPORT_LAST.with(std::cell::Cell::get);
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::log_1(&format!("sync {previous} -> {width}").into());
+    if (previous - width).abs() < 1.0 {
+        return;
+    }
+    VIEWPORT_LAST.with(|last| last.set(width));
+    set_compact(width < COMPACT_BELOW);
+    let epoch = viewport_epoch();
+    if let Some(current) = epoch.try_get() {
+        let _ = epoch.try_set(current.wrapping_add(1));
     }
 }
 
@@ -784,6 +841,11 @@ pub fn close_ai_chat() {
 }
 
 pub fn request_settings(_route: Signal<Route>, section: &'static str) {
+    request_settings_section(section);
+}
+
+/// The same jump, for a caller with no route signal in hand (the assistant).
+pub fn request_settings_section(section: &'static str) {
     SETTINGS_INTENT.with(|slot| {
         if let Some(intent) = *slot.borrow() {
             intent.set(Some(section.to_string()));
@@ -980,11 +1042,33 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                 )
                 .child(view().flex_1())
                 .child(
-                    // The money search, beside the actions: `/` or Ctrl+K
-                    // reaches it from anywhere. A phone has no room for it.
+                    // A phone hides the field until the magnifier asks for it;
+                    // a wide screen always has it, halfway between the two.
                     when(
-                        move || !compact.get(),
+                        move || !compact.get() || search_open().get(),
                         move || money_search_field().into_element(),
+                    )
+                    .otherwise(|| view().h(px(0.0)).into_element()),
+                )
+                .child(
+                    when(
+                        move || compact.get(),
+                        move || {
+                            let open = search_open();
+                            crate::components::button::icon_button(
+                                crate::components::icons::Lucide::Search,
+                                "Search",
+                                false,
+                                move || {
+                                    if open.get() {
+                                        let _ = open.try_set(false);
+                                    } else {
+                                        open_search();
+                                    }
+                                },
+                            )
+                            .into_element()
+                        },
                     )
                     .otherwise(|| view().h(px(0.0)).into_element()),
                 )
@@ -1040,7 +1124,7 @@ fn theme_action() -> impl IntoElement {
             }
         })
         .child(
-            nsh_icon::icon(crate::components::icons::Lucide::Palette)
+            nsh_icon::icon(crate::components::icons::Lucide::Paintbrush)
                 .size(px(19.0))
                 .text_color(move || theme().muted_foreground),
         )
@@ -1066,17 +1150,10 @@ fn ai_action(route: Signal<Route>, auth: AuthSession) -> impl IntoElement {
 
 /// Open the assistant when it is configured, otherwise jump to its settings.
 pub fn open_ai(route: Signal<Route>, auth: AuthSession) {
-    // The menu that asked closes at once: the check must outlive it.
-    run_in_shell(move || {
-        let server = crate::auth::stored_server();
-        let token = auth.token;
-        spawn(async move {
-            match crate::api::load_ai_settings(server, token).await {
-                Ok(settings) if settings.enabled && settings.configured => open_ai_chat(),
-                _ => request_settings(route, "ai"),
-            }
-        });
-    });
+    // The chat always opens, as it did before: a missing key is a card inside
+    // it, not a jump to another screen.
+    let _ = (route, auth);
+    open_ai_chat();
 }
 
 fn privacy_action() -> impl IntoElement {

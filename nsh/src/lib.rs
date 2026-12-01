@@ -127,7 +127,7 @@ pub fn App() -> impl IntoElement {
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_search_shortcut();
     #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_select_dismiss_bridge();
+    crate::web_files::install_resize_bridge();
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_inline_select_dismiss();
     #[cfg(target_arch = "wasm32")]
@@ -265,6 +265,16 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
         move |date| crate::debts::open_create_dialog(auth.clone(), modal, date)
     });
     let create_intent = signal(None::<Route>);
+    // A resize redraws every screen at the width the page now has, as a
+    // reload would — dialogs included. The surface's own size is the signal
+    // to wait on: the web host updates it when the window changes.
+    effect(move || {
+        let width = window().width.0;
+        if width > 0.0 {
+            ui::sync_viewport(width);
+        }
+    });
+    let _ = ui::viewport_epoch().get();
     let data_key = signal(0_u64);
     effect(move || data_key.set(ui::data_revision()));
     let page_scroll = element_ref();
@@ -280,7 +290,9 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
         .flex_1()
         .on_layout(
             move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
-                ui::set_compact(bounds.size.width.0 < ui::COMPACT_BELOW);
+                // A resize lands here on the desktop and in the web host: the
+                // shell answers with the new width, and every screen redraws.
+                crate::ui::sync_viewport(bounds.size.width.0);
             },
         )
         .bg(move || theme().background)
@@ -492,29 +504,34 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
             route,
             vec![
                 crate::components::fab_menu::FabAction::new(
-                    "AI assistant",
+                    "AI Assistant",
                     crate::components::icons::Lucide::Sparkles,
                     move || ui::open_ai(route, auth_signal.get()),
                 ),
                 crate::components::fab_menu::FabAction::new(
-                    "New subscription",
-                    crate::components::icons::Lucide::Receipt,
-                    move || ui::create_subscription(None),
+                    "Debt",
+                    crate::components::icons::Lucide::NotebookPen,
+                    move || ui::create_debt(None),
                 ),
                 crate::components::fab_menu::FabAction::new(
-                    "New budget",
+                    "Budget",
                     crate::components::icons::Lucide::Wallet,
                     move || ui::create_budget(None),
                 ),
                 crate::components::fab_menu::FabAction::new(
-                    "New transaction",
-                    crate::components::icons::Lucide::Wallet,
+                    "One-off Payment",
+                    crate::components::icons::Lucide::Receipt,
                     move || ui::create_transaction(None),
                 ),
                 crate::components::fab_menu::FabAction::new(
-                    "New debt",
-                    crate::components::icons::Lucide::NotebookPen,
-                    move || ui::create_debt(None),
+                    "Subscription",
+                    crate::components::icons::Lucide::Repeat,
+                    move || ui::create_subscription(None),
+                ),
+                crate::components::fab_menu::FabAction::new(
+                    "Search",
+                    crate::components::icons::Lucide::Search,
+                    move || ui::open_search(),
                 ),
             ],
         ))
