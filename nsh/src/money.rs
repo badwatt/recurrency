@@ -1026,10 +1026,14 @@ fn entries(
         },
     )
     .otherwise(move || {
+        // The tracks follow the surface's width, as the frontend's media
+        // queries do.
         view()
             .w_full()
             .grid()
-            .grid_template_columns(GRID_COLUMNS)
+            .grid_template_columns(move || {
+                SharedString::from(grid_columns(crate::ui::viewport_width()))
+            })
             .gap(px(16.0))
             .child(each(
                 move || items(),
@@ -1422,15 +1426,26 @@ fn type_badge(kind: Kind) -> AnyElement {
         .into_element()
 }
 
-/// Cards share the row (2 columns from 620, 3 from 900, 4 from 1200) instead of
-/// stacking when a fixed 360 px would not fit next to its neighbour.
+/// Cards share the row instead of stacking when a fixed width would not fit
+/// next to its neighbour.
 /// The header's action slot clips its children: the Add button needs room.
 const HEADER_ACTION_WIDTH: f32 = 120.0;
-/// Equal tracks that never go below 300 px: a row with one card left keeps
-/// the same width as the rows above it.
-const GRID_COLUMNS: &str = "repeat(auto-fill, minmax(300px, 1fr))";
-/// Cards wear the colour of the account (or the category) the item belongs to,
-/// so a tile is recognisable before reading its name.
+
+/// The grid's tracks for a container `width`, matching the frontend's
+/// breakpoints (640, 1024, 1280 points): one column on a phone, two on a
+/// tablet, then three and four.
+fn grid_columns(width: f32) -> &'static str {
+    if width >= 1280.0 {
+        "repeat(4, minmax(0, 1fr))"
+    } else if width >= 1024.0 {
+        "repeat(3, minmax(0, 1fr))"
+    } else if width >= 640.0 {
+        "repeat(2, minmax(0, 1fr))"
+    } else {
+        "minmax(0, 1fr)"
+    }
+}
+
 /// What a bulk action changes for every selected item.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BulkField {
@@ -1716,6 +1731,7 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
     let category = item.category.clone();
     let kind = item.kind;
     let is_active = item.active;
+    let progress = item.progress;
     // The strip along the top edge is the account's colour, as in the
     // frontend's cards.
     let accent = account
@@ -1883,7 +1899,28 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                             true,
                             move || money_delete(kind, item_id),
                         )),
-                ),
+                )
+                // A debt's instalments: how much of it is paid, in the grid
+                // as well as the list.
+                .when_some(progress, |column, value| {
+                    column.child(
+                        view()
+                            .w_full()
+                            .h(px(6.0))
+                            .rounded(px(999.0))
+                            .bg(move || theme().muted)
+                            .overflow_hidden()
+                            .child(
+                                view()
+                                    .h_full()
+                                    .w(nsh_core::geometry::Length::from(
+                                        nsh_core::geometry::Percentage(value),
+                                    ))
+                                    .rounded(px(999.0))
+                                    .bg(move || theme().primary),
+                            ),
+                    )
+                }),
         )
         .into_element()
 }

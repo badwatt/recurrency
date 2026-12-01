@@ -752,6 +752,16 @@ pub fn room_for(width: f32) -> bool {
     available >= width + 96.0
 }
 
+/// The surface's own width: the browser viewport on the web, the window
+/// elsewhere. Layout breakpoints read this, as a CSS media query would.
+pub fn viewport_width() -> f32 {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(width) = crate::web_files::page_width() {
+        return width;
+    }
+    window().width.0
+}
+
 pub fn compact_active() -> bool {
     // Any of the three saying "phone" wins: the shell's layout (always there
     // after the first layout), the browser viewport and the surface itself.
