@@ -51,13 +51,24 @@ pub fn page_header(
                 .mt(px(1.0))
                 .mb(px(-3.0))
                 .overflow_hidden()
+                // At least `action_width` so the buttons line up between
+                // pages, but never narrower than what they need.
+                .min_w(move || {
+                    if collapse_actions && compact.get() {
+                        nsh_core::geometry::Length::from(px(0.0))
+                    } else if compact.get() {
+                        nsh_core::geometry::Length::from(px(0.0))
+                    } else {
+                        nsh_core::geometry::Length::from(px(action_width))
+                    }
+                })
                 .w(move || {
                     if collapse_actions && compact.get() {
                         nsh_core::geometry::Length::from(px(0.0))
                     } else if compact.get() {
                         nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(1.0))
                     } else {
-                        nsh_core::geometry::Length::from(px(action_width))
+                        nsh_core::geometry::Length::Auto
                     }
                 })
                 .opacity(move || {

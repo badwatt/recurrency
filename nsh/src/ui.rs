@@ -346,9 +346,12 @@ pub fn menu_open() -> bool {
 pub fn menu_grows_from_fab() -> bool {
     let _ = MENU_VERSION.with(|slot| slot.borrow().map(|version| version.get()));
     MENU_STATE.with(|slot| {
-        slot.borrow()
-            .as_ref()
-            .is_some_and(|menu| menu.placement == MenuPlacement::BottomRight)
+        slot.borrow().as_ref().is_some_and(|menu| {
+            matches!(
+                menu.placement,
+                MenuPlacement::Above { .. } | MenuPlacement::BottomRight
+            )
+        })
     })
 }
 
