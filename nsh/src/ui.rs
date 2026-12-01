@@ -36,6 +36,9 @@ thread_local! {
 thread_local! {
     static SELECT_HOST: RefCell<Option<Signal<Option<u64>>>> = const { RefCell::new(None) };
     static SELECT_COUNTER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Bumped when a press lands outside an open select: the field closes
+    /// itself, without a synthetic press arriving on its trigger.
+    static SELECT_DISMISS: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
 }
 
 thread_local! {
@@ -187,7 +190,7 @@ fn money_search_field() -> impl IntoElement {
                         crate::ui::navigate(Route::Money);
                     }
                 })
-                .placeholder("Search money")
+                .placeholder("Search")
                 .auto_fill(nsh_core::element::AutoFill::Off)
                 .h(px(30.0))
                 .flex_grow(1.0)
@@ -219,6 +222,23 @@ pub fn init_selects() {
             *slot.borrow_mut() = Some(signal(None::<u64>));
         }
     });
+    SELECT_DISMISS.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(signal(0_u64));
+        }
+    });
+}
+
+pub fn select_dismiss_tick() -> Option<Signal<u64>> {
+    SELECT_DISMISS.with(|slot| *slot.borrow())
+}
+
+/// Called from the page when a press outside an open select was seen.
+pub fn dismiss_selects() {
+    if let Some(tick) = select_dismiss_tick() {
+        tick.update(|value| *value = value.wrapping_add(1));
+    }
 }
 
 pub fn next_select_id() -> u64 {
@@ -968,6 +988,9 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                     )
                     .otherwise(|| view().h(px(0.0)).into_element()),
                 )
+                // Equal free space on both sides keeps the field halfway
+                // between the navigation and the assistant.
+                .child(view().flex_1())
                 .child(
                     when(
                         move || !crate::local::enabled(),

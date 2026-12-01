@@ -93,8 +93,7 @@ pub fn install_search_shortcut() {
             if !slash && !command_k {
                 return;
             }
-            let Ok(Some(field)) =
-                listener_document.query_selector("input[placeholder^='Search money']")
+            let Ok(Some(field)) = listener_document.query_selector("input[placeholder='Search']")
             else {
                 return;
             };
@@ -288,6 +287,21 @@ pub fn clear_dialog_scroll(id: &str) {
 /// Close an inline select when the pointer goes down outside its panel and
 /// field. The document listener presses the panel's own trigger, so the toggle
 /// runs through NSH's event loop instead of writing signals from JavaScript.
+/// Bridges the page's dismissal event to the shell, so an open select closes
+/// itself instead of being pressed shut.
+#[cfg(target_arch = "wasm32")]
+pub fn install_select_dismiss_bridge() {
+    let Ok(document) = document() else { return };
+    let on_dismiss = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
+        crate::ui::dismiss_selects();
+    });
+    let _ = document.add_event_listener_with_callback(
+        "recurrency:dismiss-select",
+        on_dismiss.as_ref().unchecked_ref(),
+    );
+    on_dismiss.forget();
+}
+
 pub fn install_inline_select_dismiss() {
     let Ok(document) = document() else { return };
     let document_for_pointer = document.clone();
@@ -315,26 +329,19 @@ pub fn install_inline_select_dismiss() {
             else {
                 return;
             };
-            let Ok(Some(field)) = panel.closest("[data-testid='nsh-select-field']") else {
+            // An inline panel inside a field, never the one the menu host owns.
+            if panel
+                .closest("[data-testid='nsh-select-field']")
+                .ok()
+                .flatten()
+                .is_none()
+            {
                 return;
-            };
-            let Ok(Some(trigger)) = field.query_selector(".nsh-press") else {
-                return;
-            };
-            let init = web_sys::PointerEventInit::new();
-            init.set_bubbles(true);
-            init.set_cancelable(true);
-            init.set_composed(true);
-            init.set_client_x(event.client_x());
-            init.set_client_y(event.client_y());
-            init.set_pointer_id(1);
-            init.set_pointer_type("mouse");
-            init.set_is_primary(true);
-            for kind in ["pointerdown", "pointerup"] {
-                if let Ok(synthetic) = web_sys::PointerEvent::new_with_event_init_dict(kind, &init)
-                {
-                    let _ = trigger.dispatch_event(synthetic.as_ref());
-                }
+            }
+            // Ask the field to close itself: pressing its trigger for it would
+            // flash the button and rebuild the sheet for nothing.
+            if let Ok(dismiss) = web_sys::CustomEvent::new("recurrency:dismiss-select") {
+                let _ = document_for_pointer.dispatch_event(dismiss.as_ref());
             }
         });
     let _ = document

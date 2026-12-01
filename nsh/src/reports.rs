@@ -80,8 +80,8 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                     when(
                         move || compact.get(),
                         move || {
-                            // A phone: Today and Export above, the month
-                            // below them, both to the right.
+                            // A phone: Export above, the month below it,
+                            // both to the right.
                             view()
                                 .w_full()
                                 .flex_col()
@@ -94,7 +94,6 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                                         .justify_end()
                                         .items_center()
                                         .gap(px(8.0))
-                                        .child(crate::calendar::today_action(year, month, today))
                                         .child(export_menu(data, &compact_currency)),
                                 )
                                 .child(
@@ -106,15 +105,13 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                         },
                     )
                     .otherwise(move || {
-                        // One line, in reading order: Today, the month, the
-                        // export.
+                        // One line, in reading order: the month, the export.
                         view()
                             .w_full()
                             .flex_row()
                             .items_center()
                             .justify_end()
                             .gap(px(8.0))
-                            .child(crate::calendar::today_action(year, month, today))
                             .child(crate::calendar::month_group(year, month, today, false))
                             .child(export_menu(data, &wide_currency))
                             .into_element()

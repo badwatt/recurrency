@@ -145,6 +145,14 @@ pub fn select(props: SelectProps) -> impl IntoElement {
             query.set(String::new());
         }
     });
+    // A press anywhere else closes the inline panel. Writing without reading
+    // keeps this from closing the panel the moment it opens.
+    if let Some(dismiss) = crate::ui::select_dismiss_tick() {
+        effect(move || {
+            let _ = dismiss.get();
+            let _ = inline_open.try_set(false);
+        });
+    }
     let create_for_form = create.clone();
     let create_title_for_form = create_title.clone();
     let create_form = Rc::new(move || {

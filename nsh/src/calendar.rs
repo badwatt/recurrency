@@ -193,51 +193,7 @@ pub fn month_group(
         ))
 }
 
-/// Back to this month: only offered while another month is shown, and as a
-/// quiet line of text on a phone — never a second box.
-pub fn today_action(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> impl IntoElement {
-    let compact = crate::ui::compact_active();
-    when(
-        move || year.get() != today.year() || month.get() != today.month(),
-        move || {
-            let button = button()
-                .cursor_pointer()
-                .items_center()
-                .justify_center()
-                .h(px(36.0))
-                .px(px(12.0))
-                .rounded(px(8.0))
-                .on_press(move || {
-                    year.set(today.year());
-                    month.set(today.month());
-                });
-            let button = if compact {
-                button.bg(move || theme().background.opacity(0.0))
-            } else {
-                button
-                    .border(px(1.0))
-                    .border_color(move || theme().border)
-                    .bg(move || theme().background)
-            };
-            button
-                .child(
-                    text("Today")
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || {
-                            if compact {
-                                theme().primary
-                            } else {
-                                theme().foreground
-                            }
-                        }),
-                )
-                .into_element()
-        },
-    )
-    .otherwise(|| view().h(px(0.0)).into_element())
-}
-
+/// The month control a screen puts in its header: the arrows and the pill.
 pub fn navigation(
     year: Signal<i32>,
     month: Signal<u32>,
@@ -245,23 +201,14 @@ pub fn navigation(
     compact: bool,
 ) -> impl IntoElement {
     if compact {
-        // A phone: the month across the width, as Reports has it, and Today
-        // under it when another month is shown.
+        // A phone: the month across the width, as Reports has it.
         view()
             .w_full()
             .flex_col()
             .gap(px(4.0))
             .child(view().w_full().child(month_group(year, month, today, true)))
-            .child(
-                view()
-                    .w_full()
-                    .flex_row()
-                    .justify_center()
-                    .child(today_action(year, month, today)),
-            )
     } else {
-        // A wide screen: the month at the right, Today beside it when another
-        // month is shown.
+        // A wide screen: the month at the right.
         view()
             .w_full()
             .flex_row()
@@ -271,7 +218,6 @@ pub fn navigation(
             .p(px(16.0))
             .border_b(px(1.0))
             .border_color(move || theme().border)
-            .child(today_action(year, month, today))
             .child(month_group(year, month, today, false))
     }
 }

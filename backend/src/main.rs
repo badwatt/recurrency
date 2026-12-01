@@ -225,6 +225,10 @@ fn build_app(db_pool: sqlx::PgPool, enable_web: bool) -> Router {
         .route("/api/debts/{id}", delete(debts::handlers::delete))
         .route("/api/debts/{id}/payments", post(debts::handlers::record_payment))
         .route("/api/debts/{id}/payments", get(debts::handlers::payments))
+        .route(
+            "/api/debts/{id}/payments/{payment_id}",
+            delete(debts::handlers::delete_payment),
+        )
         .route("/api/reports/summary", get(reports::handlers::get_report))
         .route("/api/notifications", get(notifications::handlers::list))
         .route("/api/notifications/read-all", post(notifications::handlers::mark_all_read))

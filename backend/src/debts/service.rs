@@ -39,6 +39,12 @@ pub trait DebtServiceTrait: Send + Sync {
         req: RecordDebtPaymentRequest,
     ) -> AppResult<DebtResponse>;
     async fn payments(&self, user_id: Uuid, id: Uuid) -> AppResult<Vec<DebtPayment>>;
+    async fn delete_payment(
+        &self,
+        user_id: Uuid,
+        id: Uuid,
+        payment_id: Uuid,
+    ) -> AppResult<DebtResponse>;
 }
 
 pub struct SqlxDebtService {
@@ -83,6 +89,14 @@ impl DebtServiceTrait for SqlxDebtService {
     }
     async fn payments(&self, user_id: Uuid, id: Uuid) -> AppResult<Vec<DebtPayment>> {
         DebtService::payments(&self.pool, user_id, id).await
+    }
+    async fn delete_payment(
+        &self,
+        user_id: Uuid,
+        id: Uuid,
+        payment_id: Uuid,
+    ) -> AppResult<DebtResponse> {
+        DebtService::delete_payment(&self.pool, user_id, id, payment_id).await
     }
 }
 
@@ -557,11 +571,12 @@ impl DebtService {
             ));
         }
         let remaining = debt.remaining_amount - req.amount;
+        let payment_id = Uuid::new_v4();
         let mut tx = pool.begin().await?;
         sqlx::query(
             "INSERT INTO debt_payments (id, debt_id, user_id, amount, paid_on, note) VALUES ($1,$2,$3,$4,$5,$6)",
         )
-        .bind(Uuid::new_v4())
+        .bind(payment_id)
         .bind(id)
         .bind(user_id)
         .bind(req.amount)
@@ -583,7 +598,7 @@ impl DebtService {
         // Manual payments become normal transactions so reports see the expense.
         // Automatic debts are already represented by their linked subscription.
         if debt.debt_type == DEBT_TYPE_MANUAL {
-            let _ = TransactionService::create(
+            match TransactionService::create(
                 pool,
                 user_id,
                 CreateTransactionRequest {
@@ -594,12 +609,110 @@ impl DebtService {
                     account_id: debt.account_id,
                     category_id: Some(debt.category_id),
                     notes: req.note.clone(),
-                    logo_url: None,},
+                    logo_url: None,
+                },
             )
-            .await;
+            .await
+            {
+                // The two rows belong together: deleting either removes the
+                // other, so the link is written as soon as it exists.
+                Ok(transaction) => {
+                    if let Err(error) = sqlx::query(
+                        "UPDATE debt_payments SET transaction_id = $1 WHERE id = $2",
+                    )
+                    .bind(transaction.id)
+                    .bind(payment_id)
+                    .execute(pool)
+                    .await
+                    {
+                        tracing::warn!(%error, "could not link the debt payment to its transaction");
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "could not record the debt payment as a transaction");
+                }
+            }
         }
 
         Self::get_by_id(pool, user_id, id).await
+    }
+
+    /// Removes one entry of the history and gives its amount back to the debt.
+    /// The one-off payment it produced goes with it.
+    pub async fn delete_payment(
+        pool: &PgPool,
+        user_id: Uuid,
+        id: Uuid,
+        payment_id: Uuid,
+    ) -> AppResult<DebtResponse> {
+        let payment = sqlx::query_as::<_, (Decimal, Option<Uuid>)>(
+            "SELECT amount, transaction_id FROM debt_payments WHERE id = $1 AND debt_id = $2 AND user_id = $3",
+        )
+        .bind(payment_id)
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Payment not found".to_string()))?;
+        let (amount, transaction_id) = payment;
+
+        let mut tx = pool.begin().await?;
+        sqlx::query("DELETE FROM debt_payments WHERE id = $1")
+            .bind(payment_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = true, updated_at = NOW() WHERE id = $2 AND user_id = $3",
+        )
+        .bind(amount)
+        .bind(id)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+
+        if let Some(transaction_id) = transaction_id
+            && let Err(error) = TransactionService::delete(pool, user_id, transaction_id).await
+        {
+            // It may already be gone: the other direction did the deleting.
+            tracing::debug!(%error, "the payment's transaction was already removed");
+        }
+
+        Self::get_by_id(pool, user_id, id).await
+    }
+
+    /// The other direction: a one-off payment was deleted, so the history entry
+    /// it came from goes too and the debt owes its money again.
+    pub async fn reverse_payment_for_transaction(
+        pool: &PgPool,
+        user_id: Uuid,
+        transaction_id: Uuid,
+    ) -> AppResult<()> {
+        let payment = sqlx::query_as::<_, (Uuid, Uuid, Decimal)>(
+            "SELECT id, debt_id, amount FROM debt_payments WHERE transaction_id = $1 AND user_id = $2",
+        )
+        .bind(transaction_id)
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await?;
+        let Some((payment_id, debt_id, amount)) = payment else {
+            return Ok(());
+        };
+        let mut tx = pool.begin().await?;
+        sqlx::query("DELETE FROM debt_payments WHERE id = $1")
+            .bind(payment_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = true, updated_at = NOW() WHERE id = $2 AND user_id = $3",
+        )
+        .bind(amount)
+        .bind(debt_id)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn payments(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<Vec<DebtPayment>> {

@@ -510,6 +510,22 @@ pub async fn record_debt_payment(
         .await
 }
 
+/// Removes one entry of a debt's history; the one-off payment behind it goes
+/// with it and the debt owes that money again.
+pub async fn delete_debt_payment(
+    server: String,
+    token: String,
+    debt_id: uuid::Uuid,
+    payment_id: uuid::Uuid,
+) -> Result<(), String> {
+    if crate::local::enabled() {
+        return crate::local::delete_payment(debt_id, payment_id).map(|_| ());
+    }
+    Client::new(server, token)
+        .delete(&format!("/api/debts/{debt_id}/payments/{payment_id}"))
+        .await
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CalendarData {
     pub items: Vec<CalendarItem>,

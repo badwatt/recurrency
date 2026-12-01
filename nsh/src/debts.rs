@@ -96,6 +96,7 @@ struct DebtPayments {
     history: Signal<Vec<DebtPayment>>,
     history_loading: Signal<bool>,
     history_error: Signal<String>,
+    history_pending: Signal<Option<Uuid>>,
 }
 
 #[derive(Clone, Copy)]
@@ -162,6 +163,7 @@ pub fn debts(
     let history = signal(Vec::<DebtPayment>::new());
     let history_loading = signal(false);
     let history_error = signal(String::new());
+    let history_pending = signal(None::<Uuid>);
     let payments = DebtPayments {
         pay_id,
         amount: pay_amount,
@@ -173,6 +175,7 @@ pub fn debts(
         history,
         history_loading,
         history_error,
+        history_pending,
     };
     let form_state = DebtForm {
         open: form_open,
@@ -462,6 +465,8 @@ fn payment_form(
 fn history_panel(
     payments: DebtPayments,
     currency: String,
+    server: String,
+    token: String,
     modal: ui::ModalHost,
 ) -> impl IntoElement {
     let DebtPayments {
@@ -469,6 +474,7 @@ fn history_panel(
         history,
         history_loading,
         history_error,
+        history_pending,
         ..
     } = payments;
     crate::components::dialog::dialog(
@@ -525,42 +531,112 @@ fn history_panel(
                     |payment| payment.id,
                     move |payment, _| {
                         let payment = payment.get();
+                        let payment_id = payment.id;
                         let amount = format_currency(payment.amount, &currency);
-                        view()
-                            .w_full()
-                            .flex_row()
-                            .items_center()
-                            .justify_between()
-                            .py(px(8.0))
-                            .border_b(px(1.0))
-                            .border_color(move || theme().border)
-                            .child(
-                                view()
-                                    .flex_col()
-                                    .child(
-                                        text(format_date(payment.paid_on))
+                        let amount_for_row = amount.clone();
+                        let row_server = server.clone();
+                        let row_token = token.clone();
+                        let removed = payment.note.clone().unwrap_or_default();
+                        when(
+                            move || history_pending.get() == Some(payment_id),
+                            move || {
+                                let debt_id = history_id.get().unwrap_or_default();
+                                let row_server = row_server.clone();
+                                let row_token = row_token.clone();
+                                confirm_row(ConfirmProps::new(
+                                    "Delete this payment? The debt will owe it again.",
+                                    "Delete",
+                                    move || {
+                                        let server = row_server.clone();
+                                        let token = row_token.clone();
+                                        history_pending.set(None);
+                                        history_loading.set(true);
+                                        // Outlives the row that started it.
+                                        crate::ui::run_in_shell(move || {
+                                            spawn(async move {
+                                                match api::delete_debt_payment(
+                                                    server.clone(),
+                                                    token.clone(),
+                                                    debt_id,
+                                                    payment_id,
+                                                )
+                                                .await
+                                                {
+                                                    Ok(_) => {
+                                                        crate::ui::bump_data();
+                                                        match api::load_debt_payments(
+                                                            server, token, debt_id,
+                                                        )
+                                                        .await
+                                                        {
+                                                            Ok(list) => history.set(list),
+                                                            Err(message) => {
+                                                                history_error.set(message)
+                                                            }
+                                                        }
+                                                    }
+                                                    Err(message) => history_error.set(message),
+                                                }
+                                                history_loading.set(false);
+                                            });
+                                        });
+                                    },
+                                    move || history_pending.set(None),
+                                ))
+                                .into_element()
+                            },
+                        )
+                        .otherwise(move || {
+                            let row_amount = amount_for_row.clone();
+                            view()
+                                .w_full()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .gap(px(8.0))
+                                .py(px(8.0))
+                                .border_b(px(1.0))
+                                .border_color(move || theme().border)
+                                .child(
+                                    view()
+                                        .flex_col()
+                                        .child(
+                                            text(format_date(payment.paid_on))
+                                                .text_size(px(13.0))
+                                                .text_color(move || theme().foreground),
+                                        )
+                                        .child(
+                                            text(removed.clone())
+                                                .text_size(px(11.0))
+                                                .text_color(move || theme().muted_foreground),
+                                        ),
+                                )
+                                .child(
+                                    view()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap(px(10.0))
+                                        .child(
+                                            text(move || {
+                                                if crate::ui::privacy_active() {
+                                                    "••••".to_string()
+                                                } else {
+                                                    row_amount.clone()
+                                                }
+                                            })
                                             .text_size(px(13.0))
+                                            .font_family(design::MONO)
+                                            .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(move || theme().foreground),
-                                    )
-                                    .child(
-                                        text(payment.note.unwrap_or_default())
-                                            .text_size(px(11.0))
-                                            .text_color(move || theme().muted_foreground),
-                                    ),
-                            )
-                            .child(
-                                text(move || {
-                                    if crate::ui::privacy_active() {
-                                        "••••".to_string()
-                                    } else {
-                                        amount.clone()
-                                    }
-                                })
-                                .text_size(px(13.0))
-                                .font_family(design::MONO)
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(move || theme().foreground),
-                            )
+                                        )
+                                        .child(ui::mini_icon_button(
+                                            crate::components::icons::Lucide::Trash,
+                                            true,
+                                            move || history_pending.set(Some(payment_id)),
+                                        )),
+                                )
+                                .into_element()
+                        })
                     },
                 )))
                 .into_element(),
@@ -1714,8 +1790,17 @@ fn card_actions(
             let server_value = server.get();
             let token_value = token.get();
             let dialog_currency = history_currency.clone();
+            let panel_server = server_value.clone();
+            let panel_token = token_value.clone();
             actions.modal.open(move || {
-                history_panel(payments, dialog_currency.clone(), actions.modal).into_element()
+                history_panel(
+                    payments,
+                    dialog_currency.clone(),
+                    panel_server.clone(),
+                    panel_token.clone(),
+                    actions.modal,
+                )
+                .into_element()
             });
             spawn(async move {
                 match api::load_debt_payments(server_value, token_value, id).await {

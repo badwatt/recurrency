@@ -393,6 +393,30 @@ pub fn record_payment(
     Ok(updated)
 }
 
+pub fn delete_payment(debt_id: Uuid, payment_id: Uuid) -> Result<crate::models::Debt, String> {
+    let mut items = payments();
+    let Some(position) = items
+        .iter()
+        .position(|payment| payment.id == payment_id && payment.debt_id == debt_id)
+    else {
+        return Err("Payment not found".to_string());
+    };
+    let removed = items.remove(position);
+    save("debt_payments", &items)?;
+    let mut debts = self::debts();
+    let Some(debt) = debts.iter_mut().find(|debt| debt.id == debt_id) else {
+        return Err("Debt not found".to_string());
+    };
+    // The money is owed again: the balance goes back up, never past the total.
+    debt.remaining_amount = (debt.remaining_amount + removed.amount).min(debt.total_amount);
+    debt.paid_amount = debt.total_amount - debt.remaining_amount;
+    debt.is_active = true;
+    debt.updated_at = Some(Utc::now());
+    let updated = debt.clone();
+    save("debts", &debts)?;
+    Ok(updated)
+}
+
 pub fn today() -> chrono::NaiveDate {
     Local::now().date_naive()
 }

@@ -249,6 +249,8 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
     effect(move || crate::view_state::save_money_list(list_view.get()));
     let sort_field = signal(crate::view_state::money_sort_field());
     let sort_desc = signal(crate::view_state::money_sort_descending());
+    // Only what is still running, unless asked otherwise.
+    let show_inactive = signal(false);
     effect(move || {
         crate::view_state::save_money_sort(sort_field.get(), sort_desc.get());
     });
@@ -278,6 +280,7 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
             search.get(),
             filter.get(),
             order(),
+            show_inactive.get(),
         )
     };
     let open_add = {
@@ -801,72 +804,117 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
             HEADER_ACTION_WIDTH,
         ))
         .child(
+            // One control row: the types on the left, what acts on the list on
+            // the right. A phone has no room for both, so the controls take
+            // the line under the chips, still flush right.
             view()
                 .w_full()
                 .flex_row()
                 .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
-                .child(view().flex_grow(1.0).basis(px(0.0)))
-                .child(crate::components::button::icon_button_when(
-                    crate::components::icons::Lucide::SquareDashed,
-                    "Select items",
-                    move || bulk.get(),
-                    move || {
-                        if let Some(open) = bulk.try_get() {
-                            let _ = bulk.try_set(!open);
-                            if open {
-                                selected.set(Vec::new());
-                            }
-                        }
-                    },
-                ))
-                .child(sort_menu(
-                    sort_field,
-                    sort_desc,
-                    vec![
-                        SortOption::new("date", "Date"),
-                        SortOption::new("name", "Name"),
-                        SortOption::new("amount", "Amount"),
-                        SortOption::new("updated", "Last modified"),
-                    ],
-                ))
                 .child(
+                    view()
+                        .flex_grow(1.0)
+                        .basis(px(0.0))
+                        .min_w(px(0.0))
+                        .child(chips(filter, move || {
+                            build_items(
+                                subscriptions,
+                                transactions,
+                                debts,
+                                search.get(),
+                                Filter::All,
+                                order(),
+                                show_inactive.get(),
+                            )
+                        })),
+                )
+                .child(
+                    // Equal free space on a wide screen pushes the controls
+                    // to the right; a phone gives them their own line.
                     when(
                         move || !compact.get(),
-                        move || {
-                            view()
-                                .flex_row()
-                                .items_center()
-                                .gap(px(4.0))
-                                .child(crate::components::list_toolbar::view_toggle(
-                                    crate::components::icons::Lucide::LayoutGrid,
-                                    "Grid view",
-                                    move || !list_view.get(),
-                                    move || list_view.set(false),
-                                ))
-                                .child(crate::components::list_toolbar::view_toggle(
-                                    crate::components::icons::Lucide::List,
-                                    "List view",
-                                    move || list_view.get(),
-                                    move || list_view.set(true),
-                                ))
-                                .into_element()
-                        },
+                        || view().flex_grow(1.0).basis(px(0.0)).into_element(),
                     )
                     .otherwise(|| view().h(px(0.0)).into_element()),
+                )
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .justify_end()
+                        .gap(px(4.0))
+                        .flex_shrink_0()
+                        .w(move || {
+                            if compact.get() {
+                                nsh_core::geometry::Length::from(nsh_core::geometry::Percentage(
+                                    1.0,
+                                ))
+                            } else {
+                                nsh_core::geometry::Length::Auto
+                            }
+                        })
+                        .child(crate::components::button::icon_button_when(
+                            crate::components::icons::Lucide::Eye,
+                            "Show inactive",
+                            move || show_inactive.get(),
+                            move || {
+                                if let Some(show) = show_inactive.try_get() {
+                                    let _ = show_inactive.try_set(!show);
+                                }
+                            },
+                        ))
+                        .child(crate::components::button::icon_button_when(
+                            crate::components::icons::Lucide::SquareDashed,
+                            "Select items",
+                            move || bulk.get(),
+                            move || {
+                                if let Some(open) = bulk.try_get() {
+                                    let _ = bulk.try_set(!open);
+                                    if open {
+                                        selected.set(Vec::new());
+                                    }
+                                }
+                            },
+                        ))
+                        .child(sort_menu(
+                            sort_field,
+                            sort_desc,
+                            vec![
+                                SortOption::new("date", "Date"),
+                                SortOption::new("name", "Name"),
+                                SortOption::new("amount", "Amount"),
+                                SortOption::new("updated", "Last modified"),
+                            ],
+                        ))
+                        .child(
+                            when(
+                                move || !compact.get(),
+                                move || {
+                                    view()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap(px(4.0))
+                                        .child(crate::components::list_toolbar::view_toggle(
+                                            crate::components::icons::Lucide::LayoutGrid,
+                                            "Grid view",
+                                            move || !list_view.get(),
+                                            move || list_view.set(false),
+                                        ))
+                                        .child(crate::components::list_toolbar::view_toggle(
+                                            crate::components::icons::Lucide::List,
+                                            "List view",
+                                            move || list_view.get(),
+                                            move || list_view.set(true),
+                                        ))
+                                        .into_element()
+                                },
+                            )
+                            .otherwise(|| view().h(px(0.0)).into_element()),
+                        ),
                 ),
         )
-        .child(chips(filter, move || {
-            build_items(
-                subscriptions,
-                transactions,
-                debts,
-                search.get(),
-                Filter::All,
-                order(),
-            )
-        }))
         .child(
             when(
                 move || bulk.get(),
@@ -1076,7 +1124,6 @@ fn chips(filter: Signal<Filter>, items: impl Fn() -> Vec<Item> + Copy + 'static)
             ),
         ]
     };
-    let compact = crate::ui::compact_active();
     let row = view().flex_row().flex_shrink_0().gap(px(6.0)).child(each(
         move || counts(),
         |(value, count)| format!("{}-{}", value.label(), count),
@@ -1121,13 +1168,7 @@ fn chips(filter: Signal<Filter>, items: impl Fn() -> Vec<Item> + Copy + 'static)
                 .into_element()
         },
     ));
-    if compact {
-        // One row the thumb drags, as the settings tabs do.
-        return view()
-            .w_full()
-            .child(scroll().horizontal().w_full().h(px(34.0)).child(row))
-            .into_element();
-    }
+    // The filters wrap, so no type is ever hidden behind a drag.
     view()
         .w_full()
         .child(row.w_full().flex_wrap())
@@ -1279,6 +1320,7 @@ fn build_items(
     search: String,
     filter: Filter,
     order: Sort,
+    show_inactive: bool,
 ) -> Vec<Item> {
     let needle = search.trim().to_lowercase();
     let today = chrono::Local::now().date_naive();
@@ -1382,7 +1424,8 @@ fn build_items(
         }
     }
     items.retain(|item| {
-        filter.accepts(item.kind)
+        (show_inactive || item.active)
+            && filter.accepts(item.kind)
             && (needle.is_empty()
                 || item.name.to_lowercase().contains(&needle)
                 || item.account.name.to_lowercase().contains(&needle)
@@ -1540,12 +1583,92 @@ fn bulk_bar(
                 BulkField::Account => "Move to account",
                 BulkField::Category => "Change category",
             };
+            // Applying the choice is the same work whoever asked for it.
+            let apply: std::rc::Rc<dyn Fn(Uuid)> = {
+                let server = server.clone();
+                let token = token.clone();
+                let values = values.clone();
+                std::rc::Rc::new(move |id: Uuid| {
+                    let values = values.clone();
+                    let server = server.clone();
+                    let token = token.clone();
+                    // The request outlives the sheet it started from, or
+                    // closing it would cancel the work.
+                    crate::ui::run_in_shell(move || {
+                        spawn(async move {
+                            for (kind, item_id) in values {
+                                let patch = match field {
+                                    BulkField::Account => {
+                                        serde_json::json!({ "account_id": id })
+                                    }
+                                    BulkField::Category => {
+                                        serde_json::json!({ "category_id": id })
+                                    }
+                                };
+                                let result = match kind {
+                                    Kind::Subscription | Kind::Budget => api::update_subscription(
+                                        server.clone(),
+                                        token.clone(),
+                                        item_id,
+                                        &patch,
+                                    )
+                                    .await
+                                    .map(|_| ()),
+                                    Kind::Transaction => api::update_transaction(
+                                        server.clone(),
+                                        token.clone(),
+                                        item_id,
+                                        &patch,
+                                    )
+                                    .await
+                                    .map(|_| ()),
+                                    Kind::Debt => api::update_debt(
+                                        server.clone(),
+                                        token.clone(),
+                                        item_id,
+                                        &patch,
+                                    )
+                                    .await
+                                    .map(|_| ()),
+                                };
+                                if let Err(message) = result {
+                                    crate::components::toast::error(message);
+                                }
+                            }
+                            crate::ui::bump_data();
+                        });
+                    });
+                    selected.set(Vec::new());
+                })
+            };
+            if crate::ui::compact_active() {
+                // A phone: the same bottom sheet the sort menu uses.
+                let close: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(crate::ui::close_menu);
+                let choices = std::rc::Rc::new(
+                    rows.into_iter()
+                        .map(|(id, name)| {
+                            crate::components::molecules::option_sheet::SheetChoice::new(id, name)
+                        })
+                        .collect::<Vec<_>>(),
+                );
+                let pick: std::rc::Rc<dyn Fn(Uuid)> = std::rc::Rc::new(move |id: Uuid| {
+                    apply(id);
+                    crate::ui::close_menu();
+                });
+                crate::ui::open_menu(crate::ui::MenuPlacement::FullScreen, move || {
+                    crate::components::molecules::option_sheet::option_sheet(
+                        title,
+                        (*choices).clone(),
+                        pick.clone(),
+                        close.clone(),
+                    )
+                });
+                return;
+            }
             modal.open(move || {
                 let close = move || modal.close();
                 let rows = rows.clone();
-                let values = values.clone();
-                let server = server.clone();
-                let token = token.clone();
+                let apply = apply.clone();
                 let body = view()
                     .w_full()
                     .flex_col()
@@ -1554,79 +1677,32 @@ fn bulk_bar(
                     .children(rows.iter().map(|(id, name)| {
                         let id = *id;
                         let name = name.clone();
-                        let values = values.clone();
-                        let server = server.clone();
-                        let token = token.clone();
+                        let apply = apply.clone();
                         let close = close.clone();
                         view()
                             .w_full()
-                            .h(px(42.0))
-                            .px(px(12.0))
+                            .h(px(48.0))
+                            .px(px(14.0))
                             .flex_row()
                             .items_center()
-                            .rounded(px(8.0))
+                            .justify_between()
+                            .rounded(px(10.0))
                             .cursor_pointer()
-                            .border(px(1.0))
-                            .border_color(move || theme().border)
+                            .bg(move || theme().muted.opacity(0.25))
                             .on_press(move || {
-                                let values = values.clone();
-                                let server = server.clone();
-                                let token = token.clone();
-                                // The request outlives the dialog it started
-                                // from, or closing it would cancel the work.
-                                crate::ui::run_in_shell(move || {
-                                    spawn(async move {
-                                        for (kind, item_id) in values {
-                                            let patch = match field {
-                                                BulkField::Account => {
-                                                    serde_json::json!({ "account_id": id })
-                                                }
-                                                BulkField::Category => {
-                                                    serde_json::json!({ "category_id": id })
-                                                }
-                                            };
-                                            let result = match kind {
-                                                Kind::Subscription | Kind::Budget => {
-                                                    api::update_subscription(
-                                                        server.clone(),
-                                                        token.clone(),
-                                                        item_id,
-                                                        &patch,
-                                                    )
-                                                    .await
-                                                    .map(|_| ())
-                                                }
-                                                Kind::Transaction => api::update_transaction(
-                                                    server.clone(),
-                                                    token.clone(),
-                                                    item_id,
-                                                    &patch,
-                                                )
-                                                .await
-                                                .map(|_| ()),
-                                                Kind::Debt => api::update_debt(
-                                                    server.clone(),
-                                                    token.clone(),
-                                                    item_id,
-                                                    &patch,
-                                                )
-                                                .await
-                                                .map(|_| ()),
-                                            };
-                                            if let Err(message) = result {
-                                                crate::components::toast::error(message);
-                                            }
-                                        }
-                                        crate::ui::bump_data();
-                                    });
-                                });
-                                selected.set(Vec::new());
+                                apply(id);
                                 close();
                             })
                             .child(
                                 text(name)
-                                    .text_size(px(14.0))
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::MEDIUM)
                                     .text_color(move || theme().foreground),
+                            )
+                            .child(
+                                nsh_icon::icon(crate::components::icons::Lucide::ChevronRight)
+                                    .size(px(16.0))
+                                    .text_color(move || theme().muted_foreground),
                             )
                             .into_element()
                     }))
@@ -1679,96 +1755,155 @@ fn bulk_bar(
     };
     let to_account = change.clone();
     let to_category = change.clone();
+    let leave = move || {
+        selected.set(Vec::new());
+        // The flag belongs to the shell: leaving works even if this page was
+        // rebuilt under the bar.
+        crate::ui::leave_bulk();
+        bulk.set(false);
+    };
+    let tile = |icon: crate::components::icons::Icon,
+                label: &'static str,
+                danger: bool,
+                act: Box<dyn Fn()>| {
+        view()
+            .flex_grow(1.0)
+            .basis(px(0.0))
+            .h(px(48.0))
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(3.0))
+            .rounded(px(9.0))
+            .bg(move || {
+                if danger {
+                    theme().destructive.opacity(0.1)
+                } else {
+                    theme().muted.opacity(0.3)
+                }
+            })
+            .cursor_pointer()
+            .accessible(true)
+            .on_press(move || act())
+            .child(nsh_icon::icon(icon).size(px(15.0)).text_color(move || {
+                if danger {
+                    theme().destructive
+                } else {
+                    theme().foreground.opacity(0.75)
+                }
+            }))
+            .child(
+                text(label)
+                    .text_size(px(10.0))
+                    .line_height(px(12.0))
+                    .text_color(move || {
+                        if danger {
+                            theme().destructive
+                        } else {
+                            theme().muted_foreground
+                        }
+                    }),
+            )
+    };
     view()
         .w_full()
-        .flex_row()
-        .flex_wrap()
-        .items_center()
-        .gap(px(8.0))
-        .p(px(10.0))
-        .rounded(px(8.0))
-        .border(px(1.0))
-        .border_color(move || theme().primary.opacity(0.4))
+        .flex_col()
+        .gap(px(10.0))
+        .py(px(10.0))
         // Opaque and pinned: the bar stays while the grid scrolls under it.
         .sticky()
         .top(px(0.0))
         .z_index(30)
         .bg(move || theme().card)
+        .border_b(px(1.0))
+        .border_color(move || theme().primary.opacity(0.35))
+        // The count, the two quick choices and the way out: one quiet line.
         .child(
-            text(move || format!("{} selected", count()))
-                .text_size(px(12.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
-        .child(
-            // The text actions line up with the icon ones beside them.
             view()
-                .h(px(32.0))
+                .w_full()
                 .flex_row()
                 .items_center()
+                .gap(px(8.0))
+                .child(
+                    view()
+                        .h(px(22.0))
+                        .min_w(px(22.0))
+                        .px(px(7.0))
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(999.0))
+                        .bg(move || theme().primary.opacity(0.16))
+                        .child(
+                            text(move || count().to_string())
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(move || theme().primary),
+                        ),
+                )
+                .child(
+                    text("selected")
+                        .text_size(px(12.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(move || theme().foreground),
+                )
+                .child(view().flex_grow(1.0).basis(px(0.0)))
                 .child(crate::ui::action_button("Select all", false, {
                     let all_ids = all_ids.clone();
                     move || selected.set((*all_ids).clone())
-                })),
-        )
-        .child(
-            view()
-                .h(px(32.0))
-                .flex_row()
-                .items_center()
+                }))
                 .child(crate::ui::action_button("Clear", false, move || {
                     selected.set(Vec::new())
-                })),
+                }))
+                .child(crate::ui::mini_icon_button(
+                    crate::components::icons::Lucide::X,
+                    false,
+                    leave.clone(),
+                )),
         )
-        .child(crate::ui::mini_icon_button_labeled(
-            crate::components::icons::Lucide::Wallet,
-            "Change account",
-            false,
-            move || to_account(BulkField::Account),
-        ))
-        .child(crate::ui::mini_icon_button_labeled(
-            crate::components::icons::Lucide::Tag,
-            "Change category",
-            false,
-            move || to_category(BulkField::Category),
-        ))
-        .child(crate::ui::mini_icon_button_labeled(
-            crate::components::icons::Lucide::Pause,
-            "Mark inactive",
-            false,
-            {
-                let apply = set_active.clone();
-                move || apply(false)
-            },
-        ))
-        .child(crate::ui::mini_icon_button_labeled(
-            crate::components::icons::Lucide::Play,
-            "Mark active",
-            false,
-            {
-                let apply = set_active.clone();
-                move || apply(true)
-            },
-        ))
-        .child(crate::ui::row_icon_button_labeled(
-            crate::components::icons::Lucide::Trash,
-            "Delete selected",
-            true,
-            delete,
-        ))
-        .child(view().flex_grow(1.0).basis(px(0.0)))
-        .child(crate::ui::mini_icon_button_labeled(
-            crate::components::icons::Lucide::X,
-            "Leave selection",
-            false,
-            move || {
-                selected.set(Vec::new());
-                // The flag belongs to the shell: leaving works even if this
-                // page was rebuilt under the bar.
-                crate::ui::leave_bulk();
-                bulk.set(false);
-            },
-        ))
+        // What can be done with them, as tiles the thumb reaches.
+        .child(
+            view()
+                .w_full()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .child(tile(
+                    crate::components::icons::Lucide::Wallet.into(),
+                    "Account",
+                    false,
+                    Box::new(move || to_account(BulkField::Account)),
+                ))
+                .child(tile(
+                    crate::components::icons::Lucide::Tag.into(),
+                    "Category",
+                    false,
+                    Box::new(move || to_category(BulkField::Category)),
+                ))
+                .child(tile(
+                    crate::components::icons::Lucide::Pause.into(),
+                    "Inactive",
+                    false,
+                    Box::new({
+                        let apply = set_active.clone();
+                        move || apply(false)
+                    }),
+                ))
+                .child(tile(
+                    crate::components::icons::Lucide::Play.into(),
+                    "Active",
+                    false,
+                    Box::new({
+                        let apply = set_active.clone();
+                        move || apply(true)
+                    }),
+                ))
+                .child(tile(
+                    crate::components::icons::Lucide::Trash.into(),
+                    "Delete",
+                    true,
+                    Box::new(delete),
+                )),
+        )
         .into_element()
 }
 

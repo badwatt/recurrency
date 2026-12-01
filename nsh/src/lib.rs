@@ -127,6 +127,8 @@ pub fn App() -> impl IntoElement {
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_search_shortcut();
     #[cfg(target_arch = "wasm32")]
+    crate::web_files::install_select_dismiss_bridge();
+    #[cfg(target_arch = "wasm32")]
     crate::web_files::install_inline_select_dismiss();
     #[cfg(target_arch = "wasm32")]
     crate::web_files::install_dialog_scroll_guard();

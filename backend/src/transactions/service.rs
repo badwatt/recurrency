@@ -228,6 +228,17 @@ impl TransactionService {
     }
 
     pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<()> {
+        // A debt payment recorded through the app is two rows: the history
+        // entry goes with the one-off payment, and the debt owes it again.
+        // It is asked for before the row goes, or the foreign key would have
+        // cleared the link that leads to it.
+        if let Err(error) =
+            crate::debts::service::DebtService::reverse_payment_for_transaction(pool, user_id, id)
+                .await
+        {
+            tracing::warn!(%error, "could not reverse the debt payment of a deleted transaction");
+        }
+
         let result = sqlx::query("DELETE FROM transactions WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
