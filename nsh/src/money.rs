@@ -1107,84 +1107,188 @@ fn chips(filter: Signal<Filter>, items: impl Fn() -> Vec<Item> + Copy + 'static)
             ),
         ]
     };
+    let offset = signal(0.0_f32);
+    let widths = signal(Vec::<f32>::new());
+    let viewport = signal(0.0_f32);
+    let content = move || {
+        let each = widths.get();
+        let total: f32 = each.iter().sum();
+        let gaps = 6.0 * (each.len().saturating_sub(1)) as f32;
+        total + gaps
+    };
     let row = view().flex_row().flex_shrink_0().gap(px(6.0)).child(each(
-        move || counts(),
-        |(value, count)| format!("{}-{}", value.label(), count),
+        move || counts().into_iter().enumerate().collect::<Vec<_>>(),
+        |(index, (value, count))| format!("{}-{}-{index}", value.label(), count),
         move |item, _| {
-            let (value, count) = item.get();
+            let (index, (value, count)) = item.get();
             let active = move || filter.get() == value;
-            button()
-                .cursor_pointer()
-                .h(px(32.0))
-                .px(px(12.0))
-                .items_center()
-                .justify_center()
-                .rounded(px(999.0))
-                .border(px(1.0))
-                .border_color(move || {
-                    if active() {
-                        theme().primary
-                    } else {
-                        theme().border
-                    }
-                })
-                .bg(move || {
-                    if active() {
-                        theme().primary.opacity(0.12)
-                    } else {
-                        theme().card
-                    }
-                })
-                .on_press(move || filter.set(value))
-                .child(
-                    text(format!("{} · {}", value.label(), count))
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || {
-                            if active() {
-                                theme().primary
-                            } else {
-                                theme().muted_foreground
+            // A wrapper measures the pill: a shared button does not pass every
+            // modifier on, and a horizontal scroll stretches its child.
+            view()
+                .flex_shrink_0()
+                .on_layout(
+                    move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
+                        let width = bounds.size.width.0;
+                        widths.update(|list| {
+                            if list.len() <= index {
+                                list.resize(index + 1, 0.0);
                             }
-                        }),
+                            list[index] = width;
+                        });
+                    },
                 )
+                .child(pill(value, count, filter, active))
                 .into_element()
         },
     ));
-    // One row the thumb drags, as the settings tabs do, with the last pill
-    // fading out: there is more to the right.
-    let fade = |alpha: f32, width: f32| {
-        view()
-            .absolute()
-            .top(px(0.0))
-            .right(px(0.0))
-            .h(px(34.0))
-            .w(px(width))
-            .z_index(5)
-            .bg(move || theme().background.opacity(alpha))
+
+    // One row the thumb drags, with an edge that says "there is more this
+    // way": a fade and a small chevron, on whichever side has more to show.
+
+    let more_left = move || offset.get() > 1.0;
+    // Until the page has scrolled once nothing has measured the row: a phone
+    // is assumed to have more pills than it can show, a wide screen not.
+    let more_right = move || {
+        if content() > viewport.get() + 1.0 {
+            offset.get() + viewport.get() < content() - 1.0
+        } else {
+            content() <= 1.0 && crate::ui::compact_active()
+        }
     };
+    let scroller = element_ref();
     view()
         .w_full()
         .relative()
+        .h(px(34.0))
+        .overflow_hidden()
+        .on_layout(
+            move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
+                viewport.set(bounds.size.width.0);
+            },
+        )
         .child(
-            view()
+            scroll()
+                .horizontal()
                 .w_full()
                 .h(px(34.0))
-                .child(scroll().horizontal().w_full().h(px(34.0)).child(row)),
+                .element_ref(&scroller)
+                .on_scroll(move |event: &ScrollEvent| {
+                    offset.set(event.offset.x.0);
+                    viewport.set(event.size.width.0);
+                })
+                .child(row),
         )
-        .child(fade(0.5, 10.0))
-        .child(
-            view()
-                .absolute()
-                .top(px(0.0))
-                .right(px(10.0))
-                .h(px(34.0))
-                .w(px(10.0))
-                .z_index(5)
-                .bg(move || theme().background.opacity(0.78)),
-        )
-        .child(fade(0.94, 10.0))
+        // Always mounted, shown only when that side has more: an opacity swap
+        // cannot fail to draw.
+        .child(edge_fade(true, more_left))
+        .child(edge_arrow(true, offset, viewport, scroller, more_left))
+        .child(edge_fade(false, more_right))
+        .child(edge_arrow(false, offset, viewport, scroller, more_right))
         .into_element()
+}
+
+/// One type filter, as a pill: the only place the row's look is written.
+fn pill(
+    value: Filter,
+    count: usize,
+    filter: Signal<Filter>,
+    active: impl Fn() -> bool + Copy + 'static,
+) -> AnyElement {
+    button()
+        .cursor_pointer()
+        .h(px(32.0))
+        .px(px(12.0))
+        .items_center()
+        .justify_center()
+        .rounded(px(999.0))
+        .border(px(1.0))
+        .border_color(move || {
+            if active() {
+                theme().primary
+            } else {
+                theme().border
+            }
+        })
+        .bg(move || {
+            if active() {
+                theme().primary.opacity(0.12)
+            } else {
+                theme().card
+            }
+        })
+        .on_press(move || filter.set(value))
+        .child(
+            text(format!("{} · {}", value.label(), count))
+                .text_size(px(12.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || {
+                    if active() {
+                        theme().primary
+                    } else {
+                        theme().muted_foreground
+                    }
+                }),
+        )
+        .into_element()
+}
+/// The soft edge over a pill that is on its way out.
+fn edge_fade(left: bool, visible: impl Fn() -> bool + Copy + 'static) -> impl IntoElement {
+    view()
+        .absolute()
+        .top(px(0.0))
+        .when(left, |edge| edge.left(px(0.0)))
+        .when(!left, |edge| edge.right(px(0.0)))
+        .h(px(34.0))
+        .w(px(30.0))
+        .z_index(6)
+        // Hidden by opacity: an unmounted edge cannot be seen to be wrong.
+        .opacity(move || if visible() { 1.0_f32 } else { 0.0_f32 })
+        .bg(move || theme().background.opacity(0.92))
+}
+
+/// A small chevron over that edge: press it and the row moves one screenful.
+fn edge_arrow(
+    left: bool,
+    offset: Signal<f32>,
+    viewport: Signal<f32>,
+    scroller: nsh_core::element::ElementRef,
+    visible: impl Fn() -> bool + Copy + 'static,
+) -> impl IntoElement {
+    view()
+        .absolute()
+        .top(px(0.0))
+        .when(left, |handle| handle.left(px(0.0)))
+        .when(!left, |handle| handle.right(px(0.0)))
+        .h(px(34.0))
+        .w(px(22.0))
+        .z_index(7)
+        .opacity(move || if visible() { 1.0_f32 } else { 0.0_f32 })
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .accessible(true)
+        .on_press(move || {
+            if !visible() {
+                return;
+            }
+            let step = (viewport.get() * 0.8).max(96.0);
+            let target = if left {
+                (offset.get() - step).max(0.0)
+            } else {
+                offset.get() + step
+            };
+            scroller.scroll_to(point(px(target), px(0.0)), true);
+        })
+        .child(
+            nsh_icon::icon(if left {
+                crate::components::icons::Lucide::ChevronLeft
+            } else {
+                crate::components::icons::Lucide::ChevronRight
+            })
+            .size(px(15.0))
+            .pointer_events(PointerEvents::None)
+            .text_color(move || theme().muted_foreground),
+        )
 }
 
 /// Size of the icon inside an account or category chip.

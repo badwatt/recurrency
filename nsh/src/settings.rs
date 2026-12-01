@@ -3230,7 +3230,8 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                         ))
                         .gap(px(8.0))
                         .children(crate::voice::VoiceMode::ALL.into_iter().map(move |option| {
-                            let active = mode.get() == option;
+                            // A closure, not a bool: the row must follow the signal.
+                            let active = move || mode.get() == option;
                             let provider_missing = move || {
                                 option == crate::voice::VoiceMode::Provider && !configured()
                             };
@@ -3256,14 +3257,14 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                                 .rounded(px(12.0))
                                 .border(px(1.0))
                                 .border_color(move || {
-                                    if active {
+                                    if active() {
                                         theme().primary.opacity(0.45)
                                     } else {
                                         theme().border.opacity(0.6)
                                     }
                                 })
                                 .bg(move || {
-                                    if active {
+                                    if active() {
                                         theme().primary.opacity(0.05)
                                     } else {
                                         theme().background.opacity(0.35)
@@ -3285,7 +3286,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                                         .justify_center()
                                         .rounded(px(8.0))
                                         .bg(move || {
-                                            if active {
+                                            if active() {
                                                 theme().primary.opacity(0.12)
                                             } else {
                                                 theme().muted
@@ -3295,7 +3296,7 @@ fn voice_card(server: String, token: String) -> impl IntoElement {
                                             nsh_icon::icon(icon(option))
                                                 .size(px(18.0))
                                                 .text_color(move || {
-                                                    if active {
+                                                    if active() {
                                                         theme().primary
                                                     } else {
                                                         theme().muted_foreground

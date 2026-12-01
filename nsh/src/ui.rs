@@ -1120,6 +1120,8 @@ pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -
                                 .child(
                                     nsh_icon::icon(crate::components::icons::Lucide::Search)
                                         .size(px(19.0))
+                                        // The button takes the press, not its icon.
+                                        .pointer_events(PointerEvents::None)
                                         .text_color(move || theme().muted_foreground),
                                 )
                                 .into_element()
@@ -1352,6 +1354,7 @@ pub fn set_bar_hidden(hidden: bool) {
 pub fn bottom_bar_host(
     route: Signal<Route>,
     fab: Vec<crate::components::fab_menu::FabAction>,
+    shortcuts: Vec<crate::components::fab_menu::FabShortcut>,
 ) -> AnyElement {
     let visible = move || {
         crate::ui::compact_active()
@@ -1365,6 +1368,7 @@ pub fn bottom_bar_host(
     };
     when(visible, move || {
         let fab = fab.clone();
+        let shortcuts = shortcuts.clone();
         view()
             .test_id("nsh-bottom-bar")
             .absolute()
@@ -1384,7 +1388,7 @@ pub fn bottom_bar_host(
                     .basis(px(0.0))
                     .child(bottom_bar(route)),
             )
-            .child(crate::components::fab_menu::fab_button(fab))
+            .child(crate::components::fab_menu::fab_button(fab, shortcuts))
             .into_element()
     })
     .otherwise(|| view().h(px(0.0)).into_element())

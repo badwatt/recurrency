@@ -29,31 +29,114 @@ impl FabAction {
     }
 }
 
+/// A round shortcut that sits under the quick actions, above the trigger.
+#[derive(Clone)]
+pub struct FabShortcut {
+    pub label: &'static str,
+    pub icon: crate::components::icons::Icon,
+    pub on_press: Rc<dyn Fn()>,
+}
+
+impl FabShortcut {
+    pub fn new(
+        label: &'static str,
+        icon: crate::components::icons::Icon,
+        on_press: impl Fn() + 'static,
+    ) -> Self {
+        Self {
+            label,
+            icon,
+            on_press: Rc::new(on_press),
+        }
+    }
+}
+
 /// The round button that opens the quick actions. It sits in the bottom row
-/// beside the bar, so it hides and comes back with it.
-pub fn fab_button(actions: Vec<FabAction>) -> impl IntoElement {
+/// beside the bar, so it hides and comes back with it. Two shortcuts ride just
+/// over the button while the actions are open, and the actions over them.
+pub fn fab_button(actions: Vec<FabAction>, shortcuts: Vec<FabShortcut>) -> impl IntoElement {
     let actions = Rc::new(actions);
+    let shortcuts = Rc::new(shortcuts);
     let panel_actions = actions.clone();
+    let panel_shortcuts = shortcuts.clone();
     let build = move || {
         let actions = panel_actions.clone();
-        card()
-            .p(px(6.0))
+        let shortcuts = panel_shortcuts.clone();
+        view()
+            .flex_col()
             .gap(px(2.0))
+            .p(px(6.0))
+            .rounded(px(12.0))
+            .border(px(1.0))
+            .border_color(move || theme().border)
+            .bg(move || theme().popover)
             .children(actions.iter().map(|action| {
                 let press = action.on_press.clone();
-                shared_button(
-                    ButtonProps::new(action.label.clone())
-                        .icon(action.icon)
-                        .variant(ButtonVariant::Ghost)
-                        .size(ButtonSize::Sm)
-                        .align(ButtonAlign::Start)
-                        .full_width()
-                        .on_press(move || {
-                            crate::ui::close_menu();
-                            press();
-                        }),
-                )
+                // Left aligned by hand: a shared button would centre its row.
+                view()
+                    .cursor_pointer()
+                    .accessible(true)
+                    .w(px(196.0))
+                    .h(px(40.0))
+                    .px(px(10.0))
+                    .flex_row()
+                    .items_center()
+                    .justify_start()
+                    .gap(px(10.0))
+                    .rounded(px(8.0))
+                    .on_press(move || {
+                        crate::ui::close_menu();
+                        press();
+                    })
+                    .child(
+                        nsh_icon::icon(action.icon)
+                            .size(px(16.0))
+                            .pointer_events(PointerEvents::None)
+                            .text_color(move || theme().muted_foreground),
+                    )
+                    .child(
+                        text(action.label.clone())
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(move || theme().foreground),
+                    )
+                    .into_element()
             }))
+            .child(
+                // The shortcuts stay in the panel, so the menu and the buttons
+                // move together and the panel keeps its width.
+                view()
+                    .w_full()
+                    .flex_row()
+                    .justify_end()
+                    .gap(px(8.0))
+                    .pt(px(6.0))
+                    .children(shortcuts.iter().map(|shortcut| {
+                        let press = shortcut.on_press.clone();
+                        view()
+                            .cursor_pointer()
+                            .accessible(true)
+                            .h(px(40.0))
+                            .w(px(40.0))
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(999.0))
+                            .border(px(1.0))
+                            .border_color(move || theme().border)
+                            .bg(move || theme().card)
+                            .on_press(move || {
+                                crate::ui::close_menu();
+                                press();
+                            })
+                            .child(
+                                nsh_icon::icon(shortcut.icon)
+                                    .size(px(17.0))
+                                    .pointer_events(PointerEvents::None)
+                                    .text_color(move || theme().foreground),
+                            )
+                            .into_element()
+                    })),
+            )
             .into_element()
     };
     view()

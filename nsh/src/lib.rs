@@ -511,11 +511,6 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
             route,
             vec![
                 crate::components::fab_menu::FabAction::new(
-                    "AI Assistant",
-                    crate::components::icons::Lucide::Sparkles,
-                    move || ui::open_ai(route, auth_signal.get()),
-                ),
-                crate::components::fab_menu::FabAction::new(
                     "Debt",
                     crate::components::icons::Lucide::NotebookPen,
                     move || ui::create_debt(None),
@@ -535,10 +530,17 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                     crate::components::icons::Lucide::Repeat,
                     move || ui::create_subscription(None),
                 ),
-                crate::components::fab_menu::FabAction::new(
+            ],
+            vec![
+                crate::components::fab_menu::FabShortcut::new(
                     "Search",
                     crate::components::icons::Lucide::Search,
-                    move || ui::open_search(),
+                    ui::open_search,
+                ),
+                crate::components::fab_menu::FabShortcut::new(
+                    "AI Assistant",
+                    crate::components::icons::Lucide::Sparkles,
+                    move || ui::open_ai(route, auth_signal.get()),
                 ),
             ],
         ))
