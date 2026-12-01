@@ -77,46 +77,56 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
                 .w_full()
                 .flex_row()
                 .flex_wrap()
-                .justify_start()
-                .items_start()
+                .items_center()
+                .gap(px(8.0))
                 .child(
-                    when(
-                        move || !compact.get(),
-                        move || view().flex_grow(1.0).basis(px(0.0)).into_element(),
-                    )
-                    .otherwise(|| view().h(px(0.0)).into_element()),
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            view().w(px(144.0)).child(compact_select(
+                                month_choice,
+                                (1..=12)
+                                    .map(|month| (month.to_string(), month_name(month).to_string()))
+                                    .collect(),
+                                144.0,
+                            )),
+                        )
+                        .child(
+                            view().w(px(98.0)).child(compact_select(
+                                year_choice,
+                                (today.year() - 3..=today.year() + 3)
+                                    .map(|year| (year.to_string(), year.to_string()))
+                                    .collect(),
+                                96.0,
+                            )),
+                        )
+                        .child(
+                            // Back to this month after browsing.
+                            crate::components::button::button(
+                                crate::components::button::ButtonProps::new("Today")
+                                    .variant(crate::components::button::ButtonVariant::Outline)
+                                    .size(crate::components::button::ButtonSize::Sm)
+                                    .on_press(move || {
+                                        month_choice.set(today.month().to_string());
+                                        year_choice.set(today.year().to_string());
+                                    }),
+                            ),
+                        ),
                 )
+                // The export keeps to the right edge, on its own line when the
+                // controls already fill a phone's width.
                 .child(
-                    view().w(px(144.0)).mr(px(8.0)).child(compact_select(
-                        month_choice,
-                        (1..=12)
-                            .map(|month| (month.to_string(), month_name(month).to_string()))
-                            .collect(),
-                        144.0,
-                    )),
+                    view()
+                        .flex_grow(1.0)
+                        .basis(px(120.0))
+                        .flex_row()
+                        .items_center()
+                        .justify_end()
+                        .child(export_menu(data, &currency)),
                 )
-                .child(
-                    view().w(px(98.0)).mr(px(10.0)).child(compact_select(
-                        year_choice,
-                        (today.year() - 3..=today.year() + 3)
-                            .map(|year| (year.to_string(), year.to_string()))
-                            .collect(),
-                        96.0,
-                    )),
-                )
-                .child(
-                    // Back to this month after browsing.
-                    view().mr(px(10.0)).child(crate::components::button::button(
-                        crate::components::button::ButtonProps::new("Today")
-                            .variant(crate::components::button::ButtonVariant::Outline)
-                            .size(crate::components::button::ButtonSize::Sm)
-                            .on_press(move || {
-                                month_choice.set(today.month().to_string());
-                                year_choice.set(today.year().to_string());
-                            }),
-                    )),
-                )
-                .child(export_menu(data, &currency))
                 .into_element(),
             compact,
             false,

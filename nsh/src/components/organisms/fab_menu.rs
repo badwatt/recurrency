@@ -4,7 +4,7 @@ use crate::components::button::{
     ButtonAlign, ButtonProps, ButtonSize, ButtonVariant, button as shared_button,
 };
 use crate::components::card::card;
-use nsh_base::{button, theme};
+use nsh_base::theme;
 use nsh_core::prelude::*;
 use std::rc::Rc;
 
@@ -56,18 +56,37 @@ pub fn fab_button(actions: Vec<FabAction>) -> impl IntoElement {
             }))
             .into_element()
     };
-    button()
+    view()
         .cursor_pointer()
+        .accessible(true)
         .items_center()
         .justify_center()
         .h(px(crate::ui::BOTTOM_ROW))
         .w(px(crate::ui::BOTTOM_ROW))
         .rounded(px(18.0))
         .bg(move || theme().primary)
-        .accessibility_label("Quick actions")
-        .on_press(move || {
+        .on_press(move |event: &PressEvent| {
+            // A second press on the button closes what it opened.
+            if crate::ui::menu_open() {
+                crate::ui::close_menu();
+                return;
+            }
             let build = build.clone();
-            crate::ui::open_menu(crate::ui::MenuPlacement::BottomRight, build);
+            let page = event.page_position;
+            let local = event.position;
+            let size = crate::ui::BOTTOM_ROW;
+            let left = page.x.0 - local.x.0;
+            let top = page.y.0 - local.y.0;
+            let window = window();
+            // The panel ends 8 points above the button, flush with its right
+            // edge.
+            crate::ui::open_menu(
+                crate::ui::MenuPlacement::Above {
+                    right: (window.width.0 - (left + size)).max(8.0),
+                    bottom: (window.height.0 - top + 8.0).max(8.0),
+                },
+                build,
+            );
         })
         .child(
             nsh_icon::icon(crate::components::icons::Lucide::Plus)

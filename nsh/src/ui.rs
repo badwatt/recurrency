@@ -299,10 +299,19 @@ pub enum MenuPlacement {
     TopRight,
     ToolbarRight,
     ReportRight,
-    At { top: f32, left: f32 },
+    At {
+        top: f32,
+        left: f32,
+    },
     Center,
     FullScreen,
     BottomRight,
+    /// Grows out of a button: `right` and `bottom` measured from the window's
+    /// edges, so the panel sits just above it.
+    Above {
+        right: f32,
+        bottom: f32,
+    },
 }
 
 struct MenuState {
@@ -412,6 +421,13 @@ pub fn menu_overlay() -> AnyElement {
                         })
                         .when(placement == MenuPlacement::BottomRight, |panel| {
                             panel.bottom(px(140.0)).right(px(18.0))
+                        })
+                        .when(matches!(placement, MenuPlacement::Above { .. }), |panel| {
+                            if let MenuPlacement::Above { right, bottom } = placement {
+                                panel.bottom(px(bottom)).right(px(right))
+                            } else {
+                                panel
+                            }
                         })
                         .child(build()),
                 )
