@@ -5,7 +5,7 @@ use rust_decimal::Decimal;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use crate::models::{Account, Category, Rates, Subscription, Transaction};
+use crate::models::{Account, Category, Debt, Rates, Subscription, Transaction};
 use crate::recurrence::occurrences_in_month;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -257,9 +257,15 @@ pub fn build_category_budgets(
 pub fn upcoming_payments(
     subscriptions: &[Subscription],
     transactions: &[Transaction],
+    debts: &[Debt],
     accounts: &[Account],
     today: NaiveDate,
 ) -> Vec<UpcomingPayment> {
+    // A debt billed through a subscription shows once, as a debt.
+    let linked: Vec<Uuid> = debts
+        .iter()
+        .filter_map(|debt| debt.subscription_id)
+        .collect();
     let mut items = Vec::new();
     for subscription in subscriptions
         .iter()
@@ -277,12 +283,36 @@ pub fn upcoming_payments(
                 category_id: subscription.category_id,
                 date,
                 is_transaction: false,
-                kind: if subscription.kind == "budget" {
+                kind: if linked.contains(&subscription.id) {
+                    "Debt"
+                } else if subscription.kind == "budget" {
                     "Budget"
                 } else {
                     "Subscription"
                 },
                 logo_url: subscription.logo_url.clone(),
+            });
+        }
+    }
+    // A manual debt has its own day in the calendar.
+    for debt in debts
+        .iter()
+        .filter(|debt| debt.is_active && debt.subscription_id.is_none())
+    {
+        if let Some(date) = debt.next_payment_date {
+            items.push(UpcomingPayment {
+                id: debt.id,
+                name: debt.name.clone(),
+                amount: debt.remaining_amount,
+                currency: debt.currency.clone(),
+                account_id: debt.account_id,
+                account_name: account_name(accounts, debt.account_id),
+                account_color: account_color(accounts, debt.account_id),
+                category_id: debt.category_id,
+                date,
+                is_transaction: false,
+                kind: "Debt",
+                logo_url: debt.logo_url.clone(),
             });
         }
     }
@@ -470,6 +500,7 @@ mod tests {
         let upcoming = upcoming_payments(
             &[subscription],
             &[transaction],
+            &[],
             &[account(account_id, "Main")],
             date(2026, 11, 22),
         );

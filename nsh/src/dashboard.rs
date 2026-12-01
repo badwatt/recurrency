@@ -936,49 +936,53 @@ fn upcoming_row(
                         ),
                 ),
         )
+        // Four columns: the icon and the title, the gap, the kind, the amount.
         .child(
             view()
+                .w(px(96.0))
+                .flex_shrink_0()
                 .flex_row()
                 .items_center()
-                .gap(px(8.0))
+                .justify_end()
+                .child(crate::money::type_badge_label(payment_kind)),
+        )
+        .child(
+            view()
+                .w(px(110.0))
                 .flex_shrink_0()
-                .child(crate::money::type_badge_label(payment_kind))
+                .flex_col()
+                .items_end()
                 .child(
-                    view()
-                        .flex_col()
-                        .items_end()
-                        .child(
-                            text(move || {
-                                if crate::ui::privacy_active() {
-                                    "••••".to_string()
-                                } else {
-                                    amount.clone()
-                                }
-                            })
-                            .text_size(px(14.0))
-                            .line_height(px(20.0))
-                            .font_family(crate::theme::MONO)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(move || theme().foreground),
-                        )
-                        .when(original.is_some(), |column| {
-                            column.child(
-                                text(move || {
-                                    if crate::ui::privacy_active() {
-                                        "••••".to_string()
-                                    } else {
-                                        original_display.clone().unwrap_or_default()
-                                    }
-                                })
-                                .text_size(px(10.0))
-                                .text_color(move || theme().muted_foreground),
-                            )
+                    text(move || {
+                        if crate::ui::privacy_active() {
+                            "••••".to_string()
+                        } else {
+                            amount.clone()
+                        }
+                    })
+                    .text_size(px(14.0))
+                    .line_height(px(20.0))
+                    .font_family(crate::theme::MONO)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(move || theme().foreground),
+                )
+                .when(original.is_some(), |column| {
+                    column.child(
+                        text(move || {
+                            if crate::ui::privacy_active() {
+                                "••••".to_string()
+                            } else {
+                                original_display.clone().unwrap_or_default()
+                            }
                         })
-                        .child(
-                            text(days)
-                                .text_size(px(12.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                        .text_size(px(10.0))
+                        .text_color(move || theme().muted_foreground),
+                    )
+                })
+                .child(
+                    text(days)
+                        .text_size(px(12.0))
+                        .text_color(move || theme().muted_foreground),
                 ),
         )
 }

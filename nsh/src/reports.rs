@@ -11,7 +11,6 @@ use std::f32::consts::TAU;
 
 use crate::api::{self, ReportsData};
 use crate::auth::AuthSession;
-use crate::components::compact_select::compact_select;
 use crate::components::dropdown_menu::{MenuAction, dropdown_menu};
 use crate::components::page_header::page_header as shared_page_header;
 use crate::format::format_currency;
@@ -58,8 +57,6 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
     let loading = move || data.loading() && data.get().is_none();
     let has_error = move || data.error().is_some();
     let render_currency = currency.clone();
-    let compact_currency = currency.clone();
-    let wide_currency = currency.clone();
 
     view()
         .w_full()
@@ -77,94 +74,21 @@ pub fn reports(auth: AuthSession, compact: Signal<bool>) -> AnyElement {
             SUBTITLE,
             view()
                 .w_full()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                // The export goes above the period controls on a phone and to
+                // the far right on a wide screen.
+                .justify_end()
+                .gap(px(8.0))
                 .child(
-                    when(
-                        // A phone has no room for the four of them in a line:
-                        // the export goes above the period controls.
-                        move || compact.get(),
-                        move || {
-                            view()
-                                .w_full()
-                                .flex_col()
-                                .items_end()
-                                .gap(px(8.0))
-                                .child(export_menu(data, &compact_currency))
-                                .child(
-                                    view()
-                                        .w_full()
-                                        .flex_row()
-                                        .flex_wrap()
-                                        .items_center()
-                                        // The row ends where the export above
-                                        // it does.
-                                        .justify_end()
-                                        .gap(px(8.0))
-                                        .child(
-                                            view().w(px(144.0)).child(compact_select(
-                                                month_choice,
-                                                (1..=12)
-                                                    .map(|month| {
-                                                        (
-                                                            month.to_string(),
-                                                            month_name(month).to_string(),
-                                                        )
-                                                    })
-                                                    .collect(),
-                                                144.0,
-                                            )),
-                                        )
-                                        .child(
-                                            view().w(px(96.0)).child(compact_select(
-                                                year_choice,
-                                                (today.year() - 3..=today.year() + 3)
-                                                    .map(|year| {
-                                                        (year.to_string(), year.to_string())
-                                                    })
-                                                    .collect(),
-                                                96.0,
-                                            )),
-                                        )
-                                        .child(today_button(month_choice, year_choice, today)),
-                                )
-                                .into_element()
-                        },
-                    )
-                    .otherwise(move || {
-                        view()
-                            .w_full()
-                            .flex_row()
-                            // The selects carry their own box at the top of a
-                            // taller wrapper: line the export up with it.
-                            .items_start()
-                            // Flush right, so the last control ends where the
-                            // cards below do and every gap is the same.
-                            .justify_end()
-                            .gap(px(8.0))
-                            .child(
-                                view().w(px(144.0)).child(compact_select(
-                                    month_choice,
-                                    (1..=12)
-                                        .map(|month| {
-                                            (month.to_string(), month_name(month).to_string())
-                                        })
-                                        .collect(),
-                                    144.0,
-                                )),
-                            )
-                            .child(
-                                view().w(px(96.0)).child(compact_select(
-                                    year_choice,
-                                    (today.year() - 3..=today.year() + 3)
-                                        .map(|year| (year.to_string(), year.to_string()))
-                                        .collect(),
-                                    96.0,
-                                )),
-                            )
-                            .child(today_button(month_choice, year_choice, today))
-                            .child(export_menu(data, &wide_currency))
-                            .into_element()
-                    }),
+                    // The calendar's own navigation brings its month pill, its
+                    // arrows and Today.
+                    view()
+                        .when(compact.get(), |bar| bar.w_full())
+                        .child(crate::calendar::navigation(year, month, today, true)),
                 )
+                .child(export_menu(data, &currency.clone()))
                 .into_element(),
             compact,
             false,
@@ -277,23 +201,6 @@ fn content(
         })
         .child(category_table(data, &currency, compact))
         .into_element()
-}
-
-fn today_button(
-    month_choice: Signal<String>,
-    year_choice: Signal<String>,
-    today: NaiveDate,
-) -> impl IntoElement {
-    // Back to this month after browsing.
-    crate::components::button::button(
-        crate::components::button::ButtonProps::new("Today")
-            .variant(crate::components::button::ButtonVariant::Outline)
-            .size(crate::components::button::ButtonSize::Sm)
-            .on_press(move || {
-                month_choice.set(today.month().to_string());
-                year_choice.set(today.year().to_string());
-            }),
-    )
 }
 
 fn export_menu(data: Resource<ReportsData, String>, currency: &str) -> impl IntoElement {

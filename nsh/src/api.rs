@@ -266,6 +266,7 @@ pub async fn load_dashboard(
         let accounts = crate::local::accounts();
         let subscriptions = crate::local::subscriptions();
         let transactions = crate::local::transactions();
+        let debts = crate::local::debts();
         let categories = crate::local::categories();
         let rates = crate::local::rates();
         let today = Local::now().date_naive();
@@ -284,7 +285,7 @@ pub async fn load_dashboard(
                 today,
                 &rates,
             ),
-            upcoming: upcoming_payments(&subscriptions, &transactions, &accounts, today),
+            upcoming: upcoming_payments(&subscriptions, &transactions, &debts, &accounts, today),
             rates,
             active_subscriptions: subscriptions.iter().filter(|item| item.is_active).count(),
         });
@@ -293,6 +294,7 @@ pub async fn load_dashboard(
     let accounts: Vec<Account> = api.get("/api/accounts").await?;
     let subscriptions: Vec<Subscription> = api.get("/api/subscriptions").await?;
     let transactions: Vec<Transaction> = api.get("/api/transactions").await?;
+    let debts: Vec<Debt> = api.get("/api/debts").await?;
     let categories: Vec<Category> = api.get("/api/categories").await?;
     let rates = api.rates(&currency).await;
 
@@ -302,7 +304,7 @@ pub async fn load_dashboard(
     let category_budgets: Vec<CategoryBudget> =
         build_category_budgets(&categories, &subscriptions, &transactions, today, &rates);
     let upcoming: Vec<UpcomingPayment> =
-        upcoming_payments(&subscriptions, &transactions, &accounts, today);
+        upcoming_payments(&subscriptions, &transactions, &debts, &accounts, today);
     let active_subscriptions = subscriptions
         .iter()
         .filter(|subscription| subscription.is_active)

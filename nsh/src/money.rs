@@ -218,6 +218,8 @@ struct Item {
     category: Tagged,
     detail: String,
     progress: Option<f32>,
+    /// The item's note, shown on hover over its notes button.
+    notes: Option<String>,
     /// The date the row shows: next billing, the payment's own date or the
     /// next debt instalment. Sorting by date uses it.
     date: Option<chrono::NaiveDate>,
@@ -1316,6 +1318,7 @@ fn build_items(
                 category,
                 detail,
                 progress: None,
+                notes: sub.notes.clone(),
                 date: sub.next_billing_date,
                 active: still_running(sub.is_active, sub.end_date, today),
                 updated: sub.updated_at.map_or(0, |d| d.timestamp_millis()),
@@ -1337,6 +1340,7 @@ fn build_items(
                 category,
                 detail: format_date(tx.date),
                 progress: None,
+                notes: tx.notes.clone(),
                 date: Some(tx.date),
                 active: in_current_month(tx.date, today),
                 updated: tx.updated_at.map_or(0, |d| d.timestamp_millis()),
@@ -1370,6 +1374,7 @@ fn build_items(
                     |date| format!("Next: {}", format_date(date)),
                 ),
                 progress: Some(ratio.clamp(0.0, 1.0)),
+                notes: debt.notes.clone(),
                 date: debt.next_payment_date,
                 active: debt.is_active,
                 updated: debt.updated_at.map_or(0, |d| d.timestamp_millis()),
@@ -1755,6 +1760,57 @@ fn bulk_bar(
         .into_element()
 }
 
+/// A card's notes button: the note itself shows while the pointer rests on it.
+fn notes_button(kind: Kind, item_id: Uuid, notes: Option<String>) -> AnyElement {
+    let note = notes.unwrap_or_default().trim().to_string();
+    if note.is_empty() {
+        return crate::ui::mini_icon_button(
+            crate::components::icons::Lucide::NotebookPen,
+            false,
+            move || money_notes(kind, item_id),
+        )
+        .into_element();
+    }
+    let hovered = signal(false);
+    let bubble_text = note.clone();
+    view()
+        .relative()
+        .on_mouse_enter(move |_: &MouseEvent| hovered.set(true))
+        .on_mouse_leave(move |_: &MouseEvent| hovered.set(false))
+        .child(crate::ui::mini_icon_button(
+            crate::components::icons::Lucide::NotebookPen,
+            false,
+            move || money_notes(kind, item_id),
+        ))
+        .child(
+            when(
+                move || hovered.get(),
+                move || {
+                    view()
+                        .absolute()
+                        .bottom(px(34.0))
+                        .right(px(0.0))
+                        .z_index(60)
+                        .max_w(px(240.0))
+                        .p(px(8.0))
+                        .rounded(px(7.0))
+                        .border(px(1.0))
+                        .border_color(move || theme().border)
+                        .bg(move || theme().popover)
+                        .child(
+                            text(bubble_text.clone())
+                                .text_size(px(11.0))
+                                .line_height(px(15.0))
+                                .text_color(move || theme().foreground),
+                        )
+                        .into_element()
+                },
+            )
+            .otherwise(|| view().h(px(0.0)).into_element()),
+        )
+        .into_element()
+}
+
 fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElement {
     let item_id = item.id;
     let logo = item.logo.clone();
@@ -1765,6 +1821,7 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
     let kind = item.kind;
     let is_active = item.active;
     let progress = item.progress;
+    let item_notes = item.notes.clone();
     // The strip along the top edge is the account's colour, as in the
     // frontend's cards.
     let accent = account
@@ -1920,11 +1977,7 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                             false,
                             move || money_duplicate(kind, item_id),
                         ))
-                        .child(crate::ui::mini_icon_button(
-                            crate::components::icons::Lucide::NotebookPen,
-                            false,
-                            move || money_notes(kind, item_id),
-                        ))
+                        .child(notes_button(kind, item_id, item_notes.clone()))
                         .when(matches!(kind, Kind::Subscription | Kind::Budget), |row| {
                             row.child(crate::ui::mini_icon_button(
                                 if is_active {
@@ -2029,6 +2082,7 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
     let detail = item.detail.clone();
     let kind = item.kind;
     let progress = item.progress;
+    let item_notes = item.notes.clone();
     view()
         .relative()
         .overflow_hidden()
@@ -2088,6 +2142,16 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
                         .items_center()
                         .justify_end()
                         .gap(px(6.0))
+                        // The instalment, up here beside the chips.
+                        .when(kind == Kind::Debt, |row| {
+                            row.child(crate::components::button::button(
+                                crate::components::button::ButtonProps::new("Pay")
+                                    .icon(crate::components::icons::Lucide::CreditCard)
+                                    .variant(crate::components::button::ButtonVariant::Secondary)
+                                    .size(crate::components::button::ButtonSize::Sm)
+                                    .on_press(move || money_pay(kind, item_id)),
+                            ))
+                        })
                         .child(tagged_chip(&item.account))
                         .child(tagged_chip(&item.category))
                         .child(type_badge(kind)),
@@ -2144,21 +2208,7 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
                                 PointerEvents::Auto
                             }
                         })
-                        // The instalment, as its own press.
-                        .when(kind == Kind::Debt, |row| {
-                            row.child(crate::components::button::button(
-                                crate::components::button::ButtonProps::new("Pay")
-                                    .icon(crate::components::icons::Lucide::CreditCard)
-                                    .variant(crate::components::button::ButtonVariant::Secondary)
-                                    .size(crate::components::button::ButtonSize::Sm)
-                                    .on_press(move || money_pay(kind, item_id)),
-                            ))
-                        })
-                        .child(crate::ui::mini_icon_button(
-                            crate::components::icons::Lucide::NotebookPen,
-                            false,
-                            move || money_notes(kind, item_id),
-                        ))
+                        .child(notes_button(kind, item_id, item_notes.clone()))
                         .child(crate::ui::mini_icon_button(
                             crate::components::icons::Lucide::Pencil,
                             false,

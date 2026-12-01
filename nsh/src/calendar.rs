@@ -105,7 +105,7 @@ fn header(compact: Signal<bool>) -> impl IntoElement {
     shared_page_header(TITLE, SUBTITLE, view().into_element(), compact, false, 0.0)
 }
 
-fn navigation(
+pub fn navigation(
     year: Signal<i32>,
     month: Signal<u32>,
     today: NaiveDate,
@@ -203,7 +203,7 @@ fn navigation(
 }
 
 /// Year and month chooser: the header's label opens it.
-fn month_picker(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> AnyElement {
+pub fn month_picker(year: Signal<i32>, month: Signal<u32>, today: NaiveDate) -> AnyElement {
     let year_for_grid = year;
     crate::components::card::card()
         .w(px(268.0))
