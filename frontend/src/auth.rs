@@ -101,13 +101,40 @@ fn page_is_remote() -> bool {
 /// A page served by another machine reaches the backend on that machine.
 pub fn default_server() -> String {
     #[cfg(target_arch = "wasm32")]
-    if let Some(host) = crate::web_files::page_host()
-        && host != "localhost"
-        && host != "127.0.0.1"
     {
-        return format!("http://{host}:8080");
+        // A page served over TLS cannot call a plain-http API: the browser
+        // blocks it as mixed content before the request leaves. There the API
+        // is the page's own origin, which is how the all-in-one image serves
+        // both; a development host keeps the backend on its own port.
+        let page = crate::web_files::page_origin();
+        let secure = crate::web_files::page_is_secure();
+        if let Some(origin) = page
+            && (secure || crate::web_files::page_port().as_deref() == Some("8080"))
+            && !origin.contains("localhost")
+            && !origin.contains("127.0.0.1")
+        {
+            return origin;
+        }
+        if let Some(host) = crate::web_files::page_host()
+            && host != "localhost"
+            && host != "127.0.0.1"
+        {
+            return format!("http://{host}:8080");
+        }
     }
     DEFAULT_SERVER.to_string()
+}
+
+/// The signed-in user already in this device's storage, without asking the
+/// server: the app can draw at once and revalidate behind the screen.
+pub fn stored_session() -> Option<AuthSession> {
+    let token = Storage::get_item(TOKEN_KEY).filter(|token| !token.is_empty())?;
+    let user = serde_json::from_str::<AuthUser>(&Storage::get_item(USER_KEY)?).ok()?;
+    Some(AuthSession {
+        token,
+        user,
+        requires_verification: false,
+    })
 }
 
 pub fn store_server(server: &str) {

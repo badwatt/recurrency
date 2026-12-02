@@ -545,6 +545,28 @@ pub fn page_host() -> Option<String> {
     (!host.is_empty()).then_some(host)
 }
 
+/// The page's own origin (`https://host[:port]`), which is where the API lives
+/// when the app and the server are served together.
+pub fn page_origin() -> Option<String> {
+    let location = web_sys::window()?.location();
+    let origin = location.origin().ok()?;
+    (!origin.is_empty() && origin != "null").then_some(origin)
+}
+
+/// Whether the page came over TLS: a plain-http API cannot be called from it.
+pub fn page_is_secure() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().protocol().ok())
+        .is_some_and(|protocol| protocol == "https:")
+}
+
+#[allow(dead_code)]
+pub fn page_port() -> Option<String> {
+    let location = web_sys::window()?.location();
+    let port = location.port().ok()?;
+    (!port.is_empty()).then_some(port)
+}
+
 /// Route fragment of the current page (`#subscriptions` → `subscriptions`).
 pub fn page_hash() -> Option<String> {
     let hash = web_sys::window()?.location().hash().ok()?;

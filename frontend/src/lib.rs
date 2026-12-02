@@ -147,24 +147,30 @@ pub fn App() -> impl IntoElement {
     let route = signal(ui::stored_route());
     ui::init_route(route);
     effect(move || ui::persist_route(route.get()));
-    let stored = auth::has_stored_session();
-    let session = signal(if stored {
-        Session::Loading
-    } else {
-        Session::SignedOut
+    // What the device already knows: the app draws at once and asks the server
+    // behind the screen, instead of holding a spinner until it answers.
+    let remembered = auth::stored_session();
+    let signed_in_already = remembered.is_some();
+    let session = signal(match remembered {
+        Some(auth) => Session::SignedIn(auth),
+        None => Session::SignedOut,
     });
-    if stored {
+    if signed_in_already && let Some(auth) = auth::stored_session() {
+        let currency = if auth.user.currency.is_empty() {
+            "EUR".to_string()
+        } else {
+            auth.user.currency.clone()
+        };
+        // Every list is fetched once, so the first visit to a screen has
+        // something to draw.
+        api::prefetch(auth::stored_server(), auth.token.clone(), currency);
+    }
+    if signed_in_already {
         spawn(async move {
-            session.set(auth::restore_session().await);
-            // Every list is fetched once, so the first visit to a screen has
-            // something to draw.
-            if let Session::SignedIn(auth) = session.get() {
-                let currency = if auth.user.currency.is_empty() {
-                    "EUR".to_string()
-                } else {
-                    auth.user.currency.clone()
-                };
-                api::prefetch(auth::stored_server(), auth.token.clone(), currency);
+            // Only a server that rejects the token signs the user out; a
+            // refresh in progress does not.
+            if matches!(auth::restore_session().await, Session::SignedOut) {
+                session.set(Session::SignedOut);
             }
         });
     }
