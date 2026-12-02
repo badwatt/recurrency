@@ -219,11 +219,45 @@ jobs:
           cache-on-failure: true
           cache-all-crates: true
 
+      # Gradle downloads what it needs the first time; a cache keeps the
+      # second run off Maven Central, which rate-limits runners.
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/Dioxus.toml', 'Cargo.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Gradle resolves patiently
+        # Maven Central answers 429 to a busy runner; ask again instead of
+        # failing the release on the first refusal.
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'PROPERTIES'
+          org.gradle.internal.repository.max.retries=8
+          org.gradle.internal.repository.initial.backoff=2000
+          systemProp.org.gradle.internal.http.connectionTimeout=120000
+          systemProp.org.gradle.internal.http.socketTimeout=120000
+          PROPERTIES
+
       - name: Build Android APK (aarch64)
         env:
           CARGO_BUILD_JOBS: 4
           RUST_BACKTRACE: 1
-        run: cd frontend && dx bundle --platform android --target aarch64-linux-android --release
+        run: |
+          set -euo pipefail
+          cd frontend
+          for attempt in 1 2 3; do
+            if dx bundle --platform android --target aarch64-linux-android --release; then
+              exit 0
+            fi
+            echo "dx bundle failed (attempt $attempt); retrying after a pause" >&2
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Setup icons and patch Android build
         # Uses the same Rust patcher as `cargo build-android`: replaces
