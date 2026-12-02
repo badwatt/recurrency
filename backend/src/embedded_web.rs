@@ -7,7 +7,7 @@ use axum::{
 };
 use include_dir::{Dir, include_dir};
 
-static WEB: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../frontend/dist/Recurrency");
+static WEB: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../frontend/dist/public");
 
 fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or("") {

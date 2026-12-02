@@ -1,13 +1,44 @@
 # ── Recurrency all-in-one ───────────────────────────────────
 # One runtime process (the `recurrency` binary) plus the bundled PostgreSQL.
 # The web frontend is embedded into the binary; there is no nginx.
-#
-# The bundle is an input, not something this file builds: `nsh package` needs
-# the Native Shell CLI, and mixing its version with the app's breaks the build.
-# CI hands over the artifact the android job produces; locally, run
-#   nsh package frontend --target web --out frontend/dist --name Recurrency
-#     --id com.badwatt.recurrency --app-version "$(…) --icon dioxus/assets/icons/clock-1024.png
-# before `docker build`.
+
+# ── Frontend builder ─────────────────────────────────────
+FROM ubuntu:24.04 AS frontend-builder
+
+ENV RUSTFLAGS="-C target-cpu=generic" \
+    DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential curl pkg-config libssl-dev ca-certificates npm binaryen && \
+    rm -rf /var/lib/apt/lists/* && \
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && \
+    /root/.cargo/bin/rustup target add wasm32-unknown-unknown && \
+    curl -L https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin && \
+    chmod +x /usr/local/bin/dx
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+COPY Cargo.toml Cargo.lock* ./
+COPY vendor/ ./vendor/
+COPY backend/Cargo.toml backend/Cargo.toml
+COPY frontend/Cargo.toml frontend/Cargo.toml
+COPY nsh/Cargo.toml nsh/Cargo.toml
+COPY tools/Cargo.toml tools/Cargo.toml
+RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
+RUN mkdir -p frontend/src && echo 'fn main() {}' > frontend/src/main.rs
+RUN mkdir -p nsh/src && echo '' > nsh/src/lib.rs
+RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
+RUN --mount=type=cache,target=/build/target cargo build -p recurrency_frontend --features web --release 2>/dev/null || true
+RUN cargo fetch
+
+COPY frontend/ ./frontend/
+RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
+RUN cd frontend && npm install tailwindcss tailwindcss-animate && \
+    npx tailwindcss -i assets/styles/tailwind.src.css -o assets/styles/tailwind.css --minify
+RUN cd frontend && dx bundle --platform web --release --offline
+RUN test -f /build/frontend/dist/public/index.html && \
+    test -n "$(find /build/frontend/dist/public/assets -name '*.js' -print -quit)"
 
 # ── Application builder ──────────────────────────────────
 FROM rust:1-bookworm AS app-builder
@@ -24,21 +55,20 @@ COPY Cargo.toml Cargo.lock* ./
 COPY vendor/ ./vendor/
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY frontend/Cargo.toml frontend/Cargo.toml
-COPY dioxus/Cargo.toml dioxus/Cargo.toml
+COPY nsh/Cargo.toml nsh/Cargo.toml
 COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-# The app is not compiled here, so its manifest is a stub: resolving the real
-# one would download the whole Native Shell stack for nothing.
-RUN mkdir -p frontend/src && printf '[package]\nname = "frontend"\nversion = "0.0.0"\nedition = "2021"\n' > frontend/Cargo.toml && \
-    echo 'pub fn App() {}' > frontend/src/lib.rs
-RUN mkdir -p dioxus/src && printf '[package]\nname = "recurrency-dioxus"\nversion = "0.0.0"\nedition = "2021"\n[lib]\npath = "src/lib.rs"\n' > dioxus/Cargo.toml && \
-    echo 'pub fn launch() {}' > dioxus/src/lib.rs
-COPY frontend/dist/ ./frontend/dist/
-RUN test -f frontend/dist/Recurrency/index.html
+RUN mkdir -p frontend/src && echo '' > frontend/src/lib.rs
+RUN mkdir -p frontend/dist/public/assets && \
+    printf '<!doctype html><html></html>\n' > frontend/dist/public/index.html && \
+    printf 'cache\n' > frontend/dist/public/assets/placeholder.js
+RUN mkdir -p nsh/src && echo '' > nsh/src/lib.rs
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
 RUN --mount=type=cache,target=/build/target cargo build --release -p backend --features embedded-web -j 4 2>/dev/null || true
 
 COPY backend/ ./backend/
+RUN rm -rf /build/frontend/dist
+COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
 RUN --mount=type=cache,target=/build/target touch backend/src/main.rs && \
     cargo build --release -p backend --features embedded-web -j 4 && \
     cp /build/target/release/recurrency /build/recurrency
