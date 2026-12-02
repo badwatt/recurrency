@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use lucide_dioxus::{Receipt, Repeat, Wallet};
+use lucide_dioxus::{Eye, EyeOff, Receipt, Repeat, Wallet};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -105,12 +105,27 @@ pub fn MoneyPage() -> Element {
     let mut filter = use_signal(|| MoneyKind::All);
     let mut query = use_signal(String::new);
 
+    let mut inactive_only = use_signal(|| false);
     let needle = query().trim().to_lowercase();
     let kind = filter();
     let all = items();
+    let counts = [MoneyKind::Subscription, MoneyKind::Debt, MoneyKind::OneOff].map(|wanted| {
+        (
+            wanted,
+            all.iter().filter(|item| item.kind == wanted).count(),
+        )
+    });
+    let count_of = |wanted: MoneyKind| {
+        counts
+            .iter()
+            .find(|(kind, _)| *kind == wanted)
+            .map(|(_, count)| *count)
+            .unwrap_or_default()
+    };
     let visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
+        .filter(|item| !inactive_only() || !item.active)
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
 
@@ -142,6 +157,26 @@ pub fn MoneyPage() -> Element {
                         },
                         onclick: move |_| filter.set(option),
                         {option.label()}
+                        if option != MoneyKind::All {
+                            span { class: "text-xs tabular-nums text-muted-foreground",
+                                {count_of(option).to_string()}
+                            }
+                        }
+                    }
+                }
+                button {
+                    r#type: "button",
+                    aria_label: if inactive_only() { "Show everything" } else { "Show only what has stopped" },
+                    class: if inactive_only() {
+                        "ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-foreground"
+                    } else {
+                        "ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground"
+                    },
+                    onclick: move |_| inactive_only.toggle(),
+                    if inactive_only() {
+                        EyeOff { size: 16 }
+                    } else {
+                        Eye { size: 16 }
                     }
                 }
             }
