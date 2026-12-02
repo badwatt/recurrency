@@ -1,5 +1,5 @@
 use crate::components::ConvertedAmount;
-use crate::components::button::{Button, ButtonSize, ButtonVariant};
+use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::empty_state::EmptyState;
 use crate::components::logo_image_with_fallback;
 use crate::components::page_header::PageHeader;
@@ -19,7 +19,7 @@ use crate::utils::format::format_currency;
 use crate::utils::icons::icon_display;
 use chrono::Datelike;
 use dioxus::prelude::*;
-use lucide_dioxus::{FileText, Pencil, Plus, Receipt, Trash};
+use lucide_dioxus::{FileText, Pencil, Plus, Receipt, Trash, X};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -331,9 +331,15 @@ pub fn TransactionsPage() -> Element {
             }
 
             if selection_mode() {
-                div { class: "flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2", role: "status", aria_live: "polite",
+                div {
+                    class: "sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-[14px] border border-primary/40 bg-card/95 px-3 py-2 shadow-lg backdrop-blur",
+                    role: "status",
+                    aria_live: "polite",
+                    span { class: "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums",
+                        {selected().len().to_string()}
+                    }
                     span { class: "text-sm font-medium",
-                        if selected().is_empty() { "Select one-off payments" } else { "{selected().len()} selected" }
+                        if selected().is_empty() { "Select one-off payments" } else { "selected" }
                     }
                     Button {
                         variant: ButtonVariant::Outline,
@@ -392,12 +398,13 @@ pub fn TransactionsPage() -> Element {
                         Trash { size: 13 }
                         "Delete"
                     }
-                    Button {
+                    IconButton {
+                        label: "Clear selection".to_string(),
                         variant: ButtonVariant::Ghost,
-                        size: ButtonSize::Sm,
-                        class: "ml-auto text-muted-foreground",
+                        size: ButtonSize::Icon,
+                        class: "ml-auto text-muted-foreground".to_string(),
                         onclick: move |_| { selected.write().clear(); selection_mode.set(false); },
-                        "Clear"
+                        X { size: 14 }
                     }
                 }
             }
