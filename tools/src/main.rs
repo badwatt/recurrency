@@ -13,7 +13,7 @@ use tokio::process::Command as TokioCommand;
 
 const MANIFEST: &str = env!("CARGO_MANIFEST_DIR");
 const BACKEND_LOG: &str = "/tmp/backend.log";
-const FRONTEND_LOG: &str = "/tmp/dioxus.log";
+const FRONTEND_LOG: &str = "/tmp/frontend.log";
 const DEFAULT_DATABASE_URL: &str =
     "postgres://recurrency:recurrency_dev_password@localhost:5432/recurrency";
 const POSTGRESQL_VERSION: &str = "18.7.0";
@@ -584,7 +584,7 @@ fn do_build_web() -> i32 {
         &["bundle", "--platform", "web", "--release"],
     );
     if code == 0 {
-        println!("Built dioxus/dist/.");
+        println!("Built frontend/dist/.");
     }
     code
 }
@@ -694,6 +694,7 @@ fn desktop_artifact_name(name: &str) -> Option<String> {
     // Rename CI/desktop outputs to `<app>-<arch>.<type>` and keep versions
     // out of distributed filenames.
     name.strip_prefix("recurrency-frontend")
+        .or_else(|| name.strip_prefix("recurrency_frontend"))
         .or_else(|| name.strip_prefix("dioxus"))
         .or_else(|| name.strip_prefix("RecurrencyFrontend"))
         .or_else(|| name.strip_prefix("Recurrency"))?;
@@ -748,17 +749,17 @@ fn remove(path: PathBuf) {
 
 fn do_clear() -> i32 {
     remove(root().join("backend/target/release/recurrency"));
-    remove(root().join("dioxus/dist"));
+    remove(root().join("frontend/dist"));
     remove(root().join("target/bin/android"));
     remove(root().join("target/bin/desktop"));
-    remove(root().join("dioxus/target"));
+    remove(root().join("frontend/target"));
     println!("Build artifacts cleared.");
     0
 }
 
 fn do_clear_app() -> i32 {
     remove(root().join("target/bin/recurrency"));
-    remove(root().join("dioxus/dist"));
+    remove(root().join("frontend/dist"));
     println!("API + web artifacts cleared.");
     0
 }
@@ -771,14 +772,14 @@ fn do_clear_api() -> i32 {
 }
 
 fn do_clear_web() -> i32 {
-    remove(root().join("dioxus/dist"));
+    remove(root().join("frontend/dist"));
     println!("Web artifacts cleared.");
     0
 }
 
 fn do_clear_android() -> i32 {
     remove(root().join("target/bin/android"));
-    remove(root().join("dioxus/target/dx/recurrency_dioxus/release/android"));
+    remove(root().join("frontend/target/dx/recurrency_frontend/release/android"));
     println!("Android build cleaned.");
     0
 }
