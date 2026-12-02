@@ -331,11 +331,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq pkg-config libssl-dev binaryen >/dev/null 2>&1
 
-      - name: Install dx
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-bindgen-cli@0.2.130
-
       - name: Cache PostgreSQL runtime
         uses: actions/cache@v6
         with:
@@ -348,11 +343,16 @@ jobs:
           cache-on-failure: true
           cache-all-crates: true
 
-      - name: Build all-in-one binary
+      - name: Build the all-in-one binary
         env:
           CARGO_BUILD_JOBS: 4
           RUST_BACKTRACE: 1
-        run: cargo run -p recurrency_tools -- build-app
+        run: |
+          set -euo pipefail
+          cd backend
+          cargo build --release --features embedded-web
+          mkdir -p ../target/bin
+          cp target/release/recurrency ../target/bin/recurrency
 
       - name: Verify binary
         run: target/bin/recurrency --version
