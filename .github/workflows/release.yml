@@ -244,7 +244,7 @@ jobs:
           RUST_BACKTRACE: 1
         run: |
           set -euo pipefail
-          nsh package frontend --target web \
+          nsh build frontend --release && nsh package frontend --target web \
             --out target/nsh-web \
             --name Recurrency --id com.badwatt.recurrency \
             --app-version "$VERSION" \
@@ -285,7 +285,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          nsh package frontend --target android \
+          nsh build frontend --release && nsh package frontend --target android \
             --abi arm64-v8a \
             --out target/nsh-android-release \
             --name Recurrency --id com.badwatt.recurrency \

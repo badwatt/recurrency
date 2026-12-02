@@ -158,6 +158,16 @@ pub fn debts_resource(
     }
 }
 
+/// Why a body that is not JSON usually is not JSON: the address serves the
+/// page, not the API.
+fn unexpected(body: &str) -> String {
+    if body.trim_start().starts_with('<') {
+        "The address answered with a web page, not the API: point this device at the \nserver's own address (or put a proxy in front)".to_string()
+    } else {
+        "The server returned an unexpected response".to_string()
+    }
+}
+
 impl Client {
     pub fn new(server: String, token: String) -> Self {
         Self { server, token }
@@ -170,8 +180,8 @@ impl Client {
         if !response.ok() {
             return Err(format!("The server answered {}", response.status()));
         }
-        serde_json::from_str(&response.text())
-            .map_err(|_| "The server returned an unexpected response".to_string())
+        let body = response.text();
+        serde_json::from_str(&body).map_err(|_| unexpected(&body))
     }
 
     pub async fn post<T: DeserializeOwned, B: Serialize>(
@@ -189,8 +199,8 @@ impl Client {
             return Err(format!("The server answered {}", response.status()));
         }
         crate::ui::bump_data();
-        serde_json::from_str(&response.text())
-            .map_err(|_| "The server returned an unexpected response".to_string())
+        let body = response.text();
+        serde_json::from_str(&body).map_err(|_| unexpected(&body))
     }
 
     pub async fn put<T: DeserializeOwned, B: Serialize>(
@@ -211,8 +221,8 @@ impl Client {
             return Err(format!("The server answered {}", response.status()));
         }
         crate::ui::bump_data();
-        serde_json::from_str(&response.text())
-            .map_err(|_| "The server returned an unexpected response".to_string())
+        let body = response.text();
+        serde_json::from_str(&body).map_err(|_| unexpected(&body))
     }
 
     pub async fn delete(&self, path: &str) -> Result<(), String> {
@@ -946,8 +956,8 @@ pub async fn search_logos(server: String, query: String) -> Result<Vec<LogoResul
     if !response.ok() {
         return Err(format!("The server answered {}", response.status()));
     }
-    let parsed: LogoSearchResponse = serde_json::from_str(&response.text())
-        .map_err(|_| "The server returned an unexpected response".to_string())?;
+    let body = response.text();
+    let parsed: LogoSearchResponse = serde_json::from_str(&body).map_err(|_| unexpected(&body))?;
     Ok(parsed.results)
 }
 

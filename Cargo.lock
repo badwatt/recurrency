@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "backend"
-version = "26.12.3"
+version = "26.12.4"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -2950,7 +2950,7 @@ dependencies = [
 
 [[package]]
 name = "frontend"
-version = "26.12.3"
+version = "26.12.4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7234,7 +7234,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency-dioxus"
-version = "26.12.3"
+version = "26.12.4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7267,7 +7267,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency_tools"
-version = "26.12.3"
+version = "26.12.4"
 dependencies = [
  "tokio",
 ]
