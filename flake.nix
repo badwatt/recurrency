@@ -32,6 +32,15 @@
           };
         rustToolchain = pkgs.rust-bin.stable."1.100.0".default.override {
           extensions = [ "rust-src" "rust-analyzer" "clippy" "rustfmt" ];
+          # The web build of the native shell needs this one.
+          targets = [ "wasm32-unknown-unknown" ];
+        };
+        rustAndroid = pkgs.rust-bin.stable."1.100.0".default.override {
+          targets = [
+            "aarch64-linux-android"
+            "armv7-linux-androideabi"
+            "x86_64-linux-android"
+          ];
         };
       in
       {
@@ -56,6 +65,12 @@
             # Tauri v2 Linux dependencies
             gtk3
             webkitgtk_4_1
+            # Native Shell (nsh) Linux backend
+            gtk4
+            webkitgtk_6_0
+            gst_all_1.gstreamer
+            gst_all_1.gst-plugins-base
+            clang
             librsvg
             glib
             libsoup_3
@@ -106,6 +121,38 @@
             echo "Rust: $(rustc --version)"
             echo "Bun: $(bun --version)"
           '';
+        };
+
+        devShells.nsh-android = pkgs.mkShell {
+          packages = with pkgs; [
+            rustAndroid
+            pkg-config
+            openssl
+            cacert
+            dbus
+            glib
+            gtk3
+            gtk4
+            webkitgtk_6_0
+            pango
+            cairo
+            gdk-pixbuf
+            gst_all_1.gstreamer
+            gst_all_1.gst-plugins-base
+            graphene
+            libsoup_3
+            libxml2
+            libxslt
+            jdk17
+          ];
+
+          RUST_BACKTRACE = "1";
+          shellHook = ''
+            export ANDROID_HOME="''${ANDROID_HOME:-$HOME/.android-sdk}"
+            export ANDROID_NDK_HOME="''${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/r27d}"
+            export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          '';
+          OPENSSL_NO_VENDOR = "1";
         };
 
         devShells.android = pkgs.mkShell {

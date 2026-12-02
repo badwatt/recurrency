@@ -6,10 +6,12 @@ pub struct MonthlySummary {
     pub year: i32,
     pub month: u32,
     pub subscriptions_total: Decimal,
-    pub transactions_total: Decimal,
+    #[serde(rename = "one_off_payments_total")]
+    pub one_off_payments_total: Decimal,
     pub overall_total: Decimal,
     pub subscriptions_count: i64,
-    pub transactions_count: i64,
+    #[serde(rename = "one_off_payments_count")]
+    pub one_off_payments_count: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -49,10 +51,10 @@ mod tests {
             year: 2024,
             month: 6,
             subscriptions_total: dec("500.00"),
-            transactions_total: dec("200.00"),
+            one_off_payments_total: dec("200.00"),
             overall_total: dec("700.00"),
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         let json = serde_json::to_value(&summary).unwrap();
         assert_eq!(json["year"], 2024);
@@ -90,10 +92,10 @@ mod tests {
                 year: 2024,
                 month: 1,
                 subscriptions_total: Decimal::ZERO,
-                transactions_total: Decimal::ZERO,
+                one_off_payments_total: Decimal::ZERO,
                 overall_total: Decimal::ZERO,
                 subscriptions_count: 0,
-                transactions_count: 0,
+                one_off_payments_count: 0,
             },
             category_breakdown: vec![],
             recent_trends: vec![],
@@ -110,13 +112,13 @@ mod tests {
             year: 2024,
             month: 3,
             subscriptions_total: dec("300.00"),
-            transactions_total: dec("100.00"),
+            one_off_payments_total: dec("100.00"),
             overall_total: dec("400.00"),
             subscriptions_count: 5,
-            transactions_count: 20,
+            one_off_payments_count: 20,
         };
         assert_eq!(summary.subscriptions_count, 5);
-        assert_eq!(summary.transactions_count, 20);
+        assert_eq!(summary.one_off_payments_count, 20);
     }
 
     #[test]
@@ -162,10 +164,10 @@ mod tests {
                 year: 2024,
                 month: 6,
                 subscriptions_total: dec("1000.00"),
-                transactions_total: dec("500.00"),
+                one_off_payments_total: dec("500.00"),
                 overall_total: dec("1500.00"),
                 subscriptions_count: 10,
-                transactions_count: 30,
+                one_off_payments_count: 30,
             },
             category_breakdown: vec![
                 CategoryBreakdown {

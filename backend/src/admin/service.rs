@@ -16,7 +16,7 @@ const BACKUP_TABLES: [&str; 15] = [
     "accounts",
     "categories",
     "subscriptions",
-    "transactions",
+    "one_off_payments",
     "debts",
     "debt_payments",
     "notification_preferences",
@@ -36,7 +36,7 @@ const RESTORE_DELETE_ORDER: [&str; 14] = [
     "debt_payments",
     "debts",
     "subscriptions",
-    "transactions",
+    "one_off_payments",
     "notifications",
     "notification_preferences",
     "notification_channels",
@@ -55,7 +55,7 @@ const RESTORE_INSERT_ORDER: [&str; 14] = [
     "accounts",
     "categories",
     "subscriptions",
-    "transactions",
+    "one_off_payments",
     "debts",
     "debt_payments",
     "notification_preferences",
@@ -68,12 +68,12 @@ const RESTORE_INSERT_ORDER: [&str; 14] = [
 ];
 
 /// User-owned tables deleted before the users row itself. The order respects
-/// the account/category foreign keys on subscriptions, transactions and debts.
+/// the account/category foreign keys on subscriptions, one_off_payments and debts.
 const BACKUP_USER_TABLES: [&str; 12] = [
     "accounts",
     "categories",
     "subscriptions",
-    "transactions",
+    "one_off_payments",
     "debts",
     "debt_payments",
     "notification_preferences",
@@ -88,7 +88,7 @@ const USER_DELETE_ORDER: [&str; 12] = [
     "debt_payments",
     "debts",
     "subscriptions",
-    "transactions",
+    "one_off_payments",
     "notifications",
     "notification_preferences",
     "notification_channels",
@@ -181,7 +181,7 @@ impl AdminServiceTrait for SqlxAdminService {
     }
 
     async fn full_backup(&self) -> AppResult<FullBackup> {
-        let mut transaction = self.pool.begin().await?;
+        let mut tx = self.pool.begin().await?;
         let mut tables = BTreeMap::new();
         for table in BACKUP_TABLES {
             let (query, demo_filtered) = if table == "users" {
@@ -210,10 +210,10 @@ impl AdminServiceTrait for SqlxAdminService {
             if demo_filtered {
                 request = request.bind(DEMO_EMAIL);
             }
-            let rows: Value = request.fetch_one(&mut *transaction).await?;
+            let rows: Value = request.fetch_one(&mut *tx).await?;
             tables.insert(table.to_string(), rows);
         }
-        transaction.commit().await?;
+        tx.commit().await?;
         Ok(FullBackup {
             format_version: FULL_BACKUP_FORMAT_VERSION,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -242,11 +242,11 @@ impl AdminServiceTrait for SqlxAdminService {
             }
         }
 
-        let mut transaction = self.pool.begin().await?;
+        let mut tx = self.pool.begin().await?;
         for table in RESTORE_DELETE_ORDER {
             let query = format!("DELETE FROM \"{table}\"");
             sqlx::query(sqlx::AssertSqlSafe(query))
-                .execute(&mut *transaction)
+                .execute(&mut *tx)
                 .await?;
         }
         for table in RESTORE_INSERT_ORDER {
@@ -264,10 +264,10 @@ impl AdminServiceTrait for SqlxAdminService {
             );
             sqlx::query(sqlx::AssertSqlSafe(query))
                 .bind(Value::Array(rows))
-                .execute(&mut *transaction)
+                .execute(&mut *tx)
                 .await?;
         }
-        transaction.commit().await?;
+        tx.commit().await?;
         Ok(RestoreResult {
             restored_tables: RESTORE_INSERT_ORDER.len(),
         })
@@ -356,19 +356,19 @@ impl AdminServiceTrait for SqlxAdminService {
 }
 
 pub(crate) async fn delete_user_data(pool: &PgPool, user_id: uuid::Uuid) -> AppResult<()> {
-    let mut transaction = pool.begin().await?;
+    let mut tx = pool.begin().await?;
     for table in USER_DELETE_ORDER {
         let query = format!("DELETE FROM \"{table}\" WHERE user_id = $1");
         sqlx::query(sqlx::AssertSqlSafe(query))
             .bind(user_id)
-            .execute(&mut *transaction)
+            .execute(&mut *tx)
             .await?;
     }
     sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(user_id)
-        .execute(&mut *transaction)
+        .execute(&mut *tx)
         .await?;
-    transaction.commit().await?;
+    tx.commit().await?;
     Ok(())
 }
 

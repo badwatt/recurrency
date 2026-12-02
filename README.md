@@ -71,7 +71,8 @@ PostgreSQL instead; the entrypoint then skips the bundled database.
 
 > [!TIP]
 > Pin a release instead of `latest` in production:
-> `ghcr.io/badwatt/recurrency:X.Y.Z`.
+> `ghcr.io/badwatt/recurrency:26.12.0`.
+
 
 ### From source
 

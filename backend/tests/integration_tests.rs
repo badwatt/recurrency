@@ -45,6 +45,7 @@ use recurrency_backend::subscriptions::models::{
     CreateSubscriptionRequest, UpdateSubscriptionRequest,
 };
 use recurrency_backend::subscriptions::service::SubscriptionService;
+use recurrency_backend::transactions::service::TransactionService;
 
 // ── Test Fixtures ─────────────────────────────────────────────────────────────
 
@@ -102,6 +103,8 @@ async fn create_subscription(
         category_id: None,
         notes: None,
         logo_url: None,
+
+        kind: "subscription".to_string(),
     };
     SubscriptionService::create(pool, user_id, req)
         .await
@@ -131,6 +134,8 @@ async fn create_subscription_with_date(
         category_id: None,
         notes: None,
         logo_url: None,
+
+        kind: "subscription".to_string(),
     };
     SubscriptionService::create(pool, user_id, req)
         .await
@@ -351,6 +356,8 @@ async fn cross_tenant_subscription_account_category_rejected(pool: PgPool) {
             category_id: Some(category_b.id),
             notes: None,
             logo_url: None,
+
+            kind: "subscription".to_string(),
         },
     )
     .await;
@@ -614,6 +621,8 @@ async fn subscription_update_name(pool: PgPool) {
         is_active: None,
         notes: None,
         logo_url: None,
+
+        kind: None,
     };
     let updated = SubscriptionService::update(&pool, user_id, sub.id, req)
         .await
@@ -643,6 +652,8 @@ async fn subscription_update_deactivate(pool: PgPool) {
         is_active: Some(false),
         notes: None,
         logo_url: None,
+
+        kind: None,
     };
     let updated = SubscriptionService::update(&pool, user_id, sub.id, req)
         .await
@@ -715,6 +726,8 @@ async fn subscription_get_upcoming_excludes_inactive(pool: PgPool) {
         is_active: Some(false),
         notes: None,
         logo_url: None,
+
+        kind: None,
     };
     SubscriptionService::update(&pool, user_id, inactive.id, req)
         .await
@@ -746,6 +759,8 @@ async fn subscription_schedule_and_end_date(pool: PgPool) {
         category_id: None,
         notes: None,
         logo_url: None,
+
+        kind: "subscription".to_string(),
     };
     let sub = SubscriptionService::create(&pool, user_id, req)
         .await
@@ -841,6 +856,8 @@ async fn subscription_update_start_recalculates_next_billing(pool: PgPool) {
         category_id: None,
         notes: None,
         logo_url: None,
+
+        kind: "subscription".to_string(),
     };
     let sub = SubscriptionService::create(&pool, user_id, req)
         .await
@@ -1111,6 +1128,8 @@ async fn account_delete_reassigns_subscriptions_to_default(pool: PgPool) {
             category_id: None,
             notes: None,
             logo_url: None,
+
+            kind: "subscription".to_string(),
         },
     )
     .await
@@ -1191,6 +1210,122 @@ async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(payments.len(), 3);
+}
+
+// ── Debt payments and their one-off payments ────────────────────────────────
+
+#[sqlx::test]
+async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let debt = DebtService::create(
+        &pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Manual".into(),
+            total_amount: Decimal::from(100),
+            currency: "EUR".into(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            debt_type: "manual".into(),
+            monthly_payment: None,
+            payment_days: Vec::new(),
+            start_date: None,
+            notes: None,
+            logo_url: None,
+        },
+    )
+    .await
+    .unwrap();
+    let paid = DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            amount: Decimal::from(40),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(paid.remaining_amount, Decimal::from(60));
+    let payments = DebtService::payments(&pool, user_id, debt.id)
+        .await
+        .unwrap();
+    assert_eq!(payments.len(), 1);
+
+    let after = DebtService::delete_payment(&pool, user_id, debt.id, payments[0].id)
+        .await
+        .unwrap();
+
+    assert_eq!(after.remaining_amount, Decimal::from(100));
+    assert_eq!(after.paid_amount, Decimal::ZERO);
+    assert!(
+        DebtService::payments(&pool, user_id, debt.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    // The one-off payment it produced goes with it.
+    assert!(
+        TransactionService::get_all(&pool, user_id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[sqlx::test]
+async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let debt = DebtService::create(
+        &pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Manual".into(),
+            total_amount: Decimal::from(100),
+            currency: "EUR".into(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            debt_type: "manual".into(),
+            monthly_payment: None,
+            payment_days: Vec::new(),
+            start_date: None,
+            notes: None,
+            logo_url: None,
+        },
+    )
+    .await
+    .unwrap();
+    DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            amount: Decimal::from(40),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+    let transactions = TransactionService::get_all(&pool, user_id).await.unwrap();
+    assert_eq!(transactions.len(), 1);
+
+    TransactionService::delete(&pool, user_id, transactions[0].id)
+        .await
+        .unwrap();
+
+    let after = DebtService::get_by_id(&pool, user_id, debt.id)
+        .await
+        .unwrap();
+    assert_eq!(after.remaining_amount, Decimal::from(100));
+    assert!(
+        DebtService::payments(&pool, user_id, debt.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 // ── Schema reconciliation ────────────────────────────────────────────────────
@@ -2843,6 +2978,8 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
             category_id: None,
             notes: None,
             logo_url: None,
+
+            kind: "subscription".to_string(),
         }),
     )
     .await
@@ -2890,6 +3027,8 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
             is_active: None,
             notes: None,
             logo_url: None,
+
+            kind: None,
         }),
     )
     .await
@@ -3307,6 +3446,8 @@ async fn subscription_service_rejects_invalid_or_missing_records(pool: PgPool) {
         category_id: None,
         notes: None,
         logo_url: None,
+
+        kind: "subscription".to_string(),
     };
     let mut invalid = base.clone();
     invalid.amount = Decimal::from(1);

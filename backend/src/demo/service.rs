@@ -71,7 +71,7 @@ impl DemoService {
             .await
             .map_err(|e| e.to_string())?;
 
-        sqlx::query("DELETE FROM transactions WHERE user_id = $1")
+        sqlx::query("DELETE FROM one_off_payments WHERE user_id = $1")
             .bind(user_id)
             .execute(pool)
             .await
@@ -186,7 +186,7 @@ impl DemoService {
                 .map_err(|e| e.to_string())?;
         }
 
-        // transactions spread over last week
+        // one_off_payments spread over last week
         let txns = [
             ("Coffee", "4.50", 0),
             ("Groceries", "85.00", 2),
@@ -196,7 +196,7 @@ impl DemoService {
         for (name, amount, ago) in txns {
             let date = today - chrono::Duration::days(ago);
             sqlx::query(
-                "INSERT INTO transactions (id, user_id, account_id, category_id, name, amount, currency, date)
+                "INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date)
                  VALUES ($1, $2, $3, $4, $5, $6, 'EUR', $7)",
             )
             .bind(Uuid::new_v4())

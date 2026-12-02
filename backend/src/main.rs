@@ -2,7 +2,7 @@
 
 use recurrency_backend::{
     accounts, admin, ai, auth, backup, categories, currency, debts, demo, logos, notifications,
-    preferences, reports, shared, subscriptions, transactions,
+    one_off_payments, preferences, reports, shared, subscriptions,
 };
 
 use axum::extract::{DefaultBodyLimit, State};
@@ -240,20 +240,55 @@ fn build_app(db_pool: sqlx::PgPool, enable_web: bool) -> Router {
             "/api/subscriptions/calendar",
             get(subscriptions::handlers::calendar),
         )
-        .route("/api/transactions", post(transactions::handlers::create))
-        .route("/api/transactions", get(transactions::handlers::list))
         .route(
-            "/api/transactions/date-range",
-            get(transactions::handlers::by_date_range),
-        )
-        .route("/api/transactions/{id}", get(transactions::handlers::get))
-        .route(
-            "/api/transactions/{id}",
-            put(transactions::handlers::update),
+            "/api/one-off-payments",
+            post(one_off_payments::handlers::create),
         )
         .route(
-            "/api/transactions/{id}",
-            delete(transactions::handlers::delete),
+            "/api/one-off-payments",
+            get(one_off_payments::handlers::list),
+        )
+        .route(
+            "/api/one-off-payments/date-range",
+            get(one_off_payments::handlers::by_date_range),
+        )
+        .route(
+            "/api/one-off-payments/{id}",
+            get(one_off_payments::handlers::get),
+        )
+        .route(
+            "/api/one-off-payments/{id}",
+            put(one_off_payments::handlers::update),
+        )
+        .route(
+            "/api/one-off-payments/{id}",
+            delete(one_off_payments::handlers::delete),
+        )
+        // The older client still speaks the old path: the same handlers, so a
+        // build that already exists keeps working while the name changes.
+        .route(
+            "/api/one_off_payments",
+            post(one_off_payments::handlers::create),
+        )
+        .route(
+            "/api/one_off_payments",
+            get(one_off_payments::handlers::list),
+        )
+        .route(
+            "/api/one_off_payments/date-range",
+            get(one_off_payments::handlers::by_date_range),
+        )
+        .route(
+            "/api/one_off_payments/{id}",
+            get(one_off_payments::handlers::get),
+        )
+        .route(
+            "/api/one_off_payments/{id}",
+            put(one_off_payments::handlers::update),
+        )
+        .route(
+            "/api/one_off_payments/{id}",
+            delete(one_off_payments::handlers::delete),
         )
         .route("/api/accounts", post(accounts::handlers::create))
         .route("/api/accounts", get(accounts::handlers::list))
@@ -291,6 +326,10 @@ fn build_app(db_pool: sqlx::PgPool, enable_web: bool) -> Router {
             post(debts::handlers::record_payment),
         )
         .route("/api/debts/{id}/payments", get(debts::handlers::payments))
+        .route(
+            "/api/debts/{id}/payments/{payment_id}",
+            delete(debts::handlers::delete_payment),
+        )
         .route("/api/reports/summary", get(reports::handlers::get_report))
         .route("/api/notifications", get(notifications::handlers::list))
         .route(

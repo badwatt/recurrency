@@ -5,9 +5,9 @@ use crate::accounts::models::Account;
 use crate::backup::models::{BACKUP_FORMAT_VERSION, ImportResult, UserBackup};
 use crate::categories::models::Category;
 use crate::debts::models::{Debt, DebtPayment};
+use crate::one_off_payments::models::OneOffPayment;
 use crate::shared::error::{AppError, AppResult};
 use crate::subscriptions::models::Subscription;
-use crate::transactions::models::Transaction;
 
 const MAX_BACKUP_ROWS: usize = 100_000;
 
@@ -48,8 +48,8 @@ impl BackupServiceTrait for SqlxBackupService {
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?;
-        let transactions = sqlx::query_as::<_, Transaction>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at FROM transactions WHERE user_id = $1 ORDER BY date",
+        let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at FROM one_off_payments WHERE user_id = $1 ORDER BY date",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -74,7 +74,7 @@ impl BackupServiceTrait for SqlxBackupService {
             accounts,
             categories,
             subscriptions,
-            transactions,
+            one_off_payments,
             debts,
             debt_payments,
         })
@@ -94,7 +94,7 @@ impl BackupServiceTrait for SqlxBackupService {
         let total = backup.accounts.len()
             + backup.categories.len()
             + backup.subscriptions.len()
-            + backup.transactions.len()
+            + backup.one_off_payments.len()
             + backup.debts.len()
             + backup.debt_payments.len();
         if total > MAX_BACKUP_ROWS {
@@ -111,7 +111,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("DELETE FROM transactions WHERE user_id = $1")
+        sqlx::query("DELETE FROM one_off_payments WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
@@ -185,22 +185,22 @@ impl BackupServiceTrait for SqlxBackupService {
             .execute(&mut *tx)
             .await?;
         }
-        for transaction in &backup.transactions {
+        for one_off_payment in &backup.one_off_payments {
             sqlx::query(
-                "INSERT INTO transactions (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+                "INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
             )
-            .bind(transaction.id)
+            .bind(one_off_payment.id)
             .bind(user_id)
-            .bind(transaction.account_id)
-            .bind(transaction.category_id)
-            .bind(&transaction.name)
-            .bind(transaction.amount)
-            .bind(&transaction.currency)
-            .bind(transaction.date)
-            .bind(&transaction.notes)
-            .bind(&transaction.logo_url)
-            .bind(transaction.created_at)
-            .bind(transaction.updated_at)
+            .bind(one_off_payment.account_id)
+            .bind(one_off_payment.category_id)
+            .bind(&one_off_payment.name)
+            .bind(one_off_payment.amount)
+            .bind(&one_off_payment.currency)
+            .bind(one_off_payment.date)
+            .bind(&one_off_payment.notes)
+            .bind(&one_off_payment.logo_url)
+            .bind(one_off_payment.created_at)
+            .bind(one_off_payment.updated_at)
             .execute(&mut *tx)
             .await?;
         }
@@ -250,7 +250,7 @@ impl BackupServiceTrait for SqlxBackupService {
             accounts: backup.accounts.len(),
             categories: backup.categories.len(),
             subscriptions: backup.subscriptions.len(),
-            transactions: backup.transactions.len(),
+            one_off_payments: backup.one_off_payments.len(),
             debts: backup.debts.len(),
             debt_payments: backup.debt_payments.len(),
         })

@@ -56,6 +56,8 @@ pub struct Subscription {
     pub schedule_day: Option<i16>,
     pub schedule_month: Option<i16>,
     pub recurrence: Json<Recurrence>,
+    #[serde(default = "subscription_kind")]
+    pub kind: String,
     pub start_date: NaiveDate,
     pub end_date: Option<NaiveDate>,
     pub next_billing_date: Option<NaiveDate>,
@@ -84,6 +86,10 @@ pub struct CreateSubscriptionRequest {
     pub is_active: Option<bool>,
     #[serde(default = "today_date")]
     pub start_date: NaiveDate,
+    #[serde(default = "subscription_kind")]
+    pub kind: String,
+    #[serde(default)]
+    pub first_payment: Option<NaiveDate>,
     #[serde(default)]
     pub end_date: Option<NaiveDate>,
     #[serde(default)]
@@ -104,6 +110,11 @@ pub struct UpdateSubscriptionRequest {
     #[serde(default)]
     pub recurrence: Option<Recurrence>,
     pub start_date: Option<NaiveDate>,
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub first_payment: Option<NaiveDate>,
+    #[serde(default)]
+    pub clear_first_payment: bool,
     pub end_date: Option<NaiveDate>,
     #[serde(default)]
     pub clear_end_date: bool,
@@ -113,6 +124,9 @@ pub struct UpdateSubscriptionRequest {
     pub is_active: Option<bool>,
     pub notes: Option<String>,
     pub logo_url: Option<String>,
+    /// The form emptied the logo: it is removed, not left as it was.
+    #[serde(default)]
+    pub clear_logo: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -128,6 +142,7 @@ pub struct SubscriptionResponse {
     pub schedule_day: Option<i16>,
     pub schedule_month: Option<i16>,
     pub recurrence: Recurrence,
+    pub kind: String,
     pub start_date: NaiveDate,
     pub end_date: Option<NaiveDate>,
     pub next_billing_date: Option<NaiveDate>,
@@ -152,6 +167,7 @@ impl From<Subscription> for SubscriptionResponse {
             schedule_day: s.schedule_day,
             schedule_month: s.schedule_month,
             recurrence: s.recurrence.0,
+            kind: s.kind,
             start_date: s.start_date,
             end_date: s.end_date,
             next_billing_date: s.next_billing_date,
@@ -169,6 +185,10 @@ fn today_date() -> NaiveDate {
     Utc::now().date_naive()
 }
 
+fn subscription_kind() -> String {
+    "subscription".to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,6 +201,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(req.start_date, Utc::now().date_naive());
+    }
+
+    #[test]
+    fn create_request_accepts_an_explicit_first_payment() {
+        let day = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
+        let req: CreateSubscriptionRequest = serde_json::from_str(
+            r#"{"name":"First","amount":"10.00","currency":"EUR","frequency":"monthly","first_payment":"2026-11-26"}"#,
+        )
+        .unwrap();
+        assert_eq!(req.first_payment, Some(day));
     }
 
     #[test]
@@ -200,6 +230,9 @@ mod tests {
             category_id: None,
             notes: None,
             logo_url: None,
+            first_payment: None,
+
+            kind: "subscription".to_string(),
         };
         assert!(req.validate().is_ok());
     }
@@ -221,6 +254,9 @@ mod tests {
             category_id: None,
             notes: None,
             logo_url: None,
+            first_payment: None,
+
+            kind: "subscription".to_string(),
         };
         assert!(req.validate().is_err());
     }
@@ -242,6 +278,9 @@ mod tests {
             category_id: None,
             notes: None,
             logo_url: None,
+            first_payment: None,
+
+            kind: "subscription".to_string(),
         };
         assert!(req.validate().is_err());
     }
@@ -265,6 +304,11 @@ mod tests {
             is_active: None,
             notes: None,
             logo_url: None,
+            first_payment: None,
+            clear_first_payment: false,
+
+            kind: None,
+            clear_logo: false,
         };
         assert!(req.name.is_none());
         assert!(req.amount.is_none());
@@ -290,6 +334,11 @@ mod tests {
             is_active: Some(false),
             notes: None,
             logo_url: None,
+            first_payment: None,
+            clear_first_payment: false,
+
+            kind: None,
+            clear_logo: false,
         };
         assert_eq!(req.name.as_deref(), Some("New Name"));
         assert_eq!(req.frequency.as_deref(), Some("yearly"));
@@ -321,6 +370,8 @@ mod tests {
             logo_url: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         let resp = SubscriptionResponse::from(sub);
         assert_eq!(resp.id, uid);
@@ -351,6 +402,8 @@ mod tests {
             logo_url: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         let json = serde_json::to_value(&resp).unwrap();
         assert!(json.get("id").is_some());
@@ -377,6 +430,9 @@ mod tests {
                 category_id: None,
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+
+                kind: "subscription".to_string(),
             };
             assert!(req.validate().is_ok());
         }
@@ -404,6 +460,8 @@ mod tests {
             logo_url: Some("https://logo.clearbit.com/netflix.com".to_string()),
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         let json = serde_json::to_value(&resp).unwrap();
         assert!(json.get("logo_url").is_some());
@@ -432,6 +490,8 @@ mod tests {
             logo_url: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         assert!(!resp.is_active);
         assert!(resp.notes.is_some());
@@ -455,6 +515,9 @@ mod tests {
             category_id: Some(cat_id),
             notes: None,
             logo_url: None,
+            first_payment: None,
+
+            kind: "subscription".to_string(),
         };
         assert!(req.validate().is_ok());
         assert_eq!(req.category_id, Some(cat_id));
@@ -479,6 +542,11 @@ mod tests {
             is_active: Some(true),
             notes: None,
             logo_url: None,
+            first_payment: None,
+            clear_first_payment: false,
+
+            kind: None,
+            clear_logo: false,
         };
         assert!(req.next_billing_date.is_some());
         assert_eq!(req.is_active, Some(true));
@@ -506,6 +574,8 @@ mod tests {
             logo_url: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         assert!(resp.next_billing_date.is_some());
     }
@@ -532,6 +602,8 @@ mod tests {
             logo_url: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         assert!(resp.next_billing_date.is_none());
     }

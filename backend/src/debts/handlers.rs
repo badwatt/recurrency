@@ -98,3 +98,18 @@ pub async fn payments(
     let user_id = user_id(&state, query, &headers).await?;
     Ok(Json(state.debt_service.payments(user_id, id).await?))
 }
+
+pub async fn delete_payment(
+    State(state): State<AppState>,
+    OptionalQuery(query): OptionalQuery<AuthQuery>,
+    Path((id, payment_id)): Path<(Uuid, Uuid)>,
+    headers: HeaderMap,
+) -> AppResult<Json<DebtResponse>> {
+    let user_id = user_id(&state, query, &headers).await?;
+    Ok(Json(
+        state
+            .debt_service
+            .delete_payment(user_id, id, payment_id)
+            .await?,
+    ))
+}

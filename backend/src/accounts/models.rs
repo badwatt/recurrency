@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
 
-/// A budgeting account. Every subscription and transaction belongs to one.
+/// A budgeting account. Every subscription and one_off_payment belongs to one.
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Account {
     pub id: Uuid,
@@ -68,7 +68,8 @@ impl From<Account> for AccountResponse {
 pub struct AccountWithCounts {
     pub account: AccountResponse,
     pub subscription_count: i64,
-    pub transaction_count: i64,
+    #[serde(rename = "one_off_payment_count")]
+    pub one_off_payment_count: i64,
 }
 
 #[cfg(test)]
@@ -153,11 +154,12 @@ mod tests {
         let with_counts = AccountWithCounts {
             account: sample_account().into(),
             subscription_count: 3,
-            transaction_count: 7,
+            one_off_payment_count: 7,
         };
         let json = serde_json::to_value(&with_counts).unwrap();
         assert_eq!(json["subscription_count"], 3);
-        assert_eq!(json["transaction_count"], 7);
+        // The wire name the Dioxus build reads stays.
+        assert_eq!(json["one_off_payment_count"], 7);
         assert_eq!(json["account"]["name"], "Main account");
     }
 

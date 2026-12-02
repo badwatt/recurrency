@@ -415,9 +415,10 @@ fn billing_schedule_ui_exposes_recurrence_controls() {
     assert!(src.contains("Charge on"));
     assert!(src.contains("Charge on these days"));
     assert!(src.contains("Annual dates"));
-    assert!(src.contains("Start date"));
+    assert!(src.contains("First payment"));
     assert!(src.contains("End date"));
-    assert!(src.contains("Leave empty to start from today."));
+    assert!(src.contains("+ Add first payment"));
+    assert!(src.contains("+ Add end date"));
     assert!(src.contains("Last billing date (inclusive)."));
 }
 

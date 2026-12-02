@@ -341,11 +341,12 @@ mod tests {
                 updated_at: chrono::Utc::now(),
             },
             subscription_count: 5,
-            transaction_count: 10,
+            one_off_payment_count: 10,
         };
         let json = serde_json::to_string(&resp).unwrap();
         assert!(json.contains("subscription_count"));
-        assert!(json.contains("transaction_count"));
+        // The wire name the Dioxus build reads stays.
+        assert!(json.contains("one_off_payment_count"));
         assert!(json.contains("Counts Test"));
     }
 
@@ -438,10 +439,10 @@ mod tests {
                 updated_at: chrono::Utc::now(),
             },
             subscription_count: 0,
-            transaction_count: 0,
+            one_off_payment_count: 0,
         };
         assert_eq!(resp.subscription_count, 0);
-        assert_eq!(resp.transaction_count, 0);
+        assert_eq!(resp.one_off_payment_count, 0);
     }
 
     #[test]
@@ -459,10 +460,10 @@ mod tests {
                 updated_at: chrono::Utc::now(),
             },
             subscription_count: 999999,
-            transaction_count: 999999,
+            one_off_payment_count: 999999,
         };
         assert_eq!(resp.subscription_count, 999999);
-        assert_eq!(resp.transaction_count, 999999);
+        assert_eq!(resp.one_off_payment_count, 999999);
     }
 
     #[test]
@@ -547,9 +548,9 @@ mod tests {
                 updated_at: chrono::Utc::now(),
             },
             subscription_count: 100,
-            transaction_count: 200,
+            one_off_payment_count: 200,
         };
-        assert_eq!(resp.subscription_count + resp.transaction_count, 300);
+        assert_eq!(resp.subscription_count + resp.one_off_payment_count, 300);
     }
 
     #[test]

@@ -234,7 +234,7 @@ impl AccountService {
         .await?;
 
         sqlx::query(
-            "UPDATE transactions SET account_id = $1 WHERE account_id = $2 AND user_id = $3",
+            "UPDATE one_off_payments SET account_id = $1 WHERE account_id = $2 AND user_id = $3",
         )
         .bind(default_account.id)
         .bind(id)
@@ -305,8 +305,8 @@ impl AccountService {
             .fetch_one(pool)
             .await?;
 
-            let transaction_count: (i64,) = sqlx::query_as(
-                "SELECT COUNT(*) FROM transactions WHERE account_id = $1 AND user_id = $2",
+            let one_off_payment_count: (i64,) = sqlx::query_as(
+                "SELECT COUNT(*) FROM one_off_payments WHERE account_id = $1 AND user_id = $2",
             )
             .bind(account.id)
             .bind(user_id)
@@ -316,7 +316,7 @@ impl AccountService {
             result.push(AccountWithCounts {
                 account: account.into(),
                 subscription_count: subscription_count.0,
-                transaction_count: transaction_count.0,
+                one_off_payment_count: one_off_payment_count.0,
             });
         }
 

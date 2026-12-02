@@ -175,6 +175,7 @@ impl EntryForm {
             } else {
                 Some(self.notes.clone())
             },
+            first_payment: None,
             logo_url: if self.logo_url.is_empty() {
                 None
             } else {

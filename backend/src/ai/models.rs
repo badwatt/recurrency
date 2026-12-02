@@ -12,7 +12,7 @@ pub const TRANSCRIPTION_MODEL: &str = "whisper-1";
 pub const MAX_MODELS: usize = 200;
 pub const MAX_TRANSCRIPTION_BYTES: usize = 10_000_000;
 pub const TRANSCRIPTION_BODY_LIMIT_BYTES: usize = 15 * 1024 * 1024;
-pub const AI_JSON_INSTRUCTION: &str = r#"You are the Recurrency assistant. The user manages subscriptions, one-time transactions and debts.
+pub const AI_JSON_INSTRUCTION: &str = r#"You are the Recurrency assistant. The user manages subscriptions, one-time one_off_payments and debts.
 Respond with ONLY one JSON object and no markdown fences:
 {"reply":"short natural-language confirmation or answer","actions":[]}
 Allowed action objects:

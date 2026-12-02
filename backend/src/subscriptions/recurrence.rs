@@ -185,6 +185,30 @@ pub fn occurrences_between(
     result
 }
 
+/// The first billing date: an explicit first payment wins over the recurrence.
+pub fn first_billing_date(
+    first_payment: Option<NaiveDate>,
+    start: NaiveDate,
+    recurrence: &Recurrence,
+    from: NaiveDate,
+    end_date: Option<NaiveDate>,
+) -> Option<NaiveDate> {
+    first_payment.or_else(|| next_occurrence_on_or_after(start, recurrence, from, end_date))
+}
+
+/// A first payment that only repeats the schedule's own start is a form
+/// echoing the anchor back, not a change: honouring it would move the next
+/// charge to that (already billed) date and bill it again.
+pub fn first_payment_change(
+    first_payment: Option<NaiveDate>,
+    start: NaiveDate,
+) -> Option<NaiveDate> {
+    match first_payment {
+        Some(date) if date == start => None,
+        other => other,
+    }
+}
+
 /// First occurrence on or after `from`, respecting the inclusive end date.
 pub fn next_occurrence_on_or_after(
     start: NaiveDate,
@@ -487,6 +511,25 @@ mod tests {
             .map(|day| (date(2026, 1, day), Decimal::from(5)))
             .collect::<Vec<_>>();
         assert_eq!(occurrences, expected);
+    }
+
+    #[test]
+    fn explicit_first_payment_overrides_recurrence() {
+        let start = date(2026, 11, 26);
+        let recurrence = Recurrence {
+            interval: 1,
+            unit: "month".into(),
+            days: vec![13],
+            ..Default::default()
+        };
+        assert_eq!(
+            first_billing_date(Some(start), start, &recurrence, start, None),
+            Some(start)
+        );
+        assert_eq!(
+            first_billing_date(None, start, &recurrence, start, None),
+            Some(date(2026, 12, 13))
+        );
     }
 
     #[test]

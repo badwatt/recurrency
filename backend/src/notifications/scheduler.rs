@@ -9,7 +9,7 @@ use crate::notifications::crypto::decrypt_with_secret;
 use crate::notifications::providers::{NotificationMessage, send_message};
 use crate::notifications::service::notification_secret;
 use crate::notifications::summary::{
-    SummaryAccount, SummarySubscription, SummaryTransaction, build_message,
+    SummaryAccount, SummaryOneOffPayment, SummarySubscription, build_message,
 };
 use crate::shared::date_utils::days_in_month;
 
@@ -305,8 +305,8 @@ pub(crate) async fn build_summary(
     })
     .collect::<Vec<_>>();
 
-    let transactions = sqlx::query_as::<_, (uuid::Uuid, rust_decimal::Decimal, String, chrono::NaiveDate)>(
-        "SELECT account_id, amount, currency, date FROM transactions WHERE user_id = $1 AND date >= $2 AND date <= $3",
+    let one_off_payments = sqlx::query_as::<_, (uuid::Uuid, rust_decimal::Decimal, String, chrono::NaiveDate)>(
+        "SELECT account_id, amount, currency, date FROM one_off_payments WHERE user_id = $1 AND date >= $2 AND date <= $3",
     )
     .bind(user_id)
     .bind(today.with_day(1).ok_or_else(|| "Invalid summary date".to_string())?)
@@ -319,7 +319,7 @@ pub(crate) async fn build_summary(
     .await
     .map_err(|error| error.to_string())?
     .into_iter()
-    .map(|(account_id, amount, currency, date)| SummaryTransaction {
+    .map(|(account_id, amount, currency, date)| SummaryOneOffPayment {
         account_id,
         amount,
         currency,
@@ -330,7 +330,7 @@ pub(crate) async fn build_summary(
     let body = build_message(
         &accounts,
         &subscriptions,
-        &transactions,
+        &one_off_payments,
         today,
         currency,
         &rates,

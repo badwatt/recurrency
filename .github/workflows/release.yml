@@ -318,6 +318,86 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: gh release upload "v${VERSION}" target/bin/android/recurrency-aarch64.apk --clobber
 
+  # ── Native Shell: web bundle and signed Android APK ────────
+  nsh:
+    needs: [prepare, create-release]
+    if: ${{ needs.prepare.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # CalVer YY.MM.PATCH → Android's YYMM*100+PATCH, the same number the
+      # tools crate computes.
+      - name: Read the version and its build number
+        id: version
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          IFS=. read -r YEAR MONTH PATCH <<< "$VERSION"
+          BUILD=$((10#$YEAR * 10000 + 10#$MONTH * 100 + 10#$PATCH))
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "Version ${VERSION}, Android build ${BUILD}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build the web bundle
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          nix develop . -c nsh package nsh --target web \
+            --out target/nsh-web \
+            --name Recurrency --id com.badwatt.recurrency \
+            --app-version "$VERSION" \
+            --icon frontend/assets/icons/clock-1024.png
+          (cd target/nsh-web/Recurrency && zip -qr "$GITHUB_WORKSPACE/recurrency-native-${VERSION}-web.zip" .)
+
+      - name: Decode the signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > recurrency-release.jks
+
+      - name: Build the signed Android APK
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          nix develop .#nsh-android -c nsh package nsh --target android \
+            --abi arm64-v8a \
+            --out target/nsh-android-release \
+            --name Recurrency --id com.badwatt.recurrency \
+            --app-version "$VERSION" --build "$BUILD" \
+            --icon frontend/assets/icons/clock-1024.png \
+            --keystore recurrency-release.jks \
+            --key-alias "${ANDROID_KEY_ALIAS:-recurrency}" \
+            --keystore-password "$ANDROID_KEYSTORE_PASSWORD"
+          mv target/nsh-android-release/Recurrency.apk \
+            "recurrency-native-${VERSION}-aarch64.apk"
+
+      - name: Upload the native artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release upload "v${VERSION}" \
+            "recurrency-native-${VERSION}-aarch64.apk" \
+            "recurrency-native-${VERSION}-web.zip" \
+            --clobber
+
   # ── Desktop bundles ─────────────────────────────────────────
   desktop:
     needs: [prepare, create-release]

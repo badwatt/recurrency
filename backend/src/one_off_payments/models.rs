@@ -5,7 +5,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-pub struct Transaction {
+pub struct OneOffPayment {
     pub id: Uuid,
     pub user_id: Uuid,
     pub account_id: Uuid,
@@ -21,7 +21,7 @@ pub struct Transaction {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct CreateTransactionRequest {
+pub struct CreateOneOffPaymentRequest {
     pub name: String,
     pub amount: Decimal,
     pub currency: String,
@@ -34,7 +34,7 @@ pub struct CreateTransactionRequest {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct UpdateTransactionRequest {
+pub struct UpdateOneOffPaymentRequest {
     pub name: Option<String>,
     pub amount: Option<Decimal>,
     pub currency: Option<String>,
@@ -46,7 +46,7 @@ pub struct UpdateTransactionRequest {
 }
 
 #[derive(Debug, Serialize)]
-pub struct TransactionResponse {
+pub struct OneOffPaymentResponse {
     pub id: Uuid,
     pub user_id: Uuid,
     pub account_id: Uuid,
@@ -61,8 +61,8 @@ pub struct TransactionResponse {
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<Transaction> for TransactionResponse {
-    fn from(t: Transaction) -> Self {
+impl From<OneOffPayment> for OneOffPaymentResponse {
+    fn from(t: OneOffPayment) -> Self {
         Self {
             id: t.id,
             user_id: t.user_id,
@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn create_transaction_request_fields() {
-        let req = CreateTransactionRequest {
+        let req = CreateOneOffPaymentRequest {
             account_id: Uuid::new_v4(),
             name: "Coffee".to_string(),
             amount: Decimal::from(450),
@@ -102,7 +102,7 @@ mod tests {
 
     #[test]
     fn update_transaction_all_none() {
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             account_id: None,
             name: None,
             amount: None,
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn update_transaction_some_fields() {
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             name: Some("New Name".to_string()),
             amount: Some(Decimal::TEN),
             currency: None,
@@ -133,11 +133,11 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_serialization() {
+    fn one_off_payment_response_serialization() {
         let uid = Uuid::new_v4();
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
-        let resp = TransactionResponse {
+        let resp = OneOffPaymentResponse {
             account_id: Uuid::new_v4(),
             id: uid,
             user_id,
@@ -157,11 +157,11 @@ mod tests {
     }
 
     #[test]
-    fn transaction_from_transaction_response() {
+    fn one_off_payment_from_transaction_response() {
         let uid = Uuid::new_v4();
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
-        let t = Transaction {
+        let t = OneOffPayment {
             account_id: Uuid::new_v4(),
             id: uid,
             user_id,
@@ -175,7 +175,7 @@ mod tests {
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
-        let resp = TransactionResponse::from(t);
+        let resp = OneOffPaymentResponse::from(t);
         assert_eq!(resp.id, uid);
         assert_eq!(resp.name, "Coffee");
         assert_eq!(resp.notes, Some("latte".to_string()));
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn create_transaction_request_missing_optional() {
-        let req = CreateTransactionRequest {
+        let req = CreateOneOffPaymentRequest {
             name: "Gas".to_string(),
             amount: Decimal::from(5000),
             currency: "USD".to_string(),
@@ -198,8 +198,8 @@ mod tests {
     }
 
     #[test]
-    fn transaction_with_logo_url() {
-        let t = Transaction {
+    fn one_off_payment_with_logo_url() {
+        let t = OneOffPayment {
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -218,8 +218,8 @@ mod tests {
     }
 
     #[test]
-    fn transaction_without_optional_fields() {
-        let t = Transaction {
+    fn one_off_payment_without_optional_fields() {
+        let t = OneOffPayment {
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -240,7 +240,7 @@ mod tests {
     #[test]
     fn create_transaction_with_category_id() {
         let cat_id = Uuid::new_v4();
-        let req = CreateTransactionRequest {
+        let req = CreateOneOffPaymentRequest {
             name: "Dinner".to_string(),
             amount: Decimal::from(7500),
             currency: "USD".to_string(),
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn update_transaction_with_logo_url() {
-        let req = UpdateTransactionRequest {
+        let req = UpdateOneOffPaymentRequest {
             account_id: None,
             name: None,
             amount: None,
@@ -270,8 +270,8 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_with_notes_and_logo() {
-        let resp = TransactionResponse {
+    fn one_off_payment_response_with_notes_and_logo() {
+        let resp = OneOffPaymentResponse {
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -291,11 +291,11 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_from_transaction_roundtrip() {
+    fn one_off_payment_response_from_transaction_roundtrip() {
         let uid = Uuid::new_v4();
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
-        let t = Transaction {
+        let t = OneOffPayment {
             id: uid,
             user_id,
             account_id: Uuid::new_v4(),
@@ -309,7 +309,7 @@ mod tests {
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
-        let resp = TransactionResponse::from(t);
+        let resp = OneOffPaymentResponse::from(t);
         assert_eq!(resp.id, uid);
         assert_eq!(resp.name, "Lunch");
         assert_eq!(resp.currency, "JPY");

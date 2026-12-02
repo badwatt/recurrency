@@ -10,10 +10,10 @@ use crate::notifications::service::{NotificationServiceTrait, SqlxNotificationSe
 use crate::notifications::settings::{
     NotificationSettingsServiceTrait, SqlxNotificationSettingsService,
 };
+use crate::one_off_payments::service::{OneOffPaymentServiceTrait, SqlxOneOffPaymentService};
 use crate::preferences::service::{PreferencesServiceTrait, SqlxPreferencesService};
 use crate::reports::service::{ReportServiceTrait, SqlxReportService};
 use crate::subscriptions::service::{SqlxSubscriptionService, SubscriptionServiceTrait};
-use crate::transactions::service::{SqlxTransactionService, TransactionServiceTrait};
 use std::sync::Arc;
 
 /// Application state - holds the DB pool and every injectable service port.
@@ -24,7 +24,7 @@ pub struct AppState {
     pub(crate) admin_service: Arc<dyn AdminServiceTrait>,
     pub(crate) ai_service: Arc<dyn AiServiceTrait>,
     pub(crate) subscription_service: Arc<dyn SubscriptionServiceTrait>,
-    pub(crate) transaction_service: Arc<dyn TransactionServiceTrait>,
+    pub(crate) one_off_payment_service: Arc<dyn OneOffPaymentServiceTrait>,
     pub(crate) account_service: Arc<dyn AccountServiceTrait>,
     pub(crate) backup_service: Arc<dyn BackupServiceTrait>,
     pub(crate) category_service: Arc<dyn CategoryServiceTrait>,
@@ -44,7 +44,7 @@ impl AppState {
             admin_service: Arc::new(SqlxAdminService::new(pool.clone())),
             ai_service: Arc::new(SqlxAiService::new(pool.clone())),
             subscription_service: Arc::new(SqlxSubscriptionService::new(pool.clone())),
-            transaction_service: Arc::new(SqlxTransactionService::new(pool.clone())),
+            one_off_payment_service: Arc::new(SqlxOneOffPaymentService::new(pool.clone())),
             account_service: Arc::new(SqlxAccountService::new(pool.clone())),
             backup_service: Arc::new(SqlxBackupService::new(pool.clone())),
             category_service: Arc::new(SqlxCategoryService::new(pool.clone())),

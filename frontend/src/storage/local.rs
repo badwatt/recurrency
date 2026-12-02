@@ -287,6 +287,8 @@ pub async fn update_subscription(
     }
     if let Some(next_billing_date) = req.next_billing_date {
         sub.next_billing_date = Some(next_billing_date);
+    } else if let Some(first_payment) = req.first_payment {
+        sub.next_billing_date = Some(first_payment);
     } else {
         sub.next_billing_date = crate::utils::recurrence::next_occurrence_on_or_after(
             sub.start_date,
@@ -800,7 +802,10 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
     if req.name.trim().is_empty() {
         return Err(ApiError::Http(400, "Debt name is required".into()));
     }
-    let start_date = req.start_date.unwrap_or_else(|| Utc::now().date_naive());
+    let start_date = req
+        .first_payment
+        .or(req.start_date)
+        .unwrap_or_else(|| Utc::now().date_naive());
     let mut payment_days = req.payment_days.clone();
     let (monthly_payment, next_payment_date, subscription_id) =
         if debt_type == crate::utils::constants::DEBT_TYPE_AUTOMATIC {
@@ -833,6 +838,7 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
                     account_id,
                     category_id: Some(category_id),
                     notes: Some("Automatic debt payment".to_string()),
+                    first_payment: None,
                     logo_url: req.logo_url.clone(),
                 })
                 .await?;
@@ -969,6 +975,7 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
                     account_id,
                     category_id: Some(category_id),
                     notes: Some("Automatic debt payment".to_string()),
+                    first_payment: None,
                     logo_url: req.logo_url.clone().or_else(|| existing.logo_url.clone()),
                 })
                 .await?;
@@ -1554,6 +1561,7 @@ mod tests {
             account_id: Uuid::nil(),
             category_id: None,
             notes: Some("first".into()),
+            first_payment: None,
             logo_url: None,
         }
     }
@@ -1581,6 +1589,8 @@ mod tests {
             debt_type: debt_type.into(),
             monthly_payment: Some(dec!(10)),
             payment_days: vec![today().day() as u8],
+            first_payment: Some(date(2024, 1, 1)),
+            clear_first_payment: false,
             start_date: Some(date(2024, 1, 1)),
             notes: None,
             logo_url: None,

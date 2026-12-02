@@ -412,6 +412,8 @@ mod tests {
             logo_url: Some("https://logo.netflix.com".to_string()),
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         let json = serde_json::to_string(&resp).unwrap();
         assert!(json.contains("Netflix"));
@@ -520,6 +522,8 @@ mod tests {
                 logo_url: None,
                 created_at: chrono::Utc::now(),
                 updated_at: chrono::Utc::now(),
+
+                kind: "subscription".to_string(),
             };
             let json = serde_json::to_string(&resp).unwrap();
             assert!(json.contains(currency));
@@ -549,6 +553,8 @@ mod tests {
             logo_url: None,
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         let json = serde_json::to_string(&resp).unwrap();
         // Either no notes field or notes is null
@@ -581,6 +587,8 @@ mod tests {
             logo_url: None,
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
+
+            kind: "subscription".to_string(),
         };
         let json = serde_json::to_string(&resp).unwrap();
         // logo_url is either not present or null
@@ -799,6 +807,8 @@ fn resolve_subscription_name_unicode() {
         logo_url: None,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+
+        kind: "subscription".to_string(),
     };
     let req = UpdateSubscriptionRequest {
         account_id: None,
@@ -817,6 +827,11 @@ fn resolve_subscription_name_unicode() {
         is_active: None,
         notes: None,
         logo_url: None,
+        first_payment: None,
+        clear_first_payment: false,
+
+        kind: None,
+        clear_logo: false,
     };
     // Inline: name comes from req
     let name = req.name.clone().unwrap_or(existing.name.clone());
@@ -846,6 +861,8 @@ fn resolve_subscription_all_none_preserves_existing() {
         logo_url: Some("https://old.png".to_string()),
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+
+        kind: "subscription".to_string(),
     };
     let req = UpdateSubscriptionRequest {
         name: None,
@@ -864,6 +881,11 @@ fn resolve_subscription_all_none_preserves_existing() {
         is_active: None,
         notes: None,
         logo_url: None,
+        first_payment: None,
+        clear_first_payment: false,
+
+        kind: None,
+        clear_logo: false,
     };
     // Inline: when all req fields are None, existing values are preserved
     let name = req.name.clone().unwrap_or(existing.name.clone());
@@ -895,6 +917,8 @@ fn resolve_subscription_partial_update_amount_only() {
         logo_url: None,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+
+        kind: "subscription".to_string(),
     };
     let req = UpdateSubscriptionRequest {
         account_id: None,
@@ -913,6 +937,11 @@ fn resolve_subscription_partial_update_amount_only() {
         is_active: None,
         notes: None,
         logo_url: None,
+        first_payment: None,
+        clear_first_payment: false,
+
+        kind: None,
+        clear_logo: false,
     };
     // Inline: name preserved, amount overridden
     let name = req.name.clone().unwrap_or(existing.name.clone());
@@ -944,6 +973,8 @@ fn resolve_subscription_start_date_change() {
         logo_url: None,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
+
+        kind: "subscription".to_string(),
     };
     let req = UpdateSubscriptionRequest {
         account_id: None,
@@ -962,6 +993,11 @@ fn resolve_subscription_start_date_change() {
         is_active: None,
         notes: None,
         logo_url: None,
+        first_payment: None,
+        clear_first_payment: false,
+
+        kind: None,
+        clear_logo: false,
     };
     // Inline: start_date overridden from req
     let start_date = req.start_date.unwrap_or(existing.start_date);

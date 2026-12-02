@@ -139,10 +139,10 @@ mod tests {
             year: 2024,
             month: 6,
             subscriptions_total: Decimal::new(50000, 2),
-            transactions_total: Decimal::new(20000, 2),
+            one_off_payments_total: Decimal::new(20000, 2),
             overall_total: Decimal::new(70000, 2),
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         let json = serde_json::to_string(&summary).unwrap();
         assert!(json.contains("2024"));
@@ -199,10 +199,10 @@ mod tests {
                 year: 2024,
                 month: 6,
                 subscriptions_total: Decimal::new(50000, 2),
-                transactions_total: Decimal::new(20000, 2),
+                one_off_payments_total: Decimal::new(20000, 2),
                 overall_total: Decimal::new(70000, 2),
                 subscriptions_count: 5,
-                transactions_count: 10,
+                one_off_payments_count: 10,
             },
             category_breakdown: vec![],
             recent_trends: vec![],
@@ -237,10 +237,10 @@ mod tests {
             year: 2024,
             month: 1,
             subscriptions_total: Decimal::ZERO,
-            transactions_total: Decimal::ZERO,
+            one_off_payments_total: Decimal::ZERO,
             overall_total: Decimal::ZERO,
             subscriptions_count: 0,
-            transactions_count: 0,
+            one_off_payments_count: 0,
         };
         assert_eq!(summary.subscriptions_count, 0);
         assert_eq!(summary.overall_total, Decimal::ZERO);

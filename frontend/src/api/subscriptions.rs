@@ -98,6 +98,8 @@ mod tests {
             category_id: Some(Uuid::new_v4()),
             notes: None,
             logo_url: None,
+
+            first_payment: None,
         };
         assert_eq!(req.name, "Netflix");
         assert_eq!(req.amount, dec!(15.99));
@@ -123,6 +125,8 @@ mod tests {
             category_id: None,
             notes: Some("Family plan".into()),
             logo_url: Some("https://logo.com/spotify.png".into()),
+
+            first_payment: None,
         };
         assert!(req.notes.is_some());
         assert!(req.logo_url.is_some());
@@ -147,6 +151,9 @@ mod tests {
             is_active: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
+            clear_first_payment: false,
         };
         assert_eq!(req.name.as_deref(), Some("Netflix Premium"));
         assert_eq!(req.amount.as_ref().unwrap(), &dec!(19.99));
@@ -314,6 +321,8 @@ mod tests {
             category_id: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
         };
         let json = serde_json::to_string(&req).unwrap();
         assert!(json.contains("Netflix"));
@@ -339,6 +348,9 @@ mod tests {
             is_active: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
+            clear_first_payment: false,
         };
         let json = serde_json::to_string(&req).unwrap();
         assert!(json.contains("Updated Name"));
@@ -393,6 +405,8 @@ mod tests {
             category_id: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
         }
     }
 

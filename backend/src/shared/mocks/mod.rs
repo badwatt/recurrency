@@ -22,6 +22,9 @@ use crate::categories::service::CategoryWithCounts;
 use crate::notifications::models::{
     Notification, NotificationPreferenceResponse, NotificationResponse, UpdatePreferenceRequest,
 };
+use crate::one_off_payments::models::{
+    CreateOneOffPaymentRequest, OneOffPayment, UpdateOneOffPaymentRequest,
+};
 use crate::preferences::models::{PreferencesResponse, UpdatePreferencesRequest};
 use crate::reports::models::{CategoryBreakdown, MonthlySummary, ReportResponse, SpendingTrend};
 use crate::shared::error::{AppError, AppResult};
@@ -29,9 +32,6 @@ use crate::subscriptions::models::{
     CreateSubscriptionRequest, Subscription, UpdateSubscriptionRequest,
 };
 use crate::subscriptions::service::CalendarItem;
-use crate::transactions::models::{
-    CreateTransactionRequest, Transaction, UpdateTransactionRequest,
-};
 
 /// Configuration for mock behavior
 #[derive(Clone, Debug)]
@@ -622,7 +622,7 @@ impl MockCategoryService {
             .map(|c| CategoryWithCounts {
                 category: c.into(),
                 subscription_count: 0,
-                transaction_count: 0,
+                one_off_payment_count: 0,
             })
             .collect())
     }
@@ -707,6 +707,8 @@ impl MockSubscriptionService {
             logo_url: req.logo_url,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+
+            kind: "subscription".to_string(),
         };
 
         self.subscriptions
@@ -841,26 +843,26 @@ impl MockSubscriptionService {
 }
 
 // ============================================================================
-// Transaction Service Trait + Mock
+// OneOffPayment Service Trait + Mock
 // ============================================================================
 
-pub struct MockTransactionService {
+pub struct MockOneOffPaymentService {
     pub(crate) config: MockConfig,
-    pub(crate) transactions: Arc<std::sync::Mutex<Vec<Transaction>>>,
-    pub(crate) create_calls: Arc<std::sync::Mutex<Vec<(Uuid, CreateTransactionRequest)>>>,
+    pub(crate) one_off_payments: Arc<std::sync::Mutex<Vec<OneOffPayment>>>,
+    pub(crate) create_calls: Arc<std::sync::Mutex<Vec<(Uuid, CreateOneOffPaymentRequest)>>>,
 }
 
-impl Default for MockTransactionService {
+impl Default for MockOneOffPaymentService {
     fn default() -> Self {
         Self::success()
     }
 }
 
-impl MockTransactionService {
+impl MockOneOffPaymentService {
     pub fn new(config: MockConfig) -> Self {
         Self {
             config,
-            transactions: Arc::new(std::sync::Mutex::new(Vec::new())),
+            one_off_payments: Arc::new(std::sync::Mutex::new(Vec::new())),
             create_calls: Arc::new(std::sync::Mutex::new(Vec::new())),
         }
     }
@@ -873,23 +875,23 @@ impl MockTransactionService {
         Self::new(MockConfig::failure(message))
     }
 
-    pub fn with_transactions(transactions: Vec<Transaction>) -> Self {
+    pub fn with_transactions(one_off_payments: Vec<OneOffPayment>) -> Self {
         let mock = Self::success();
-        *mock.transactions.lock().unwrap() = transactions;
+        *mock.one_off_payments.lock().unwrap() = one_off_payments;
         mock
     }
 
-    pub fn add_transaction(&self, transaction: Transaction) {
-        self.transactions.lock().unwrap().push(transaction);
+    pub fn add_transaction(&self, one_off_payment: OneOffPayment) {
+        self.one_off_payments.lock().unwrap().push(one_off_payment);
     }
 }
 
-impl MockTransactionService {
+impl MockOneOffPaymentService {
     pub async fn create(
         &self,
         user_id: Uuid,
-        req: CreateTransactionRequest,
-    ) -> AppResult<Transaction> {
+        req: CreateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment> {
         self.create_calls
             .lock()
             .unwrap()
@@ -899,7 +901,7 @@ impl MockTransactionService {
             return Err(AppError::BadRequest(self.config.error_message.clone()));
         }
 
-        let transaction = Transaction {
+        let one_off_payment = OneOffPayment {
             id: Uuid::new_v4(),
             user_id,
             account_id: Uuid::new_v4(),
@@ -914,16 +916,19 @@ impl MockTransactionService {
             updated_at: Utc::now(),
         };
 
-        self.transactions.lock().unwrap().push(transaction.clone());
-        Ok(transaction)
+        self.one_off_payments
+            .lock()
+            .unwrap()
+            .push(one_off_payment.clone());
+        Ok(one_off_payment)
     }
 
-    pub async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<Transaction>> {
+    pub async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<OneOffPayment>> {
         if self.config.should_fail {
             return Err(AppError::Internal(self.config.error_message.clone()));
         }
 
-        let trans = self.transactions.lock().unwrap();
+        let trans = self.one_off_payments.lock().unwrap();
         Ok(trans
             .iter()
             .filter(|t| t.user_id == user_id)
@@ -931,34 +936,34 @@ impl MockTransactionService {
             .collect())
     }
 
-    pub async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<Transaction> {
+    pub async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment> {
         if self.config.should_fail {
             return Err(AppError::NotFound(self.config.error_message.clone()));
         }
 
-        let trans = self.transactions.lock().unwrap();
+        let trans = self.one_off_payments.lock().unwrap();
         trans
             .iter()
             .find(|t| t.id == id && t.user_id == user_id)
             .cloned()
-            .ok_or_else(|| AppError::NotFound("Transaction not found".to_string()))
+            .ok_or_else(|| AppError::NotFound("OneOffPayment not found".to_string()))
     }
 
     pub async fn update(
         &self,
         user_id: Uuid,
         id: Uuid,
-        req: UpdateTransactionRequest,
-    ) -> AppResult<Transaction> {
+        req: UpdateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment> {
         if self.config.should_fail {
             return Err(AppError::NotFound(self.config.error_message.clone()));
         }
 
-        let mut trans = self.transactions.lock().unwrap();
+        let mut trans = self.one_off_payments.lock().unwrap();
         let t = trans
             .iter_mut()
             .find(|t| t.id == id && t.user_id == user_id)
-            .ok_or_else(|| AppError::NotFound("Transaction not found".to_string()))?;
+            .ok_or_else(|| AppError::NotFound("OneOffPayment not found".to_string()))?;
 
         if let Some(name) = req.name {
             t.name = name;
@@ -976,12 +981,12 @@ impl MockTransactionService {
             return Err(AppError::NotFound(self.config.error_message.clone()));
         }
 
-        let mut trans = self.transactions.lock().unwrap();
+        let mut trans = self.one_off_payments.lock().unwrap();
         let existed = trans.iter().any(|t| t.id == id && t.user_id == user_id);
         trans.retain(|t| !(t.id == id && t.user_id == user_id));
 
         if !existed {
-            return Err(AppError::NotFound("Transaction not found".to_string()));
+            return Err(AppError::NotFound("OneOffPayment not found".to_string()));
         }
         Ok(())
     }
@@ -991,12 +996,12 @@ impl MockTransactionService {
         user_id: Uuid,
         from: NaiveDate,
         to: NaiveDate,
-    ) -> AppResult<Vec<Transaction>> {
+    ) -> AppResult<Vec<OneOffPayment>> {
         if self.config.should_fail {
             return Err(AppError::Internal(self.config.error_message.clone()));
         }
 
-        let trans = self.transactions.lock().unwrap();
+        let trans = self.one_off_payments.lock().unwrap();
         Ok(trans
             .iter()
             .filter(|t| t.user_id == user_id && t.date >= from && t.date <= to)
@@ -1195,10 +1200,10 @@ fn make_mock_summary(year: i32, month: u32) -> MonthlySummary {
         year,
         month,
         subscriptions_total: Decimal::from_str("500.00").unwrap(),
-        transactions_total: Decimal::from_str("200.00").unwrap(),
+        one_off_payments_total: Decimal::from_str("200.00").unwrap(),
         overall_total: Decimal::from_str("700.00").unwrap(),
         subscriptions_count: 5,
-        transactions_count: 10,
+        one_off_payments_count: 10,
     }
 }
 
@@ -2123,7 +2128,7 @@ mod tests {
             let counts = result.unwrap();
             assert_eq!(counts.len(), 2);
             assert_eq!(counts[0].subscription_count, 0);
-            assert_eq!(counts[0].transaction_count, 0);
+            assert_eq!(counts[0].one_off_payment_count, 0);
         }
 
         #[tokio::test]
@@ -2209,11 +2214,13 @@ mod tests {
                 recurrence: None,
                 is_active: None,
                 start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+                first_payment: None,
                 end_date: None,
                 account_id: Uuid::new_v4(),
                 category_id: Some(Uuid::new_v4()),
                 notes: None,
                 logo_url: None,
+                kind: "subscription".to_string(),
             }
         }
 
@@ -2337,6 +2344,11 @@ mod tests {
                 is_active: Some(false),
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(user_id, sub.id, req).await;
             assert!(result.is_ok());
@@ -2365,6 +2377,11 @@ mod tests {
                 is_active: None,
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(Uuid::new_v4(), Uuid::new_v4(), req).await;
             assert!(result.is_err());
@@ -2390,6 +2407,11 @@ mod tests {
                 is_active: None,
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(Uuid::new_v4(), Uuid::new_v4(), req).await;
             assert!(result.is_err());
@@ -2503,6 +2525,8 @@ mod tests {
                 logo_url: None,
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
+
+                kind: "subscription".to_string(),
             };
             mock.add_subscription(sub);
             let result = mock.get_all(user_id).await.unwrap();
@@ -2532,6 +2556,8 @@ mod tests {
                 logo_url: None,
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
+
+                kind: "subscription".to_string(),
             };
             let mock = MockSubscriptionService::with_subscriptions(vec![sub]);
             let result = mock.get_all(user_id).await.unwrap();
@@ -2539,27 +2565,27 @@ mod tests {
         }
     }
 
-    // ── MockTransactionService Tests ─────────────────────────────────────
+    // ── MockOneOffPaymentService Tests ─────────────────────────────────────
 
     mod mock_transaction_service {
         use super::*;
 
-        fn make_transaction_request(name: &str) -> CreateTransactionRequest {
-            CreateTransactionRequest {
+        fn make_transaction_request(name: &str) -> CreateOneOffPaymentRequest {
+            CreateOneOffPaymentRequest {
                 name: name.to_string(),
                 amount: Decimal::from_str("25.00").unwrap(),
                 currency: "USD".to_string(),
                 date: NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
                 account_id: Uuid::new_v4(),
                 category_id: Some(Uuid::new_v4()),
-                notes: Some("Test transaction".to_string()),
+                notes: Some("Test one_off_payment".to_string()),
                 logo_url: None,
             }
         }
 
         #[tokio::test]
         pub async fn create_success() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let req = make_transaction_request("Coffee");
 
@@ -2571,7 +2597,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn create_failure() {
-            let mock = MockTransactionService::failure("Transaction creation failed");
+            let mock = MockOneOffPaymentService::failure("OneOffPayment creation failed");
             let req = make_transaction_request("Fail");
             let result = mock.create(Uuid::new_v4(), req).await;
             assert!(result.is_err());
@@ -2579,7 +2605,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn create_records_call() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             mock.create(user_id, make_transaction_request("Rec"))
                 .await
@@ -2590,7 +2616,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn get_all_returns_user_transactions() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
 
             mock.create(user_id, make_transaction_request("Trans 1"))
@@ -2607,7 +2633,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn get_all_filters_by_user() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user1 = Uuid::new_v4();
             let user2 = Uuid::new_v4();
 
@@ -2624,14 +2650,14 @@ mod tests {
 
         #[tokio::test]
         pub async fn get_all_failure() {
-            let mock = MockTransactionService::failure("DB error");
+            let mock = MockOneOffPaymentService::failure("DB error");
             let result = mock.get_all(Uuid::new_v4()).await;
             assert!(result.is_err());
         }
 
         #[tokio::test]
         pub async fn get_by_id_success() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let trans = mock
                 .create(user_id, make_transaction_request("Find Me"))
@@ -2645,28 +2671,28 @@ mod tests {
 
         #[tokio::test]
         pub async fn get_by_id_not_found() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let result = mock.get_by_id(Uuid::new_v4(), Uuid::new_v4()).await;
             assert!(result.is_err());
         }
 
         #[tokio::test]
         pub async fn get_by_id_failure() {
-            let mock = MockTransactionService::failure("DB error");
+            let mock = MockOneOffPaymentService::failure("DB error");
             let result = mock.get_by_id(Uuid::new_v4(), Uuid::new_v4()).await;
             assert!(result.is_err());
         }
 
         #[tokio::test]
         pub async fn update_success() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let trans = mock
                 .create(user_id, make_transaction_request("Original"))
                 .await
                 .unwrap();
 
-            let req = UpdateTransactionRequest {
+            let req = UpdateOneOffPaymentRequest {
                 name: Some("Updated".to_string()),
                 amount: Some(Decimal::from_str("50.00").unwrap()),
                 currency: None,
@@ -2684,8 +2710,8 @@ mod tests {
 
         #[tokio::test]
         pub async fn update_not_found() {
-            let mock = MockTransactionService::success();
-            let req = UpdateTransactionRequest {
+            let mock = MockOneOffPaymentService::success();
+            let req = UpdateOneOffPaymentRequest {
                 account_id: None,
                 name: Some("X".to_string()),
                 amount: None,
@@ -2701,8 +2727,8 @@ mod tests {
 
         #[tokio::test]
         pub async fn update_failure() {
-            let mock = MockTransactionService::failure("DB error");
-            let req = UpdateTransactionRequest {
+            let mock = MockOneOffPaymentService::failure("DB error");
+            let req = UpdateOneOffPaymentRequest {
                 account_id: None,
                 name: None,
                 amount: None,
@@ -2718,7 +2744,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn delete_success() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let trans = mock
                 .create(user_id, make_transaction_request("To Delete"))
@@ -2732,24 +2758,24 @@ mod tests {
 
         #[tokio::test]
         pub async fn delete_not_found() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let result = mock.delete(Uuid::new_v4(), Uuid::new_v4()).await;
             assert!(result.is_err());
         }
 
         #[tokio::test]
         pub async fn delete_failure() {
-            let mock = MockTransactionService::failure("DB error");
+            let mock = MockOneOffPaymentService::failure("DB error");
             let result = mock.delete(Uuid::new_v4(), Uuid::new_v4()).await;
             assert!(result.is_err());
         }
 
         #[tokio::test]
         pub async fn get_by_date_range_success() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
 
-            let req1 = CreateTransactionRequest {
+            let req1 = CreateOneOffPaymentRequest {
                 name: "June".to_string(),
                 amount: Decimal::from_str("50.00").unwrap(),
                 currency: "USD".to_string(),
@@ -2759,7 +2785,7 @@ mod tests {
                 notes: None,
                 logo_url: None,
             };
-            let req2 = CreateTransactionRequest {
+            let req2 = CreateOneOffPaymentRequest {
                 account_id: Uuid::new_v4(),
                 name: "July".to_string(),
                 amount: Decimal::from_str("75.00").unwrap(),
@@ -2784,7 +2810,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn get_by_date_range_empty() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let from = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
             let to = NaiveDate::from_ymd_opt(2024, 1, 31).unwrap();
@@ -2796,7 +2822,7 @@ mod tests {
 
         #[tokio::test]
         pub async fn get_by_date_range_failure() {
-            let mock = MockTransactionService::failure("DB error");
+            let mock = MockOneOffPaymentService::failure("DB error");
             let from = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
             let to = NaiveDate::from_ymd_opt(2024, 1, 31).unwrap();
             let result = mock.get_by_date_range(Uuid::new_v4(), from, to).await;
@@ -2805,9 +2831,9 @@ mod tests {
 
         #[tokio::test]
         pub async fn add_transaction_method() {
-            let mock = MockTransactionService::success();
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
-            let t = Transaction {
+            let t = OneOffPayment {
                 id: Uuid::new_v4(),
                 user_id,
                 account_id: Uuid::new_v4(),
@@ -2829,7 +2855,7 @@ mod tests {
         #[tokio::test]
         pub async fn with_transactions_constructor() {
             let user_id = Uuid::new_v4();
-            let t = Transaction {
+            let t = OneOffPayment {
                 account_id: Uuid::new_v4(),
                 id: Uuid::new_v4(),
                 user_id,
@@ -2843,7 +2869,7 @@ mod tests {
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
             };
-            let mock = MockTransactionService::with_transactions(vec![t]);
+            let mock = MockOneOffPaymentService::with_transactions(vec![t]);
             let result = mock.get_all(user_id).await.unwrap();
             assert_eq!(result.len(), 1);
         }
@@ -3139,7 +3165,7 @@ mod tests {
                 Decimal::from_str("500.00").unwrap()
             );
             assert_eq!(
-                summary.transactions_total,
+                summary.one_off_payments_total,
                 Decimal::from_str("200.00").unwrap()
             );
             assert_eq!(summary.overall_total, Decimal::from_str("700.00").unwrap());
@@ -3405,8 +3431,8 @@ mod tests {
         use crate::auth::models::User;
         use crate::categories::models::Category;
         use crate::notifications::models::Notification;
+        use crate::one_off_payments::models::OneOffPayment;
         use crate::subscriptions::models::Subscription;
-        use crate::transactions::models::Transaction;
         use chrono::NaiveDate;
         use rust_decimal::Decimal;
         use sqlx::types::chrono::Utc;
@@ -3473,6 +3499,8 @@ mod tests {
                 logo_url: None,
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
+
+                kind: "subscription".to_string(),
             };
             let cloned = sub.clone();
             assert_eq!(cloned.name, sub.name);
@@ -3481,8 +3509,8 @@ mod tests {
         }
 
         #[test]
-        fn transaction_clone_preserves_fields() {
-            let trans = Transaction {
+        fn one_off_payment_clone_preserves_fields() {
+            let trans = OneOffPayment {
                 account_id: Uuid::new_v4(),
                 id: Uuid::new_v4(),
                 user_id: Uuid::new_v4(),
@@ -3543,7 +3571,7 @@ mod tests {
 
         #[test]
         fn mock_transaction_service_default() {
-            let mock: MockTransactionService = Default::default();
+            let mock: MockOneOffPaymentService = Default::default();
             assert!(!mock.config.should_fail);
         }
 
@@ -3646,6 +3674,9 @@ mod tests {
                         category_id: None,
                         notes: None,
                         logo_url: None,
+                        first_payment: None,
+
+                        kind: "subscription".to_string(),
                     },
                 )
                 .await
@@ -3668,6 +3699,11 @@ mod tests {
                 is_active: None,
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(user_id, sub.id, req).await;
             assert!(result.is_ok());
@@ -3683,8 +3719,8 @@ mod tests {
         }
 
         #[tokio::test]
-        pub async fn transaction_delete_failure_config() {
-            let mock = MockTransactionService::failure("db gone");
+        pub async fn one_off_payment_delete_failure_config() {
+            let mock = MockOneOffPaymentService::failure("db gone");
             let result = mock.delete(Uuid::new_v4(), Uuid::new_v4()).await;
             assert!(result.is_err());
             assert!(matches!(result.unwrap_err(), AppError::NotFound(_)));
@@ -4018,6 +4054,9 @@ mod tests {
                         category_id: None,
                         notes: None,
                         logo_url: None,
+                        first_payment: None,
+
+                        kind: "subscription".to_string(),
                     },
                 )
                 .await
@@ -4040,6 +4079,11 @@ mod tests {
                 is_active: None,
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(user_id, sub.id, req).await;
             assert!(result.is_ok());
@@ -4068,6 +4112,9 @@ mod tests {
                         category_id: None,
                         notes: None,
                         logo_url: None,
+                        first_payment: None,
+
+                        kind: "subscription".to_string(),
                     },
                 )
                 .await
@@ -4090,6 +4137,11 @@ mod tests {
                 category_id: None,
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(user_id, sub.id, req).await;
             assert!(result.is_ok());
@@ -4117,6 +4169,9 @@ mod tests {
                         category_id: None,
                         notes: None,
                         logo_url: None,
+                        first_payment: None,
+
+                        kind: "subscription".to_string(),
                     },
                 )
                 .await
@@ -4140,6 +4195,11 @@ mod tests {
                 is_active: Some(false),
                 notes: None,
                 logo_url: None,
+                first_payment: None,
+                clear_first_payment: false,
+
+                kind: None,
+                clear_logo: false,
             };
             let result = mock.update(user_id, sub.id, req).await;
             assert!(result.is_ok());
@@ -4147,14 +4207,14 @@ mod tests {
         }
     }
 
-    // ── TransactionService Additional Tests ────────────────────────────────
+    // ── OneOffPaymentService Additional Tests ────────────────────────────────
 
-    mod transaction_service_additional {
+    mod one_off_payment_service_additional {
         use super::*;
 
         #[tokio::test]
-        pub async fn transaction_get_by_date_range_success() {
-            let mock = MockTransactionService::success();
+        pub async fn one_off_payment_get_by_date_range_success() {
+            let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let from = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
             let to = NaiveDate::from_ymd_opt(2024, 12, 31).unwrap();
@@ -4163,8 +4223,8 @@ mod tests {
         }
 
         #[tokio::test]
-        pub async fn transaction_get_by_date_range_failure() {
-            let mock = MockTransactionService::failure("db error");
+        pub async fn one_off_payment_get_by_date_range_failure() {
+            let mock = MockOneOffPaymentService::failure("db error");
             let result = mock
                 .get_by_date_range(
                     Uuid::new_v4(),

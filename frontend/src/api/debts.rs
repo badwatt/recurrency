@@ -80,6 +80,8 @@ mod tests {
                 debt_type: "manual".into(),
                 monthly_payment: None,
                 payment_days: Vec::new(),
+                first_payment: None,
+                clear_first_payment: false,
                 start_date: None,
                 notes: None,
                 logo_url: None,

@@ -5,11 +5,11 @@ use axum::{
 };
 use uuid::Uuid;
 
+use crate::one_off_payments::models::{
+    CreateOneOffPaymentRequest, OneOffPaymentResponse, UpdateOneOffPaymentRequest,
+};
 use crate::shared::app_state::AppState;
 use crate::shared::error::{AppError, AppResult};
-use crate::transactions::models::{
-    CreateTransactionRequest, TransactionResponse, UpdateTransactionRequest,
-};
 
 use crate::shared::auth_extractor::extract_token_from_request;
 use crate::shared::{AuthQuery, OptionalQuery};
@@ -25,8 +25,8 @@ pub async fn create(
     State(state): State<AppState>,
     OptionalQuery(query): OptionalQuery<AuthQuery>,
     headers: HeaderMap,
-    Json(req): Json<CreateTransactionRequest>,
-) -> AppResult<(StatusCode, Json<TransactionResponse>)> {
+    Json(req): Json<CreateOneOffPaymentRequest>,
+) -> AppResult<(StatusCode, Json<OneOffPaymentResponse>)> {
     let claims = state
         .auth_service
         .verify_token(&extract_token_from_request(
@@ -35,16 +35,19 @@ pub async fn create(
         )?)
         .await?;
 
-    let transaction = state.transaction_service.create(claims.sub, req).await?;
+    let one_off_payment = state
+        .one_off_payment_service
+        .create(claims.sub, req)
+        .await?;
 
-    Ok((StatusCode::CREATED, Json(transaction.into())))
+    Ok((StatusCode::CREATED, Json(one_off_payment.into())))
 }
 
 pub async fn list(
     State(state): State<AppState>,
     OptionalQuery(query): OptionalQuery<AuthQuery>,
     headers: HeaderMap,
-) -> AppResult<Json<Vec<TransactionResponse>>> {
+) -> AppResult<Json<Vec<OneOffPaymentResponse>>> {
     let claims = state
         .auth_service
         .verify_token(&extract_token_from_request(
@@ -53,9 +56,9 @@ pub async fn list(
         )?)
         .await?;
 
-    let transactions = state.transaction_service.get_all(claims.sub).await?;
+    let one_off_payments = state.one_off_payment_service.get_all(claims.sub).await?;
 
-    Ok(Json(transactions.into_iter().map(Into::into).collect()))
+    Ok(Json(one_off_payments.into_iter().map(Into::into).collect()))
 }
 
 pub async fn get(
@@ -63,7 +66,7 @@ pub async fn get(
     OptionalQuery(query): OptionalQuery<AuthQuery>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
-) -> AppResult<Json<TransactionResponse>> {
+) -> AppResult<Json<OneOffPaymentResponse>> {
     let claims = state
         .auth_service
         .verify_token(&extract_token_from_request(
@@ -72,9 +75,12 @@ pub async fn get(
         )?)
         .await?;
 
-    let transaction = state.transaction_service.get_by_id(claims.sub, id).await?;
+    let one_off_payment = state
+        .one_off_payment_service
+        .get_by_id(claims.sub, id)
+        .await?;
 
-    Ok(Json(transaction.into()))
+    Ok(Json(one_off_payment.into()))
 }
 
 pub async fn update(
@@ -82,8 +88,8 @@ pub async fn update(
     OptionalQuery(query): OptionalQuery<AuthQuery>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
-    Json(req): Json<UpdateTransactionRequest>,
-) -> AppResult<Json<TransactionResponse>> {
+    Json(req): Json<UpdateOneOffPaymentRequest>,
+) -> AppResult<Json<OneOffPaymentResponse>> {
     let claims = state
         .auth_service
         .verify_token(&extract_token_from_request(
@@ -92,12 +98,12 @@ pub async fn update(
         )?)
         .await?;
 
-    let transaction = state
-        .transaction_service
+    let one_off_payment = state
+        .one_off_payment_service
         .update(claims.sub, id, req)
         .await?;
 
-    Ok(Json(transaction.into()))
+    Ok(Json(one_off_payment.into()))
 }
 
 pub async fn delete(
@@ -114,7 +120,7 @@ pub async fn delete(
         )?)
         .await?;
 
-    state.transaction_service.delete(claims.sub, id).await?;
+    state.one_off_payment_service.delete(claims.sub, id).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -123,7 +129,7 @@ pub async fn by_date_range(
     State(state): State<AppState>,
     OptionalQuery(query): OptionalQuery<DateRangeQuery>,
     headers: HeaderMap,
-) -> AppResult<Json<Vec<TransactionResponse>>> {
+) -> AppResult<Json<Vec<OneOffPaymentResponse>>> {
     let claims = state
         .auth_service
         .verify_token(&extract_token_from_request(
@@ -144,12 +150,12 @@ pub async fn by_date_range(
         None => chrono::Utc::now().date_naive(),
     };
 
-    let transactions = state
-        .transaction_service
+    let one_off_payments = state
+        .one_off_payment_service
         .get_by_date_range(claims.sub, from_date, to_date)
         .await?;
 
-    Ok(Json(transactions.into_iter().map(Into::into).collect()))
+    Ok(Json(one_off_payments.into_iter().map(Into::into).collect()))
 }
 
 /// Parse a date string in YYYY-MM-DD format, returning None on failure.
@@ -161,7 +167,7 @@ pub(crate) fn parse_date(date_str: &str) -> Option<chrono::NaiveDate> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transactions::models::{CreateTransactionRequest, UpdateTransactionRequest};
+    use crate::one_off_payments::models::{CreateOneOffPaymentRequest, UpdateOneOffPaymentRequest};
     use chrono::Datelike;
 
     fn make_create_request(
@@ -169,7 +175,7 @@ mod tests {
         amount: &str,
         currency: &str,
         date: &str,
-    ) -> CreateTransactionRequest {
+    ) -> CreateOneOffPaymentRequest {
         let json = format!(
             r#"{{"name":"{}","amount":"{}","currency":"{}","date":"{}"}}"#,
             name, amount, currency, date
@@ -246,7 +252,7 @@ mod tests {
         assert_eq!(result.token.as_deref(), Some("mytoken"));
     }
 
-    // ── CreateTransactionRequest tests ──
+    // ── CreateOneOffPaymentRequest tests ──
 
     #[test]
     fn create_transaction_request_valid() {
@@ -268,28 +274,28 @@ mod tests {
             r#"{{"name":"Test","amount":"10.00","currency":"USD","date":"2024-06-15","category_id":"{}"}}"#,
             cat_id
         );
-        let req: CreateTransactionRequest = serde_json::from_str(&json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(&json).unwrap();
         assert!(req.category_id.is_some());
     }
 
     #[test]
     fn create_transaction_request_with_notes() {
         let json = r#"{"name":"Lunch","amount":"15.00","currency":"USD","date":"2024-06-15","notes":"Business lunch"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.notes.as_deref(), Some("Business lunch"));
     }
 
     #[test]
     fn create_transaction_request_with_logo_url() {
         let json = r#"{"name":"Coffee","amount":"4.50","currency":"USD","date":"2024-06-15","logo_url":"https://logo.cafe.com"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.logo_url.as_deref(), Some("https://logo.cafe.com"));
     }
 
     #[test]
     fn create_transaction_request_unicode() {
         let json = r#"{"name":"咖啡 ☕","amount":"25.00","currency":"CNY","date":"2024-06-15"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "咖啡 ☕");
     }
 
@@ -301,12 +307,12 @@ mod tests {
         }
     }
 
-    // ── UpdateTransactionRequest tests ──
+    // ── UpdateOneOffPaymentRequest tests ──
 
     #[test]
     fn update_transaction_request_name_only() {
         let json = r#"{"name":"Updated"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name.as_deref(), Some("Updated"));
         assert!(req.amount.is_none());
     }
@@ -314,7 +320,7 @@ mod tests {
     #[test]
     fn update_transaction_request_amount_only() {
         let json = r#"{"amount":"50.00"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.amount.is_some());
         assert!(req.name.is_none());
     }
@@ -322,14 +328,14 @@ mod tests {
     #[test]
     fn update_transaction_request_date() {
         let json = r#"{"date":"2025-12-25"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.date.is_some());
     }
 
     #[test]
     fn update_transaction_request_all_fields() {
         let json = r#"{"name":"Updated","amount":"75.00","currency":"EUR","date":"2025-12-25"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name.as_deref(), Some("Updated"));
         assert!(req.amount.is_some());
         assert_eq!(req.currency.as_deref(), Some("EUR"));
@@ -338,7 +344,7 @@ mod tests {
     #[test]
     fn update_transaction_request_empty() {
         let json = r#"{}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.name.is_none());
         assert!(req.amount.is_none());
     }
@@ -347,15 +353,15 @@ mod tests {
     fn update_transaction_request_category() {
         let cat_id = Uuid::new_v4();
         let json = format!(r#"{{"category_id":"{}"}}"#, cat_id);
-        let req: UpdateTransactionRequest = serde_json::from_str(&json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(&json).unwrap();
         assert!(req.category_id.is_some());
     }
 
-    // ── TransactionResponse tests ──
+    // ── OneOffPaymentResponse tests ──
 
     #[test]
-    fn transaction_response_serialization() {
-        let resp = TransactionResponse {
+    fn one_off_payment_response_serialization() {
+        let resp = OneOffPaymentResponse {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -376,8 +382,8 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_without_optional_fields() {
-        let resp = TransactionResponse {
+    fn one_off_payment_response_without_optional_fields() {
+        let resp = OneOffPaymentResponse {
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -423,14 +429,14 @@ mod tests {
     #[test]
     fn create_transaction_name_special_chars_edge() {
         let json = r##"{"name":"Lunch & Dinner #1","amount":"25.50","currency":"USD","date":"2024-06-15"}"##;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "Lunch & Dinner #1");
     }
 
     #[test]
     fn create_transaction_name_unicode_edge() {
         let json = r#"{"name":"café ☕","amount":"5.00","currency":"EUR","date":"2024-06-15"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.name.contains("café"));
     }
 
@@ -441,7 +447,7 @@ mod tests {
                 r#"{{"name":"Test","amount":"10.00","currency":"{}","date":"2024-06-15"}}"#,
                 currency
             );
-            let req: CreateTransactionRequest = serde_json::from_str(&json).unwrap();
+            let req: CreateOneOffPaymentRequest = serde_json::from_str(&json).unwrap();
             assert_eq!(req.currency, *currency);
         }
     }
@@ -450,21 +456,21 @@ mod tests {
     fn create_transaction_large_amount_edge() {
         let json =
             r#"{"name":"Big Purchase","amount":"999999.99","currency":"USD","date":"2024-06-15"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.amount > rust_decimal::Decimal::from(100000));
     }
 
     #[test]
     fn create_transaction_small_amount_edge() {
         let json = r#"{"name":"Tiny","amount":"0.01","currency":"USD","date":"2024-06-15"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.amount < rust_decimal::Decimal::from(1));
     }
 
     #[test]
     fn create_transaction_negative_amount_edge() {
         let json = r#"{"name":"Test","amount":"-10.00","currency":"USD","date":"2024-06-15"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.amount < rust_decimal::Decimal::ZERO);
     }
 
@@ -479,14 +485,14 @@ mod tests {
             "category_id": cat_id.to_string()
         })
         .to_string();
-        let req: CreateTransactionRequest = serde_json::from_str(&json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(&json).unwrap();
         assert_eq!(req.category_id, Some(cat_id));
     }
 
     #[test]
     fn create_transaction_with_logo_edge() {
         let json = r#"{"name":"Test","amount":"10.00","currency":"USD","date":"2024-06-15","logo_url":"https://example.com/logo.png"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(
             req.logo_url,
             Some("https://example.com/logo.png".to_string())
@@ -496,7 +502,7 @@ mod tests {
     #[test]
     fn update_transaction_partial_amount_edge() {
         let json = r#"{"amount":"99.99"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.amount.is_some());
         assert!(req.name.is_none());
         assert!(req.date.is_none());
@@ -505,7 +511,7 @@ mod tests {
     #[test]
     fn update_transaction_partial_name_edge() {
         let json = r#"{"name":"New Name"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name.as_deref(), Some("New Name"));
         assert!(req.amount.is_none());
     }
@@ -513,7 +519,7 @@ mod tests {
     #[test]
     fn update_transaction_partial_date_edge() {
         let json = r#"{"date":"2025-01-01"}"#;
-        let req: UpdateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.date.is_some());
         assert!(req.name.is_none());
     }
@@ -529,15 +535,15 @@ mod tests {
             "category_id": Uuid::new_v4().to_string()
         })
         .to_string();
-        let req: UpdateTransactionRequest = serde_json::from_str(&json).unwrap();
+        let req: UpdateOneOffPaymentRequest = serde_json::from_str(&json).unwrap();
         assert_eq!(req.name.as_deref(), Some("Updated"));
         assert!(req.amount.is_some());
         assert_eq!(req.currency.as_deref(), Some("EUR"));
     }
 
     #[test]
-    fn transaction_response_large_amount_edge() {
-        let resp = TransactionResponse {
+    fn one_off_payment_response_large_amount_edge() {
+        let resp = OneOffPaymentResponse {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -556,8 +562,8 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_zero_amount_edge() {
-        let resp = TransactionResponse {
+    fn one_off_payment_response_zero_amount_edge() {
+        let resp = OneOffPaymentResponse {
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -575,9 +581,9 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_long_notes_edge() {
+    fn one_off_payment_response_long_notes_edge() {
         let long_notes = "A".repeat(1000);
-        let resp = TransactionResponse {
+        let resp = OneOffPaymentResponse {
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -595,9 +601,9 @@ mod tests {
     }
 
     #[test]
-    fn transaction_response_long_logo_edge() {
+    fn one_off_payment_response_long_logo_edge() {
         let long_url = format!("https://example.com/{}", "a".repeat(200));
-        let resp = TransactionResponse {
+        let resp = OneOffPaymentResponse {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -654,11 +660,11 @@ fn date_range_query_all_params() {
     assert!(result.to_date.is_some());
 }
 
-// ── TransactionResponse edge cases ──
+// ── OneOffPaymentResponse edge cases ──
 #[test]
-fn transaction_response_zero_amount() {
-    use crate::transactions::models::TransactionResponse;
-    let resp = TransactionResponse {
+fn one_off_payment_response_zero_amount() {
+    use crate::one_off_payments::models::OneOffPaymentResponse;
+    let resp = OneOffPaymentResponse {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         account_id: Uuid::new_v4(),
@@ -676,9 +682,9 @@ fn transaction_response_zero_amount() {
 }
 
 #[test]
-fn transaction_response_negative_amount() {
-    use crate::transactions::models::TransactionResponse;
-    let resp = TransactionResponse {
+fn one_off_payment_response_negative_amount() {
+    use crate::one_off_payments::models::OneOffPaymentResponse;
+    let resp = OneOffPaymentResponse {
         account_id: Uuid::new_v4(),
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
