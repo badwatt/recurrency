@@ -14,38 +14,34 @@ use axum::{
     extract::State,
     http::{HeaderMap, header::AUTHORIZATION},
 };
-use recurrency_backend::accounts::models::{CreateAccountRequest, UpdateAccountRequest};
-use recurrency_backend::accounts::service::AccountService;
-use recurrency_backend::admin::service::{AdminServiceTrait, SqlxAdminService};
-use recurrency_backend::ai::models::{
-    AiModelsRequest, AiTranscriptionRequest, UpdateAiSettingsRequest,
-};
-use recurrency_backend::ai::service::{AiServiceTrait, SqlxAiService};
-use recurrency_backend::auth::models::{CreateUserRequest, LoginRequest, UpdateSettingsRequest};
-use recurrency_backend::auth::service::{AuthService, AuthServiceTrait, SqlxAuthService};
-use recurrency_backend::categories::models::CreateCategoryRequest;
-use recurrency_backend::categories::service::CategoryService;
-use recurrency_backend::cli::{AdminAction, AdminArgs};
-use recurrency_backend::debts::models::{CreateDebtRequest, RecordDebtPaymentRequest};
-use recurrency_backend::debts::service::DebtService;
-use recurrency_backend::notifications::channels::{
+use backend::accounts::models::{CreateAccountRequest, UpdateAccountRequest};
+use backend::accounts::service::AccountService;
+use backend::admin::service::{AdminServiceTrait, SqlxAdminService};
+use backend::ai::models::{AiModelsRequest, AiTranscriptionRequest, UpdateAiSettingsRequest};
+use backend::ai::service::{AiServiceTrait, SqlxAiService};
+use backend::auth::models::{CreateUserRequest, LoginRequest, UpdateSettingsRequest};
+use backend::auth::service::{AuthService, AuthServiceTrait, SqlxAuthService};
+use backend::categories::models::CreateCategoryRequest;
+use backend::categories::service::CategoryService;
+use backend::cli::{AdminAction, AdminArgs};
+use backend::debts::models::{CreateDebtRequest, RecordDebtPaymentRequest};
+use backend::debts::service::DebtService;
+use backend::notifications::channels::{
     MASKED_VALUE, NotificationProvider, UpdateNotificationChannelRequest,
     UpdateSummaryNotificationSettingsRequest,
 };
-use recurrency_backend::notifications::scheduler;
-use recurrency_backend::notifications::settings::{
+use backend::notifications::scheduler;
+use backend::notifications::settings::{
     NotificationSettingsServiceTrait, SqlxNotificationSettingsService,
 };
-use recurrency_backend::one_off_payments::service::OneOffPaymentService;
-use recurrency_backend::preferences::models::UpdatePreferencesRequest;
-use recurrency_backend::preferences::service::SqlxPreferencesService;
-use recurrency_backend::reports::service::ReportService;
-use recurrency_backend::shared::app_state::AppState;
-use recurrency_backend::shared::error::AppError;
-use recurrency_backend::subscriptions::models::{
-    CreateSubscriptionRequest, UpdateSubscriptionRequest,
-};
-use recurrency_backend::subscriptions::service::SubscriptionService;
+use backend::one_off_payments::service::OneOffPaymentService;
+use backend::preferences::models::UpdatePreferencesRequest;
+use backend::preferences::service::SqlxPreferencesService;
+use backend::reports::service::ReportService;
+use backend::shared::app_state::AppState;
+use backend::shared::error::AppError;
+use backend::subscriptions::models::{CreateSubscriptionRequest, UpdateSubscriptionRequest};
+use backend::subscriptions::service::SubscriptionService;
 
 // ── Test Fixtures ─────────────────────────────────────────────────────────────
 
@@ -87,7 +83,7 @@ async fn create_subscription(
     name: &str,
     amount: Decimal,
     frequency: &str,
-) -> recurrency_backend::subscriptions::models::Subscription {
+) -> backend::subscriptions::models::Subscription {
     let req = CreateSubscriptionRequest {
         name: name.to_string(),
         amount,
@@ -118,7 +114,7 @@ async fn create_subscription_with_date(
     amount: Decimal,
     frequency: &str,
     start_date: NaiveDate,
-) -> recurrency_backend::subscriptions::models::Subscription {
+) -> backend::subscriptions::models::Subscription {
     let req = CreateSubscriptionRequest {
         name: name.to_string(),
         amount,
@@ -1468,7 +1464,7 @@ async fn registration_handler_respects_the_admin_setting(pool: PgPool) {
         .unwrap();
 
     let state = AppState::new(pool.clone());
-    let result = recurrency_backend::auth::handlers::register(
+    let result = backend::auth::handlers::register(
         State(state),
         Json(CreateUserRequest {
             email: format!("blocked_{}@test.com", Uuid::new_v4()),
@@ -1486,7 +1482,7 @@ async fn registration_handler_respects_the_admin_setting(pool: PgPool) {
         .await
         .unwrap();
     let state = AppState::new(pool);
-    let created = recurrency_backend::auth::handlers::register(
+    let created = backend::auth::handlers::register(
         State(state),
         Json(CreateUserRequest {
             email: format!("allowed_{}@test.com", Uuid::new_v4()),
@@ -1510,9 +1506,9 @@ async fn admin_handlers_reject_non_administrators(pool: PgPool) {
         format!("Bearer {member_token}").parse().unwrap(),
     );
 
-    let rejected = recurrency_backend::admin::handlers::list_users(
+    let rejected = backend::admin::handlers::list_users(
         State(state.clone()),
-        recurrency_backend::shared::OptionalQuery(None),
+        backend::shared::OptionalQuery(None),
         headers.clone(),
     )
     .await;
@@ -1522,9 +1518,9 @@ async fn admin_handlers_reject_non_administrators(pool: PgPool) {
         AUTHORIZATION,
         format!("Bearer {admin_token}").parse().unwrap(),
     );
-    let allowed = recurrency_backend::admin::handlers::list_users(
+    let allowed = backend::admin::handlers::list_users(
         State(state),
-        recurrency_backend::shared::OptionalQuery(None),
+        backend::shared::OptionalQuery(None),
         headers,
     )
     .await
@@ -1627,17 +1623,15 @@ async fn last_administrator_cannot_be_demoted(pool: PgPool) {
 async fn registration_status_is_public_and_matches_the_admin_setting(pool: PgPool) {
     let service = SqlxAdminService::new(pool.clone());
     service.set_registration_enabled(false).await.unwrap();
-    let status =
-        recurrency_backend::auth::handlers::registration_status(State(AppState::new(pool.clone())))
-            .await
-            .unwrap();
+    let status = backend::auth::handlers::registration_status(State(AppState::new(pool.clone())))
+        .await
+        .unwrap();
     assert!(!status.0.registration_enabled);
 
     service.set_registration_enabled(true).await.unwrap();
-    let status =
-        recurrency_backend::auth::handlers::registration_status(State(AppState::new(pool)))
-            .await
-            .unwrap();
+    let status = backend::auth::handlers::registration_status(State(AppState::new(pool)))
+        .await
+        .unwrap();
     assert!(status.0.registration_enabled);
 }
 
@@ -1653,9 +1647,7 @@ async fn cli_admin_can_create_update_and_delete_users(pool: PgPool) {
         password: Some("testpassword123".to_string()),
         is_admin: None,
     };
-    recurrency_backend::admin::cli::run(&pool, &create)
-        .await
-        .unwrap();
+    backend::admin::cli::run(&pool, &create).await.unwrap();
     let user: Option<(Uuid, bool)> =
         sqlx::query_as("SELECT id, is_admin FROM users WHERE email = $1")
             .bind(&email)
@@ -1675,7 +1667,7 @@ async fn cli_admin_can_create_update_and_delete_users(pool: PgPool) {
         password: Some("testpassword123".to_string()),
         is_admin: None,
     };
-    recurrency_backend::admin::cli::run(&pool, &create_member)
+    backend::admin::cli::run(&pool, &create_member)
         .await
         .unwrap();
 
@@ -1698,20 +1690,14 @@ async fn cli_admin_can_create_update_and_delete_users(pool: PgPool) {
         password: None,
         is_admin: None,
     };
-    recurrency_backend::admin::cli::run(&pool, &rename)
-        .await
-        .unwrap();
+    backend::admin::cli::run(&pool, &rename).await.unwrap();
     let name: String = sqlx::query_scalar("SELECT name FROM users WHERE id = $1")
         .bind(user_id)
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(name, "CLI Renamed");
-    assert!(
-        recurrency_backend::admin::cli::run(&pool, &update)
-            .await
-            .is_err()
-    );
+    assert!(backend::admin::cli::run(&pool, &update).await.is_err());
 
     let delete = AdminArgs {
         action: AdminAction::Delete,
@@ -1722,9 +1708,7 @@ async fn cli_admin_can_create_update_and_delete_users(pool: PgPool) {
         password: None,
         is_admin: None,
     };
-    recurrency_backend::admin::cli::run(&pool, &delete)
-        .await
-        .unwrap();
+    backend::admin::cli::run(&pool, &delete).await.unwrap();
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)")
         .bind(member_email)
         .fetch_one(&pool)
@@ -1961,8 +1945,8 @@ async fn ai_chat_executes_a_subscription_action(pool: PgPool) {
     let response = service
         .chat(
             user_id,
-            recurrency_backend::ai::models::AiChatRequest {
-                messages: vec![recurrency_backend::ai::models::AiMessage {
+            backend::ai::models::AiChatRequest {
+                messages: vec![backend::ai::models::AiMessage {
                     role: "user".to_string(),
                     content: "Add a 9.99 monthly subscription called AI subscription".to_string(),
                 }],
@@ -2001,8 +1985,8 @@ fn auth_headers(token: &str) -> HeaderMap {
 
 #[sqlx::test]
 async fn debt_handlers_cover_the_full_api(pool: PgPool) {
-    use recurrency_backend::debts::{handlers, models::UpdateDebtRequest};
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::debts::{handlers, models::UpdateDebtRequest};
+    use backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool.clone());
@@ -2112,8 +2096,8 @@ async fn debt_handlers_cover_the_full_api(pool: PgPool) {
 
 #[sqlx::test]
 async fn account_handlers_cover_crud_and_defaults(pool: PgPool) {
-    use recurrency_backend::accounts::{handlers, models::SetDefaultAccountRequest};
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::accounts::{handlers, models::SetDefaultAccountRequest};
+    use backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
@@ -2223,8 +2207,8 @@ async fn account_handlers_cover_crud_and_defaults(pool: PgPool) {
 
 #[sqlx::test]
 async fn notification_channel_handlers_cover_listing_updates_and_summary(pool: PgPool) {
-    use recurrency_backend::notifications::channel_handlers;
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::notifications::channel_handlers;
+    use backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
@@ -2311,8 +2295,8 @@ async fn notification_channel_handlers_cover_listing_updates_and_summary(pool: P
 
 #[sqlx::test]
 async fn currency_handlers_cover_settings(pool: PgPool) {
-    use recurrency_backend::currency::handlers::{self, SettingsQuery};
-    use recurrency_backend::currency::service::UpdateCurrencySettingsRequest;
+    use backend::currency::handlers::{self, SettingsQuery};
+    use backend::currency::service::UpdateCurrencySettingsRequest;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
@@ -2353,11 +2337,11 @@ async fn currency_handlers_cover_settings(pool: PgPool) {
 
 #[sqlx::test]
 async fn admin_handlers_cover_settings_backups_roles_and_deletion(pool: PgPool) {
-    use recurrency_backend::admin::{
+    use backend::admin::{
         handlers,
         models::{UpdateAdminRoleRequest, UpdateAdminSettingsRequest},
     };
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::shared::OptionalQuery;
 
     let (_, admin_token) = create_test_user(&pool).await;
     let (member_id, _) = create_test_user(&pool).await;
@@ -2590,7 +2574,7 @@ async fn ai_transcription_validates_audio_and_provider_errors(pool: PgPool) {
 
 #[sqlx::test]
 async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
-    use recurrency_backend::demo::service::DemoService;
+    use backend::demo::service::DemoService;
 
     let email = format!("demo_{}@test.com", Uuid::new_v4());
     DemoService::create_demo_user(&pool, &email, "hash")
@@ -2646,7 +2630,7 @@ async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
 
 #[sqlx::test]
 async fn debt_service_rejects_invalid_requests_and_missing_records(pool: PgPool) {
-    use recurrency_backend::debts::models::{DEBT_TYPE_MANUAL, UpdateDebtRequest};
+    use backend::debts::models::{DEBT_TYPE_MANUAL, UpdateDebtRequest};
 
     let (user_id, _) = create_test_user(&pool).await;
     let base = CreateDebtRequest {
@@ -2747,11 +2731,11 @@ async fn debt_service_rejects_invalid_requests_and_missing_records(pool: PgPool)
 
 #[sqlx::test]
 async fn category_handlers_cover_crud_and_defaults(pool: PgPool) {
-    use recurrency_backend::categories::{
+    use backend::categories::{
         handlers,
         models::{SetDefaultRequest, UpdateCategoryRequest},
     };
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
@@ -2858,22 +2842,20 @@ async fn category_handlers_cover_crud_and_defaults(pool: PgPool) {
 
 #[sqlx::test]
 async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
-    use recurrency_backend::one_off_payments::{
-        handlers::DateRangeQuery, models::UpdateOneOffPaymentRequest,
-    };
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::one_off_payments::{handlers::DateRangeQuery, models::UpdateOneOffPaymentRequest};
+    use backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
     let headers = auth_headers(&token);
     let date = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap();
 
-    let (status, Json(created)) = recurrency_backend::one_off_payments::handlers::create(
+    let (status, Json(created)) = backend::one_off_payments::handlers::create(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
         Json(
-            recurrency_backend::one_off_payments::models::CreateOneOffPaymentRequest {
+            backend::one_off_payments::models::CreateOneOffPaymentRequest {
                 name: "Handler one_off_payment".into(),
                 amount: Decimal::from(5),
                 currency: "EUR".into(),
@@ -2889,7 +2871,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(status, axum::http::StatusCode::CREATED);
 
-    let Json(listed) = recurrency_backend::one_off_payments::handlers::list(
+    let Json(listed) = backend::one_off_payments::handlers::list(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
@@ -2898,7 +2880,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(listed.len(), 1);
 
-    let Json(found) = recurrency_backend::one_off_payments::handlers::get(
+    let Json(found) = backend::one_off_payments::handlers::get(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -2908,7 +2890,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(found.id, created.id);
 
-    let Json(updated) = recurrency_backend::one_off_payments::handlers::update(
+    let Json(updated) = backend::one_off_payments::handlers::update(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -2928,7 +2910,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(updated.name, "Updated one_off_payment");
 
-    let Json(in_range) = recurrency_backend::one_off_payments::handlers::by_date_range(
+    let Json(in_range) = backend::one_off_payments::handlers::by_date_range(
         State(state.clone()),
         OptionalQuery(Some(DateRangeQuery {
             token: None,
@@ -2941,7 +2923,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(in_range.len(), 1);
 
-    let status = recurrency_backend::one_off_payments::handlers::delete(
+    let status = backend::one_off_payments::handlers::delete(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -2951,7 +2933,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(status, axum::http::StatusCode::NO_CONTENT);
     assert!(
-        recurrency_backend::one_off_payments::handlers::get(
+        backend::one_off_payments::handlers::get(
             State(state.clone()),
             OptionalQuery(None),
             axum::extract::Path(created.id),
@@ -2961,7 +2943,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
         .is_err()
     );
     assert!(
-        recurrency_backend::one_off_payments::handlers::list(
+        backend::one_off_payments::handlers::list(
             State(state),
             OptionalQuery(None),
             HeaderMap::new(),
@@ -2973,17 +2955,17 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
 
 #[sqlx::test]
 async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
+    use backend::shared::OptionalQuery;
+    use backend::subscriptions::handlers::CalendarQuery;
+    use backend::subscriptions::models::UpdateSubscriptionRequest;
     use chrono::Datelike;
-    use recurrency_backend::shared::OptionalQuery;
-    use recurrency_backend::subscriptions::handlers::CalendarQuery;
-    use recurrency_backend::subscriptions::models::UpdateSubscriptionRequest;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
     let headers = auth_headers(&token);
     let today = chrono::Utc::now().date_naive();
 
-    let (status, Json(created)) = recurrency_backend::subscriptions::handlers::create(
+    let (status, Json(created)) = backend::subscriptions::handlers::create(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
@@ -3010,7 +2992,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(status, axum::http::StatusCode::CREATED);
 
-    let Json(listed) = recurrency_backend::subscriptions::handlers::list(
+    let Json(listed) = backend::subscriptions::handlers::list(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
@@ -3019,7 +3001,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(listed.len(), 1);
 
-    let Json(found) = recurrency_backend::subscriptions::handlers::get(
+    let Json(found) = backend::subscriptions::handlers::get(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -3029,7 +3011,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(found.id, created.id);
 
-    let Json(updated) = recurrency_backend::subscriptions::handlers::update(
+    let Json(updated) = backend::subscriptions::handlers::update(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -3061,7 +3043,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(updated.name, "Updated subscription");
 
-    let Json(upcoming) = recurrency_backend::subscriptions::handlers::upcoming(
+    let Json(upcoming) = backend::subscriptions::handlers::upcoming(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
@@ -3070,7 +3052,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(upcoming.len(), 1);
 
-    let Json(calendar) = recurrency_backend::subscriptions::handlers::calendar(
+    let Json(calendar) = backend::subscriptions::handlers::calendar(
         State(state.clone()),
         OptionalQuery(Some(CalendarQuery {
             token: None,
@@ -3083,7 +3065,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(calendar.len(), 1);
 
-    let status = recurrency_backend::subscriptions::handlers::delete(
+    let status = backend::subscriptions::handlers::delete(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -3093,7 +3075,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
     .unwrap();
     assert_eq!(status, axum::http::StatusCode::NO_CONTENT);
     assert!(
-        recurrency_backend::subscriptions::handlers::get(
+        backend::subscriptions::handlers::get(
             State(state.clone()),
             OptionalQuery(None),
             axum::extract::Path(created.id),
@@ -3103,7 +3085,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
         .is_err()
     );
     assert!(
-        recurrency_backend::subscriptions::handlers::list(
+        backend::subscriptions::handlers::list(
             State(state),
             OptionalQuery(None),
             HeaderMap::new(),
@@ -3115,11 +3097,11 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
 
 #[sqlx::test]
 async fn notification_and_preference_handlers_cover_the_user_flow(pool: PgPool) {
-    use recurrency_backend::notifications::handlers::{self, NotificationQuery};
-    use recurrency_backend::notifications::models::UpdateNotificationPreferencesRequest;
-    use recurrency_backend::preferences::handlers as preference_handlers;
-    use recurrency_backend::preferences::models::UpdatePreferencesRequest;
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::notifications::handlers::{self, NotificationQuery};
+    use backend::notifications::models::UpdateNotificationPreferencesRequest;
+    use backend::preferences::handlers as preference_handlers;
+    use backend::preferences::models::UpdatePreferencesRequest;
+    use backend::shared::OptionalQuery;
 
     let (user_id, token) = create_test_user(&pool).await;
     let state = AppState::new(pool.clone());
@@ -3218,13 +3200,11 @@ async fn notification_and_preference_handlers_cover_the_user_flow(pool: PgPool) 
         OptionalQuery(None),
         headers.clone(),
         Json(UpdateNotificationPreferencesRequest {
-            preferences: vec![
-                recurrency_backend::notifications::models::UpdatePreferenceRequest {
-                    channel: "email".into(),
-                    enabled: true,
-                    reminder_days_before: 2,
-                },
-            ],
+            preferences: vec![backend::notifications::models::UpdatePreferenceRequest {
+                channel: "email".into(),
+                enabled: true,
+                reminder_days_before: 2,
+            }],
         }),
     )
     .await
@@ -3242,8 +3222,8 @@ async fn notification_and_preference_handlers_cover_the_user_flow(pool: PgPool) 
 
 #[sqlx::test]
 async fn report_handler_rejects_invalid_periods_and_auth(pool: PgPool) {
-    use recurrency_backend::reports::handlers::{self, ReportQuery};
-    use recurrency_backend::shared::OptionalQuery;
+    use backend::reports::handlers::{self, ReportQuery};
+    use backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
@@ -3273,7 +3253,7 @@ async fn report_handler_rejects_invalid_periods_and_auth(pool: PgPool) {
 
 #[sqlx::test]
 async fn auth_service_rejects_invalid_credentials_and_profiles(pool: PgPool) {
-    use recurrency_backend::auth::models::{LoginRequest, UpdateSettingsRequest};
+    use backend::auth::models::{LoginRequest, UpdateSettingsRequest};
 
     let (user_id, token) = create_test_user(&pool).await;
     let service = SqlxAuthService::new(pool.clone());
@@ -3340,9 +3320,7 @@ async fn auth_service_rejects_invalid_credentials_and_profiles(pool: PgPool) {
 
 #[sqlx::test]
 async fn notification_service_handles_missing_notifications(pool: PgPool) {
-    use recurrency_backend::notifications::service::{
-        NotificationServiceTrait, SqlxNotificationService,
-    };
+    use backend::notifications::service::{NotificationServiceTrait, SqlxNotificationService};
 
     let (user_id, _) = create_test_user(&pool).await;
     let service = SqlxNotificationService::new(pool);
@@ -3357,7 +3335,7 @@ async fn notification_service_handles_missing_notifications(pool: PgPool) {
 
 #[sqlx::test]
 async fn ai_chat_surfaces_provider_errors(pool: PgPool) {
-    use recurrency_backend::ai::models::{AiChatRequest, AiMessage};
+    use backend::ai::models::{AiChatRequest, AiMessage};
 
     let (user_id, _) = create_test_user(&pool).await;
     let service = SqlxAiService::new(pool.clone());
@@ -3432,7 +3410,7 @@ async fn ai_settings_validate_base_urls_and_keys(pool: PgPool) {
 
 #[sqlx::test]
 async fn subscription_service_rejects_invalid_or_missing_records(pool: PgPool) {
-    use recurrency_backend::subscriptions::models::UpdateSubscriptionRequest;
+    use backend::subscriptions::models::UpdateSubscriptionRequest;
 
     let (user_id, _) = create_test_user(&pool).await;
     let missing = Uuid::new_v4();
@@ -3496,7 +3474,7 @@ async fn subscription_service_rejects_invalid_or_missing_records(pool: PgPool) {
 
 #[sqlx::test]
 async fn auth_settings_verification_and_resend_flows(pool: PgPool) {
-    use recurrency_backend::auth::models::UpdateSettingsRequest;
+    use backend::auth::models::UpdateSettingsRequest;
 
     let (user_id, _) = create_test_user(&pool).await;
     let service = SqlxAuthService::new(pool.clone());

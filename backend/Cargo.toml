@@ -1,5 +1,5 @@
 [package]
-name = "recurrency_backend"
+name = "backend"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -75,3 +75,7 @@ base64 = "0.22"
 [dev-dependencies]
 serial_test = "4"
 tower = { version = "0.5", features = ["util"] }
+
+[[bin]]
+name = "recurrency"
+path = "src/main.rs"

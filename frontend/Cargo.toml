@@ -1,10 +1,9 @@
 [package]
-name = "recurrency-nsh"
-version = "26.12.2"
-edition = "2024"
+name = "frontend"
+version.workspace = true
+edition.workspace = true
 publish = false
 
-[workspace]
 
 [dependencies]
 nsh-core = "0.7.2"

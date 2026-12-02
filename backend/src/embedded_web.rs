@@ -1,4 +1,4 @@
-//! Embedded SPA frontend for the standalone all-in-one binary.
+//! Embedded web build of the Native Shell app for the all-in-one binary.
 
 use axum::{
     body::Body,
@@ -7,7 +7,7 @@ use axum::{
 };
 use include_dir::{Dir, include_dir};
 
-static WEB: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../dioxus/dist/public");
+static WEB: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../frontend/dist/Recurrency");
 
 fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or("") {

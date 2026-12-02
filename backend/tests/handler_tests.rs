@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 mod auth_model_tests {
-    use recurrency_backend::auth::models::{
+    use backend::auth::models::{
         CreateUserRequest, LoginRequest, UpdateSettingsRequest, UserResponse,
     };
     use validator::Validate;
@@ -124,7 +124,7 @@ mod auth_model_tests {
 
 #[cfg(test)]
 mod subscription_model_tests {
-    use recurrency_backend::subscriptions::models::CreateSubscriptionRequest;
+    use backend::subscriptions::models::CreateSubscriptionRequest;
     use validator::Validate;
 
     #[test]
@@ -192,7 +192,7 @@ mod subscription_model_tests {
 
 #[cfg(test)]
 mod one_off_payment_model_tests {
-    use recurrency_backend::one_off_payments::models::CreateOneOffPaymentRequest;
+    use backend::one_off_payments::models::CreateOneOffPaymentRequest;
 
     #[test]
     fn create_transaction_request_full() {
@@ -248,7 +248,7 @@ mod one_off_payment_model_tests {
 
 #[cfg(test)]
 mod category_model_tests {
-    use recurrency_backend::categories::models::CreateCategoryRequest;
+    use backend::categories::models::CreateCategoryRequest;
 
     #[test]
     fn create_category_request_full() {
@@ -288,7 +288,7 @@ mod category_model_tests {
 
 #[cfg(test)]
 mod notification_model_tests {
-    use recurrency_backend::notifications::models::UpdatePreferenceRequest;
+    use backend::notifications::models::UpdatePreferenceRequest;
 
     #[test]
     fn update_preference_request_deserialize() {
@@ -318,7 +318,7 @@ mod notification_model_tests {
 
 #[cfg(test)]
 mod report_model_tests {
-    use recurrency_backend::reports::models::{CategoryBreakdown, MonthlySummary, SpendingTrend};
+    use backend::reports::models::{CategoryBreakdown, MonthlySummary, SpendingTrend};
     use rust_decimal::Decimal;
 
     #[test]
@@ -402,7 +402,7 @@ mod report_model_tests {
 
 #[cfg(test)]
 mod preferences_model_tests {
-    use recurrency_backend::preferences::models::{PreferencesResponse, UpdatePreferencesRequest};
+    use backend::preferences::models::{PreferencesResponse, UpdatePreferencesRequest};
 
     #[test]
     fn preferences_response_serialization() {
@@ -461,7 +461,7 @@ mod preferences_model_tests {
 #[cfg(test)]
 mod auth_extractor_tests {
     use axum::http::HeaderMap;
-    use recurrency_backend::shared::auth_extractor::extract_token_from_request;
+    use backend::shared::auth_extractor::extract_token_from_request;
 
     #[test]
     fn extract_token_bearer_valid() {
@@ -525,7 +525,7 @@ mod auth_extractor_tests {
 
 #[cfg(test)]
 mod error_tests {
-    use recurrency_backend::shared::error::AppError;
+    use backend::shared::error::AppError;
 
     #[test]
     fn app_error_conflict() {
@@ -633,7 +633,7 @@ mod query_deserialization_tests {
 mod email_service_tests {
     #[test]
     fn email_is_configured_function_exists() {
-        use recurrency_backend::email::is_configured;
+        use backend::email::is_configured;
         let _ = is_configured();
     }
 }

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use recurrency_backend::{
+use backend::{
     accounts, admin, ai, auth, backup, categories, currency, debts, demo, logos, notifications,
     one_off_payments, preferences, reports, shared, subscriptions,
 };
@@ -13,9 +13,9 @@ use axum::{
     extract::Json,
     routing::{delete, get, post, put},
 };
-use recurrency_backend::cli::{self, Command};
-use recurrency_backend::shared::app_state::AppState;
-use recurrency_backend::shared::app_utils::parse_port;
+use backend::cli::{self, Command};
+use backend::shared::app_state::AppState;
+use backend::shared::app_utils::parse_port;
 use std::net::SocketAddr;
 
 use tower_http::cors::{Any, CorsLayer};
@@ -390,7 +390,7 @@ fn build_app(db_pool: sqlx::PgPool, enable_web: bool) -> Router {
         .route("/api/logos/search", get(logos::handlers::search));
     #[cfg(feature = "embedded-web")]
     let app = if enable_web {
-        app.fallback(recurrency_backend::embedded_web::serve)
+        app.fallback(backend::embedded_web::serve)
     } else {
         app
     };

@@ -12,8 +12,8 @@ use tokio::net::TcpStream;
 use tokio::process::Command as TokioCommand;
 
 const MANIFEST: &str = env!("CARGO_MANIFEST_DIR");
-const BACKEND_LOG: &str = "/tmp/recurrency_backend.log";
-const FRONTEND_LOG: &str = "/tmp/recurrency_dioxus.log";
+const BACKEND_LOG: &str = "/tmp/backend.log";
+const FRONTEND_LOG: &str = "/tmp/dioxus.log";
 const DEFAULT_DATABASE_URL: &str =
     "postgres://recurrency:recurrency_dev_password@localhost:5432/recurrency";
 const POSTGRESQL_VERSION: &str = "18.7.0";
@@ -197,8 +197,8 @@ fn compose(action: &[&str]) -> i32 {
 
 fn kill_stale() {
     for pattern in [
-        "target/debug/recurrency_backend",
-        "target/release/recurrency_backend",
+        "target/debug/recurrency",
+        "target/release/recurrency",
         "dx serve --platform web --port 1420",
     ] {
         let _ = Command::new("pkill").args(["-f", pattern]).status();
@@ -268,18 +268,14 @@ async fn up_async() -> i32 {
         return 1;
     }
 
-    let mut backend = match service_command(
-        &root(),
-        "cargo",
-        &["run", "-p", "recurrency_backend"],
-        BACKEND_LOG,
-    ) {
-        Ok(child) => child,
-        Err(err) => {
-            eprintln!("Failed to start backend: {err}");
-            return 1;
-        }
-    };
+    let mut backend =
+        match service_command(&root(), "cargo", &["run", "-p", "backend"], BACKEND_LOG) {
+            Ok(child) => child,
+            Err(err) => {
+                eprintln!("Failed to start backend: {err}");
+                return 1;
+            }
+        };
 
     if !wait_port_async(8080, 600, &mut backend).await {
         eprintln!("Backend did not become ready. See {BACKEND_LOG}");
@@ -356,7 +352,7 @@ fn do_db() -> i32 {
 }
 
 fn do_backend() -> i32 {
-    run(&root(), "cargo", &["run", "-p", "recurrency_backend"])
+    run(&root(), "cargo", &["run", "-p", "backend"])
 }
 
 fn do_frontend() -> i32 {
@@ -451,7 +447,7 @@ fn do_build() -> i32 {
 fn copy_backend_binary() -> i32 {
     let bin = root().join("target/bin");
     let _ = fs::create_dir_all(&bin);
-    let source = root().join("backend/target/release/recurrency_backend");
+    let source = root().join("backend/target/release/recurrency");
     let destination = bin.join("recurrency");
     match fs::copy(&source, &destination) {
         Ok(_) => 0,
@@ -681,7 +677,7 @@ fn desktop_artifact_name(name: &str) -> Option<String> {
     // Rename CI/desktop outputs to `<app>-<arch>.<type>` and keep versions
     // out of distributed filenames.
     name.strip_prefix("recurrency-frontend")
-        .or_else(|| name.strip_prefix("recurrency_dioxus"))
+        .or_else(|| name.strip_prefix("dioxus"))
         .or_else(|| name.strip_prefix("RecurrencyFrontend"))
         .or_else(|| name.strip_prefix("Recurrency"))?;
     let arch = if name.contains("aarch64") || name.contains("arm64") {
@@ -734,7 +730,7 @@ fn remove(path: PathBuf) {
 }
 
 fn do_clear() -> i32 {
-    remove(root().join("backend/target/release/recurrency_backend"));
+    remove(root().join("backend/target/release/recurrency"));
     remove(root().join("dioxus/dist"));
     remove(root().join("target/bin/android"));
     remove(root().join("target/bin/desktop"));
@@ -752,7 +748,7 @@ fn do_clear_app() -> i32 {
 
 fn do_clear_api() -> i32 {
     remove(root().join("target/bin/recurrency"));
-    remove(root().join("backend/target/release/recurrency_backend"));
+    remove(root().join("backend/target/release/recurrency"));
     println!("API artifacts cleared.");
     0
 }
@@ -830,7 +826,7 @@ mod desktop_artifact_tests {
             Some("recurrency-x64-setup.exe")
         );
         assert_eq!(
-            desktop_artifact_name("recurrency_dioxus_0.48.0_x86_64.AppImage").as_deref(),
+            desktop_artifact_name("dioxus_0.48.0_x86_64.AppImage").as_deref(),
             Some("recurrency-x86_64.AppImage")
         );
         assert_eq!(

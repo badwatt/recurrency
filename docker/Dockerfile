@@ -3,40 +3,35 @@
 # The web frontend is embedded into the binary; there is no nginx.
 
 # ── Frontend builder ─────────────────────────────────────
+# The Native Shell app: a wasm bundle served by the binary.
 FROM ubuntu:24.04 AS frontend-builder
 
 ENV RUSTFLAGS="-C target-cpu=generic" \
-    DEBIAN_FRONTEND=noninteractive
+    DEBIAN_FRONTEND=noninteractive \
+    NSH_VERSION=v0.7.2
 
 WORKDIR /build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential curl pkg-config libssl-dev ca-certificates npm binaryen && \
+    build-essential curl ca-certificates unzip zip && \
     rm -rf /var/lib/apt/lists/* && \
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && \
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && \
     /root/.cargo/bin/rustup target add wasm32-unknown-unknown && \
-    curl -L https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin && \
-    chmod +x /usr/local/bin/dx
+    curl -fsSL https://nsh.dev/install.sh | sh && \
+    ln -s /root/.nsh/bin/nsh /usr/local/bin/nsh && \
+    /root/.cargo/bin/cargo install wasm-bindgen-cli --version 0.2.130 --locked
+
 ENV PATH="/root/.cargo/bin:${PATH}"
 
-COPY Cargo.toml Cargo.lock* ./
-COPY vendor/ ./vendor/
-COPY backend/Cargo.toml backend/Cargo.toml
-COPY dioxus/Cargo.toml dioxus/Cargo.toml
-COPY tools/Cargo.toml tools/Cargo.toml
-RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-RUN mkdir -p dioxus/src && echo 'fn main() {}' > dioxus/src/main.rs
-RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
-RUN --mount=type=cache,target=/build/target cargo build -p recurrency_dioxus --features web --release 2>/dev/null || true
-RUN cargo fetch
+COPY Cargo.toml ./Cargo.toml
+COPY frontend/ ./frontend/
 
-COPY dioxus/ ./dioxus/
-RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-RUN cd dioxus && npm install tailwindcss tailwindcss-animate && \
-    npx tailwindcss -i assets/styles/tailwind.src.css -o assets/styles/tailwind.css --minify
-RUN cd dioxus && dx bundle --platform web --release --offline
-RUN test -f /build/dioxus/dist/public/index.html && \
-    test -n "$(find /build/dioxus/dist/public/assets -name '*.js' -print -quit)"
+RUN cd frontend && nsh package . --target web --out dist \
+      --name Recurrency --id com.badwatt.recurrency \
+      --app-version "$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -1)" \
+      --icon ../dioxus/assets/icons/clock-1024.png && \
+    test -f dist/Recurrency/index.html
+
 
 # ── Application builder ──────────────────────────────────
 FROM rust:1-bookworm AS app-builder
@@ -52,22 +47,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY Cargo.toml Cargo.lock* ./
 COPY vendor/ ./vendor/
 COPY backend/Cargo.toml backend/Cargo.toml
+COPY frontend/Cargo.toml frontend/Cargo.toml
 COPY dioxus/Cargo.toml dioxus/Cargo.toml
 COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-RUN mkdir -p dioxus/src && echo '' > dioxus/src/lib.rs
-RUN mkdir -p dioxus/dist/public/assets && \
-    printf '<!doctype html><html></html>\n' > dioxus/dist/public/index.html && \
-    printf 'cache\n' > dioxus/dist/public/assets/placeholder.js
+RUN mkdir -p frontend/src && echo 'pub fn App() {}' > frontend/src/lib.rs && \
+    echo 'fn main() {}' > frontend/src/main.rs
+RUN mkdir -p recurrency-dioxus/src && echo 'pub fn launch() {}' > dioxus/src/lib.rs
+RUN mkdir -p frontend/dist/Recurrency && \
+    printf '<!doctype html><html></html>\n' > frontend/dist/Recurrency/index.html
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
-RUN --mount=type=cache,target=/build/target cargo build --release -p recurrency_backend --features embedded-web -j 4 2>/dev/null || true
+RUN --mount=type=cache,target=/build/target cargo build --release -p backend --features embedded-web -j 4 2>/dev/null || true
 
 COPY backend/ ./backend/
-RUN rm -rf /build/dioxus/dist
-COPY --from=frontend-builder /build/dioxus/dist ./dioxus/dist
+RUN rm -rf /build/frontend/dist
+COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
 RUN --mount=type=cache,target=/build/target touch backend/src/main.rs && \
-    cargo build --release -p recurrency_backend --features embedded-web -j 4 && \
-    cp /build/target/release/recurrency_backend /build/recurrency
+    cargo build --release -p backend --features embedded-web -j 4 && \
+    cp /build/target/release/recurrency /build/recurrency
 
 # ── Target: all-in-one ───────────────────────────────────
 FROM debian:bookworm-slim AS all-in-one

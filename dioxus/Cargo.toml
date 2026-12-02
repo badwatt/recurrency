@@ -1,5 +1,5 @@
 [package]
-name = "recurrency_dioxus"
+name = "recurrency-dioxus"
 version.workspace = true
 edition.workspace = true
 description = "Recurrency - Subscription tracker (Dioxus frontend)"
