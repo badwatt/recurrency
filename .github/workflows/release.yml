@@ -129,13 +129,26 @@ jobs:
   # ── Build and push the all-in-one image ────────────────────
   docker:
     if: ${{ needs.prepare.outputs.changed == 'true' }}
-    needs: [prepare]
+    needs: [prepare, android]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # The image embeds the web build; the android job has published it.
+      - name: Fetch the web bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release download "v${VERSION}" \
+            --pattern "recurrency-native-${VERSION}-web.zip" \
+            --dir /tmp/web
+          mkdir -p frontend/dist/Recurrency
+          unzip -q "/tmp/web/recurrency-native-${VERSION}-web.zip" -d frontend/dist/Recurrency
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
