@@ -207,6 +207,16 @@ jobs:
         with:
           tool: wasm-bindgen-cli@0.2.130
 
+      # Packaging also builds the app's host helpers (the ones that describe
+      # and patch the project), so the Linux backend of the Native Shell has to
+      # compile here: it links GTK 4 and WebKitGTK.
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libssl-dev \
+            libglib2.0-dev libgtk-4-dev libwebkitgtk-6.0-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
       - name: Cache Cargo
         uses: swatinem/rust-cache@v2
         with:
