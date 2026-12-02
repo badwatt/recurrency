@@ -78,20 +78,37 @@ fn root() -> PathBuf {
 }
 
 fn has_command(name: &str) -> bool {
-    env::var_os("PATH")
-        .map(|paths| {
-            env::split_paths(&paths).any(|dir| {
-                dir.join(name).is_file()
-                    || (cfg!(windows) && dir.join(format!("{name}.exe")).is_file())
-            })
-        })
-        .unwrap_or(false)
+    let executable = |dir: &Path| {
+        dir.join(name).is_file() || (cfg!(windows) && dir.join(format!("{name}.exe")).is_file())
+    };
+    let in_path = env::var_os("PATH")
+        .map(|paths| env::split_paths(&paths).any(|dir| executable(&dir)))
+        .unwrap_or(false);
+    if in_path {
+        return true;
+    }
+    // A CI runner installs `dx` through cargo without putting it on PATH.
+    ["CARGO_HOME", "HOME"]
+        .into_iter()
+        .filter_map(env::var_os)
+        .map(PathBuf::from)
+        .map(|home| home.join("bin"))
+        .any(|bin| executable(&bin))
+        .then_some(())
+        .is_some()
+        || env::var_os("HOME")
+            .map(PathBuf::from)
+            .map(|home| executable(&home.join(".cargo/bin")))
+            .unwrap_or(false)
 }
 
 /// Commands that need the Rust/Node toolchain run through `nix develop` when
 /// the caller is not already inside the dev shell.
 fn prefixed(program: &str, args: &[&str]) -> Vec<String> {
-    let mut parts = if has_command("dx") {
+    // Inside the dev shell the command is there; outside it, Nix provides it.
+    // A runner without Nix runs the command as it is, so it fails with the
+    // real error instead of "nix: not found".
+    let mut parts = if has_command("dx") || !has_command("nix") {
         Vec::new()
     } else {
         vec![
