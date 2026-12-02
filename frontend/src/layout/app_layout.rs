@@ -453,7 +453,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
                     class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
                     onclick: move |_| choose.call(CreateIntent::Transaction),
                     {svg_icon(Icon::Transactions, 18)}
-                    "Transaction"
+                    "One-off payment"
                 }
                 button {
                     r#type: "button",
@@ -465,7 +465,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
             }
             button {
                 r#type: "button",
-                aria_label: if open() { "Close create menu" } else { "Create subscription, transaction or debt" },
+                aria_label: if open() { "Close create menu" } else { "Create subscription, one-off payment or debt" },
                 aria_expanded: if open() { "true" } else { "false" },
                 class: "flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
                 onpointerdown: start_press,

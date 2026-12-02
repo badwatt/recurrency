@@ -423,7 +423,7 @@ pub async fn update_transaction(
     }
     let list = cache
         .as_mut()
-        .ok_or_else(|| ApiError::Network("No transactions".into()))?;
+        .ok_or_else(|| ApiError::Network("No one-off payments".into()))?;
     let txn = list
         .iter_mut()
         .find(|t| &t.id == id)
@@ -471,9 +471,9 @@ pub async fn delete_transaction(id: &Uuid) -> Result<(), ApiError> {
     }
     let list = cache
         .as_mut()
-        .ok_or_else(|| ApiError::Network("No transactions".into()))?;
+        .ok_or_else(|| ApiError::Network("No one-off payments".into()))?;
     list.retain(|t| &t.id != id);
-    record_tombstone("transaction", *id);
+    record_tombstone("one-off payment", *id);
     save_collection("transactions", list)
 }
 
@@ -2639,7 +2639,7 @@ mod tests {
                 debts: Vec::new(),
                 debt_payments: Vec::new(),
                 tombstones: vec![Tombstone {
-                    kind: "transaction".into(),
+                    kind: "one-off payment".into(),
                     id: transaction.id,
                     deleted_at: Utc::now(),
                 }],
@@ -2748,7 +2748,7 @@ mod tests {
             Storage::update_transaction(
                 &transaction.id,
                 &UpdateTransactionRequest {
-                    name: Some("Facade transaction".into()),
+                    name: Some("Facade one-off payment".into()),
                     ..Default::default()
                 },
             )
@@ -3206,7 +3206,7 @@ pub async fn sync_merge(remote_files: &[String]) -> Result<String, ApiError> {
             .any(|t| t.kind == kind && t.id == id && t.deleted_at >= updated)
     };
     subscriptions.retain(|i| !is_deleted("subscription", i.id, i.updated_at));
-    transactions.retain(|i| !is_deleted("transaction", i.id, i.updated_at));
+    transactions.retain(|i| !is_deleted("one-off payment", i.id, i.updated_at));
     accounts.retain(|i| !is_deleted("account", i.id, i.updated_at));
     categories.retain(|i| !is_deleted("category", i.id, i.updated_at));
     debts.retain(|i| !is_deleted("debt", i.id, i.updated_at));

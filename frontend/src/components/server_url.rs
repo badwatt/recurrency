@@ -160,7 +160,7 @@ pub fn ServerUrlEditor(#[props(default = false)] logout_on_change: bool) -> Elem
                         p { class: "text-sm font-medium", if local_mode { "Using this device" } else { "No server needed?" } }
                         p { class: "text-xs text-muted-foreground",
                             if local_mode {
-                                "Your subscriptions and transactions are stored locally."
+                                "Your subscriptions and one-off payments are stored locally."
                             } else {
                                 "Use Recurrency entirely offline. You can switch back later."
                             }

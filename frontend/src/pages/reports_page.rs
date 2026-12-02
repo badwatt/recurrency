@@ -100,7 +100,7 @@ pub fn build_export_csv(
         report.monthly_summary.subscriptions_total
     ));
     csv.push_str(&format!(
-        "One-time,{}\n",
+        "One-off payments,{}\n",
         report.monthly_summary.transactions_total
     ));
     csv.push_str(&format!(
@@ -108,7 +108,7 @@ pub fn build_export_csv(
         report.monthly_summary.subscriptions_count
     ));
     csv.push_str(&format!(
-        "Transactions,{}\n",
+        "One-off payments count,{}\n",
         report.monthly_summary.transactions_count
     ));
 
@@ -1519,7 +1519,7 @@ mod export_tests {
         assert!(csv.contains("Spending trends"));
         assert!(csv.contains("Category breakdown"));
         assert!(csv.contains("Subscriptions"));
-        assert!(csv.contains("Transactions"));
+        assert!(csv.contains("One-off payments"));
         assert!(csv.contains("Streaming"));
     }
 

@@ -105,7 +105,7 @@ fn list_pages_render_with_ssr() {
         ),
         (
             dioxus_ssr::render_element(rsx! { crate::pages::TransactionsPage {} }),
-            "Transactions",
+            "One-off payments",
         ),
         (
             dioxus_ssr::render_element(rsx! { crate::pages::DebtsPage {} }),
@@ -151,7 +151,7 @@ fn TransactionDialogHarness() -> Element {
 fn transaction_dialog_renders_open() {
     render(|| rsx! { TransactionDialogHarness {} });
     let html = dioxus_ssr::render_element(rsx! { TransactionDialogHarness {} });
-    assert!(html.contains("Add Transaction"));
+    assert!(html.contains("Add One-off payment"));
 }
 
 #[component]

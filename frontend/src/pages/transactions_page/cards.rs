@@ -84,13 +84,13 @@ pub fn TransactionCard(
                         }
                     }
                     IconButton {
-                        label: "Edit transaction".to_string(),
+                        label: "Edit one-off payment".to_string(),
                         size: ButtonSize::Icon,
                         onclick: move |_| on_edit.call(id),
                         Pencil { size: 16 }
                     }
                     IconButton {
-                        label: "Delete transaction".to_string(),
+                        label: "Delete one-off payment".to_string(),
                         size: ButtonSize::Icon,
                         class: "text-destructive".to_string(),
                         onclick: move |_| on_delete.call(id),
@@ -185,13 +185,13 @@ pub fn TransactionGridCard(
                     }
                 }
                 IconButton {
-                    label: "Edit transaction".to_string(),
+                    label: "Edit one-off payment".to_string(),
                     size: ButtonSize::IconSm,
                     onclick: move |_| on_edit.call(id),
                     Pencil { size: 15 }
                 }
                 IconButton {
-                    label: "Delete transaction".to_string(),
+                    label: "Delete one-off payment".to_string(),
                     size: ButtonSize::IconSm,
                     class: "text-destructive".to_string(),
                     onclick: move |_| on_delete.call(id),

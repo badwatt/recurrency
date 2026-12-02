@@ -311,7 +311,7 @@ pub fn AdminPage() -> Element {
                     on_close: move |_| delete_target.set(None),
                     title: format!("Delete {}?", target.email),
                     p { class: "text-sm text-muted-foreground",
-                        "This permanently deletes the user and all of their accounts, categories, subscriptions, transactions, debts and settings."
+                        "This permanently deletes the user and all of their accounts, categories, subscriptions, one-off payments, debts and settings."
                     }
                     div { class: "mt-4 flex flex-wrap gap-2",
                         Button {

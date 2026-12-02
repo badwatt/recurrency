@@ -204,7 +204,7 @@ pub fn AccountsPage(#[props(default = false)] embedded: bool) -> Element {
                 rsx! {
                     EmptyState {
                         title: "No accounts yet",
-                        description: "Create accounts to organize your subscriptions and transactions",
+                        description: "Create accounts to organize your subscriptions and one-off payments",
                         icon: rsx! { Tag { size: 32 } },
                         action: rsx! {
                             Button {

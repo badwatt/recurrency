@@ -15,8 +15,7 @@ use crate::utils::{local_speech, speech};
 
 pub static AI_CHAT_OPEN: GlobalSignal<bool> = Signal::global(|| false);
 
-const WELCOME_MESSAGE: &str =
-    "Hi, I can create, update or delete subscriptions, transactions and debts. What do you need?";
+const WELCOME_MESSAGE: &str = "Hi, I can create, update or delete subscriptions, one-off payments and debts. What do you need?";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ChatLine {
@@ -127,7 +126,7 @@ pub fn AiChat() -> Element {
     } else if transcribing() {
         "Transcribing…"
     } else {
-        "Ask for a subscription, transaction or debt…"
+        "Ask for a subscription, one-off payment or debt…"
     };
 
     rsx! {

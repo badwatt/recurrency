@@ -178,7 +178,7 @@ pub fn CategoriesPage(#[props(default = false)] embedded: bool) -> Element {
                 rsx! {
                     EmptyState {
                         title: "No categories yet",
-                        description: "Create categories to organize your subscriptions and transactions",
+                        description: "Create categories to organize your subscriptions and one-off payments",
                         icon: rsx! { Tag { size: 32 } },
                         action: rsx! {
                             Button {

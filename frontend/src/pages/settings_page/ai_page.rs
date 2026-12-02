@@ -32,7 +32,7 @@ pub fn SettingsAiPage() -> Element {
                             }
                         }
                         p { class: "mt-2 max-w-2xl text-sm text-muted-foreground",
-                            "Connect an OpenAI-compatible model to create and change your subscriptions, transactions and debts. Choose your provider, model and how you want to dictate."
+                            "Connect an OpenAI-compatible model to create and change your subscriptions, one-off payments and debts. Choose your provider, model and how you want to dictate."
                         }
                         div { class: "mt-4 flex flex-wrap gap-2",
                             div { class: "inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[11px] text-muted-foreground",
@@ -60,7 +60,7 @@ pub fn SettingsAiPage() -> Element {
                 div {
                     p { class: "font-medium text-foreground", "Works with your data" }
                     p { class: "mt-0.5",
-                        "The assistant receives a compact snapshot of your subscriptions, transactions, debts, accounts and categories. Actions run with your permissions."
+                        "The assistant receives a compact snapshot of your subscriptions, one-off payments, debts, accounts and categories. Actions run with your permissions."
                     }
                 }
             }

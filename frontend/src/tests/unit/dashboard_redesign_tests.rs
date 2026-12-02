@@ -61,12 +61,12 @@ fn dashboard_has_quick_add_section() {
     // Must have quick-add subscription/transaction button
     assert!(
         dashboard.contains("New subscription")
-            || dashboard.contains("New transaction")
+            || dashboard.contains("New one-off payment")
             || dashboard.contains("Add subscription")
-            || dashboard.contains("Add transaction")
+            || dashboard.contains("Add one-off payment")
             || dashboard.contains("Quick add")
             || dashboard.contains("Create"),
-        "Dashboard must have quick-add subscription/transaction buttons"
+        "Dashboard must have quick-add subscription/one-off payment buttons"
     );
 }
 
@@ -128,7 +128,7 @@ fn dashboard_has_one_upcoming_list_and_no_manual_panel() {
     );
     assert!(
         production.contains("One-time"),
-        "one-time transactions must be identifiable in the upcoming list"
+        "one-time one-off payments must be identifiable in the upcoming list"
     );
 }
 

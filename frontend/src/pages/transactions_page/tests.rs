@@ -812,7 +812,7 @@ fn transaction_dialog_card_has_stop_propagation() {
     let src = include_str!("../transactions_page/dialog.rs");
     assert!(
         src.contains("Dialog {"),
-        "Transaction Add/Edit dialog must use the Dialog component"
+        "One-off payment Add/Edit dialog must use the Dialog component"
     );
 }
 
@@ -1710,7 +1710,7 @@ fn transaction_filter_sort_bar_responsive() {
     let prod = include_str!("../transactions_page/filter_sort_bar.rs");
     assert!(
         prod.contains("ListToolbar"),
-        "Transaction filter/sort bar must use the shared responsive toolbar"
+        "One-off payment filter/sort bar must use the shared responsive toolbar"
     );
 }
 
@@ -1723,7 +1723,7 @@ fn transaction_sort_uses_icon_toolbar() {
     );
     assert!(
         prod.contains("ListToolbar"),
-        "transactions must use the shared list toolbar"
+        "one-off payments must use the shared list toolbar"
     );
 }
 

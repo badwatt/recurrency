@@ -242,7 +242,7 @@ pub fn TransactionDialog(open: Signal<bool>, editing_id: Signal<Option<Uuid>>) -
                     open.set(false);
                 }
             },
-            title: if editing_id().is_some() { "Edit Transaction" } else { "Add Transaction" },
+            title: if editing_id().is_some() { "Edit One-off payment" } else { "Add One-off payment" },
             footer: rsx! {
                 div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2",
                     Button {
@@ -302,9 +302,9 @@ pub fn TransactionDialog(open: Signal<bool>, editing_id: Signal<Option<Uuid>>) -
                     }
                 }
                 // Date
-                Field  { label: "Date", html_for: "transaction-date", required: true, error: date_error(),
+                Field  { label: "Date", html_for: "one-off payment-date", required: true, error: date_error(),
                     DatePicker {
-                        id: "transaction-date",
+                        id: "one-off payment-date",
                         value: form_date.to_string(),
                         on_input: move |value| {
                             form_date.set(value);

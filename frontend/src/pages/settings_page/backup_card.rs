@@ -7,10 +7,10 @@ use crate::components::toast::TOAST;
 
 const BACKUP_FILENAME: &str = "recurrency-backup.json";
 const BACKUP_MIME: &str = "application/json";
-const BACKUP_DETAIL: &str = "Accounts, subscriptions, transactions and debts";
+const BACKUP_DETAIL: &str = "Accounts, subscriptions, one-off payments and debts";
 const BACKUP_NOTE: &str = "Keep it private; it contains financial data.";
 const RESTORE_WARNING: &str =
-    "This replaces your current accounts, categories, subscriptions, transactions and debts.";
+    "This replaces your current accounts, categories, subscriptions, one-off payments and debts.";
 
 fn download_json(json: &str) {
     crate::utils::download::save_text(BACKUP_FILENAME, BACKUP_MIME, json);

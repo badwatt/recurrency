@@ -169,7 +169,7 @@ mod tests {
         );
         assert!(
             tx_footer,
-            "transactions dialog footer must use flex-col sm:flex-row for stacking on mobile"
+            "one-off payments dialog footer must use flex-col sm:flex-row for stacking on mobile"
         );
     }
 
@@ -319,11 +319,11 @@ mod tests {
         let src = include_str!("../pages/transactions_page/dialog.rs");
         assert!(
             src.contains("Dialog {"),
-            "transaction edit dialog must use Dialog component"
+            "one-off payment edit dialog must use Dialog component"
         );
         assert!(
             src.contains("footer:"),
-            "transaction edit dialog must use footer prop"
+            "one-off payment edit dialog must use footer prop"
         );
     }
 }

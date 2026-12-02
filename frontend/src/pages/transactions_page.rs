@@ -310,7 +310,7 @@ pub fn TransactionsPage() -> Element {
         div { class: "p-4 md:p-6 flex flex-col gap-6 page-enter",
             // Header
             PageHeader {
-                title: "Transactions",
+                title: "One-off payments",
                 subtitle: "Track your one-time expenses",
                 actions: rsx! {
                     Button {
@@ -320,7 +320,7 @@ pub fn TransactionsPage() -> Element {
                             dialog_open.set(true);
                         },
                         Plus { size: 16 }
-                        "Add Transaction"
+                        "Add One-off payment"
                     }
                 },
             }
@@ -333,7 +333,7 @@ pub fn TransactionsPage() -> Element {
             if selection_mode() {
                 div { class: "flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2", role: "status", aria_live: "polite",
                     span { class: "text-sm font-medium",
-                        if selected().is_empty() { "Select transactions" } else { "{selected().len()} selected" }
+                        if selected().is_empty() { "Select one-off payments" } else { "{selected().len()} selected" }
                     }
                     Button {
                         variant: ButtonVariant::Outline,
@@ -414,7 +414,7 @@ pub fn TransactionsPage() -> Element {
             } else if state.transactions.is_empty() {
                 rsx! {
                     EmptyState {
-                        title: "No transactions yet",
+                        title: "No one-off payments yet",
                         description: "Add your first one-time expense",
                         icon: rsx! { Receipt { size: 40 } },
                         action: rsx! {
@@ -425,7 +425,7 @@ pub fn TransactionsPage() -> Element {
                                     dialog_open.set(true);
                                 },
                                 Plus { size: 16 }
-                                "Add Transaction"
+                                "Add One-off payment"
                             }
                         },
                     }
@@ -433,7 +433,7 @@ pub fn TransactionsPage() -> Element {
             } else if groups.is_empty() {
                 rsx! {
                     div { class: "rounded-lg border border-border bg-card p-8 flex flex-col items-center justify-center gap-2",
-                        p { class: "text-sm text-muted-foreground", "No transactions match your search or filters" }
+                        p { class: "text-sm text-muted-foreground", "No one-off payments match your search or filters" }
                         Button {
                             variant: ButtonVariant::Link,
                             size: ButtonSize::Sm,

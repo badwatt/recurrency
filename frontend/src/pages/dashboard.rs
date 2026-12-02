@@ -765,7 +765,7 @@ pub fn Dashboard() -> Element {
                                     line { x1: "12", y1: "1", x2: "12", y2: "23" }
                                     path { d: "M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 1 1 0 7H6" }
                                 }
-                                "Add transaction"
+                                "Add one-off payment"
                             }
                         }
                     }
@@ -881,7 +881,7 @@ pub fn Dashboard() -> Element {
                             }
                         }
                         if upcoming_top5.is_empty() {
-                            p { class: "p-6 pt-2 text-sm text-muted-foreground", "No upcoming payments or future transactions." }
+                            p { class: "p-6 pt-2 text-sm text-muted-foreground", "No upcoming payments or future one-off payments." }
                         } else {
                             div { class: "px-5 md:px-6 pb-4 space-y-1",
                                 for payment in upcoming_top5 {

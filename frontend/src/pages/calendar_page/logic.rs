@@ -258,7 +258,7 @@ impl CalendarEntry {
     pub fn key(&self) -> String {
         let prefix = match self.kind {
             CalendarEntryKind::Subscription => "subscription",
-            CalendarEntryKind::Transaction => "transaction",
+            CalendarEntryKind::Transaction => "one-off payment",
         };
         format!("{prefix}-{}-{}", self.id, self.date)
     }

@@ -4,12 +4,12 @@ use dioxus::prelude::*;
 #[allow(dead_code)]
 const THEME_KEY: &str = "recurrency-theme";
 const VIEW_KEY: &str = "recurrency-subscriptions-view";
-const TRANSACTIONS_VIEW_KEY: &str = "recurrency-transactions-view";
+const TRANSACTIONS_VIEW_KEY: &str = "recurrency-one-off payments-view";
 const UPDATES_KEY: &str = "recurrency-show-updates";
 
 const THEME_FILE: &str = "theme.txt";
 const VIEW_FILE: &str = "subscriptions_view.txt";
-const TRANSACTIONS_VIEW_FILE: &str = "transactions_view.txt";
+const TRANSACTIONS_VIEW_FILE: &str = "one-off payments_view.txt";
 const UPDATES_FILE: &str = "show_updates.txt";
 
 const VALID_VIEWS: [&str; 2] = ["grid", "list"];

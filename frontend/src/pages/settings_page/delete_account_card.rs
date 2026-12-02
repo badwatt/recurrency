@@ -76,7 +76,7 @@ pub fn DeleteAccountCard() -> Element {
             title: "Delete account".to_string(),
             div { class: "space-y-4",
                 p { class: "text-sm text-muted-foreground",
-                    "This permanently deletes your account, subscriptions, transactions, accounts, categories and notification settings."
+                    "This permanently deletes your account, subscriptions, one-off payments, accounts, categories and notification settings."
                 }
                 Field { label: "Confirm with your password", html_for: "delete-account-password",
                     Input {
