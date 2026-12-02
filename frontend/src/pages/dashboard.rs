@@ -589,6 +589,39 @@ pub fn upcoming_payments(
 
 // ── Dashboard Component ──────────────────────────────────────────────────────
 
+/// A month's pacing as a wave: the same track the whole way, coloured only as
+/// far as the month has gone. Period 26 px, height 20 px, thickness 4.5 px.
+#[component]
+fn WaveBar(progress: f64, over: bool) -> Element {
+    let filled = (progress.clamp(0.0, 1.0) * f64::from(WAVE_WIDTH)) as i32;
+    rsx! {
+        svg {
+            view_box: "0 0 {WAVE_WIDTH} {WAVE_HEIGHT}",
+            class: "mt-5 h-5 w-full max-w-[280px]",
+            preserve_aspect_ratio: "none",
+            defs {
+                clipPath { id: "wave-fill",
+                    rect { x: "0", y: "0", width: "{filled}", height: "{WAVE_HEIGHT}" }
+                }
+            }
+            path { d: WAVE_PATH, fill: "none", stroke_width: "4.5", stroke_linecap: "round", class: "text-muted" }
+            path {
+                d: WAVE_PATH,
+                fill: "none",
+                stroke_width: "4.5",
+                stroke_linecap: "round",
+                class: if over { "text-amber-500" } else { "text-primary" },
+                clip_path: "url(#wave-fill)",
+            }
+        }
+    }
+}
+
+const WAVE_WIDTH: i32 = 280;
+const WAVE_HEIGHT: i32 = 20;
+/// y = 10 + 8·sin(2πx/26), sampled every 2 px.
+const WAVE_PATH: &str = "M0 10 C4.3 18 8.7 18 13 10 S21.7 2 26 10 S34.7 18 39 10 S47.7 2 52 10 S60.7 18 65 10 S73.7 2 78 10 S86.7 18 91 10 S99.7 2 104 10 S112.7 18 117 10 S125.7 2 130 10 S138.7 18 143 10 S151.7 2 156 10 S164.7 18 169 10 S177.7 2 182 10 S190.7 18 195 10 S203.7 2 208 10 S216.7 18 221 10 S229.7 2 234 10 S242.7 18 247 10 S255.7 2 260 10 S268.7 18 273 10 S278 5 280 10";
+
 #[component]
 pub fn Dashboard() -> Element {
     use_hook(move || {
@@ -802,7 +835,7 @@ pub fn Dashboard() -> Element {
                 div { class: "grid lg:grid-cols-[1.15fr_0.85fr]",
                     div { class: "p-6 md:p-8",
                         p { class: "text-xs text-muted-foreground uppercase tracking-[0.18em] font-semibold",
-                            "Plan for {month_label}"
+                            "{month_label}"
                         }
                         p { class: "text-sm text-muted-foreground mt-5", "Transfer this month" }
                         div { class: "amount-sensitive amount-sensitive-xl text-4xl md:text-6xl font-bold text-foreground tracking-tight font-mono tabular-nums mt-1",
@@ -837,12 +870,7 @@ pub fn Dashboard() -> Element {
                                 format!("{} payments · {} days left", pending_count, days_left)
                             }}
                         }
-                        div { class: "mt-5 h-2 rounded-full bg-muted overflow-hidden",
-                            div {
-                                class: if over_budget { "h-full rounded-full bg-amber-500" } else { "h-full rounded-full bg-primary" },
-                                style: "width: {ratio:.0}%",
-                            }
-                        }
+                        WaveBar { progress: ratio / 100.0, over: over_budget }
                         p { class: "text-[11px] text-muted-foreground mt-2",
                             {if budget_total <= Decimal::ZERO {
                                 "No budget this month.".to_string()
@@ -855,6 +883,20 @@ pub fn Dashboard() -> Element {
                                 format!("{:.0}% of the budget pending", ratio)
                             }}
                         }
+                    }
+                }
+            }
+
+            if visible.is_empty() {
+                div { class: "rounded-xl border border-border/60 bg-card p-6 text-center",
+                    p { class: "font-semibold", "No money items yet" }
+                    p { class: "mt-1 text-sm text-muted-foreground",
+                        "Add a subscription, one-off payment or debt to see the month here."
+                    }
+                    Link {
+                        to: crate::Route::Money {},
+                        class: "mt-4 inline-flex h-9 items-center rounded-lg border border-border/60 px-4 text-sm font-medium transition-colors hover:bg-muted",
+                        "Open Money"
                     }
                 }
             }
