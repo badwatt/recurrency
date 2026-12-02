@@ -32,6 +32,8 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 # `frontend` belongs to the workspace: cargo needs every member's manifest to
 # read it, so the siblings come along as stubs.
 COPY Cargo.toml ./Cargo.toml
+# The workspace patches two crates from here, so cargo needs them present.
+COPY vendor/ ./vendor/
 COPY frontend/ ./frontend/
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY dioxus/Cargo.toml dioxus/Cargo.toml
