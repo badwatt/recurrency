@@ -342,6 +342,16 @@ jobs:
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "Version ${VERSION}, Android build ${BUILD}" >> "$GITHUB_STEP_SUMMARY"
 
+      # The CLI ships as a prebuilt distribution, not as the `nsh` crate on
+      # crates.io: the install script pins the release and puts it in ~/.nsh.
+      - name: Install the nsh CLI
+        env:
+          NSH_VERSION: v0.7.2
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
       - name: Install Nix
         uses: cachix/install-nix-action@v31
         with:
