@@ -33,7 +33,6 @@ fn CalendarNavigation(
     month_label: String,
     on_prev: EventHandler<MouseEvent>,
     on_next: EventHandler<MouseEvent>,
-    on_today: EventHandler<MouseEvent>,
 ) -> Element {
     rsx! {
         div { class: "flex items-center justify-between gap-2",
@@ -55,12 +54,6 @@ fn CalendarNavigation(
                     onclick: move |event| on_next.call(event),
                     ChevronRight { size: 16 }
                 }
-            }
-            Button {
-                variant: ButtonVariant::Outline,
-                size: ButtonSize::Sm,
-                onclick: move |event| on_today.call(event),
-                "Today"
             }
         }
     }
@@ -295,13 +288,6 @@ pub fn CalendarPage() -> Element {
         current_month.set(m);
     };
 
-    let go_today = move |_| {
-        if !is_current_month(current_year(), current_month()) {
-            current_year.set(now.year());
-            current_month.set(now.month());
-        }
-    };
-
     let go_prev_mobile = move |_| {
         let (y, m) = if current_month() == 1 {
             (current_year() - 1, 12)
@@ -319,12 +305,6 @@ pub fn CalendarPage() -> Element {
         };
         current_year.set(y);
         current_month.set(m);
-    };
-    let go_today_mobile = move |_| {
-        if !is_current_month(current_year(), current_month()) {
-            current_year.set(now.year());
-            current_month.set(now.month());
-        }
     };
 
     // Selected day dialog data: gather CalendarItems with full display info
@@ -391,7 +371,6 @@ pub fn CalendarPage() -> Element {
                         month_label: month_label.clone(),
                         on_prev: go_prev_mobile,
                         on_next: go_next_mobile,
-                        on_today: go_today_mobile,
                     }
                 }
                 div { class: "flex items-center justify-between",
@@ -491,7 +470,6 @@ pub fn CalendarPage() -> Element {
                         month_label: month_label,
                         on_prev: go_prev,
                         on_next: go_next,
-                        on_today: go_today,
                     }
                 }
 

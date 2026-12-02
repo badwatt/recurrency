@@ -1194,7 +1194,12 @@ fn payment_count_label_handles_singular_and_plural() {
 fn mobile_past_rows_use_an_inline_opacity() {
     let src = include_str!("../calendar_page.rs");
     assert!(src.contains("opacity: 0.55;"));
-    assert!(src.contains("is_current_month(current_year(), current_month())"));
+}
+
+#[test]
+fn the_month_navigation_has_no_today_button() {
+    let src = include_str!("../calendar_page.rs");
+    assert!(!src.contains("on_today"));
 }
 
 #[test]
