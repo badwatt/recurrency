@@ -360,7 +360,7 @@ pub fn AppLayout() -> Element {
                                 placeholder: "Search",
                                 autocomplete: "off",
                                 spellcheck: "false",
-                                value: "{money_search}",
+                                value: money_search.clone(),
                                 class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
                                 oninput: move |event| {
                                     *MONEY_SEARCH.write() = event.value();

@@ -835,7 +835,7 @@ pub fn Dashboard() -> Element {
                 div { class: "grid lg:grid-cols-[1.15fr_0.85fr]",
                     div { class: "p-6 md:p-8",
                         p { class: "text-xs text-muted-foreground uppercase tracking-[0.18em] font-semibold",
-                            "{month_label}"
+                            {month_label.clone()}
                         }
                         p { class: "text-sm text-muted-foreground mt-5", "Transfer this month" }
                         div { class: "amount-sensitive amount-sensitive-xl text-4xl md:text-6xl font-bold text-foreground tracking-tight font-mono tabular-nums mt-1",
