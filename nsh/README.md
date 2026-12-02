@@ -35,10 +35,10 @@ from <https://nsh.dev/docs/installation>.
 
 ```sh
 nsh package nsh --target linux --out target/nsh-package \
-  --name Recurrency --id com.badwatt.recurrency --app-version 0.56.0
+  --name Recurrency --id com.badwatt.recurrency --app-version 26.12.0
 
 nsh package nsh --target web --out target/nsh-web \
-  --name Recurrency --id com.badwatt.recurrency --app-version 0.56.0 \
+  --name Recurrency --id com.badwatt.recurrency --app-version 26.12.0 \
   --icon frontend/assets/icons/clock-1024.png
 ```
 
@@ -65,7 +65,7 @@ Build Tools 35 (`sdkmanager "platforms;android-35" "build-tools;35.0.0"`).
 ```sh
 nix develop .#nsh-android -c nsh package nsh --target android --abi arm64-v8a \
   --out target/nsh-android --name Recurrency --id com.badwatt.recurrency \
-  --app-version 0.56.0 --build 5600 \
+  --app-version 26.12.0 --build 261200 \
   --icon frontend/assets/icons/clock-1024.png
 ```
 
@@ -74,7 +74,7 @@ For a store/release APK add the project keystore:
 ```sh
 nix develop .#nsh-android -c nsh package nsh --target android --abi arm64-v8a \
   --out target/nsh-android-release --name Recurrency \
-  --id com.badwatt.recurrency --app-version 0.56.0 --build 5600 \
+  --id com.badwatt.recurrency --app-version 26.12.0 --build 261200 \
   --icon frontend/assets/icons/clock-1024.png \
   --keystore recurrency-release.jks --key-alias recurrency \
   --keystore-password "$ANDROID_KEYSTORE_PASSWORD"

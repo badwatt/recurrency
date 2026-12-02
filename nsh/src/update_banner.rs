@@ -253,8 +253,9 @@ mod preference_tests {
 
     #[test]
     fn newer_versions_are_detected_and_prereleases_do_not_regress() {
-        assert!(newer("0.56.0", "v0.57.0"));
-        assert!(!newer("0.56.0", "v0.56.0"));
-        assert!(!newer("0.56.0", "0.56.0-beta.1"));
+        assert!(newer("26.11.2", "v26.12.0"));
+        assert!(newer("26.12.0", "v26.12.1"));
+        assert!(!newer("26.12.0", "v26.12.0"));
+        assert!(!newer("26.12.0", "26.12.0-beta.1"));
     }
 }

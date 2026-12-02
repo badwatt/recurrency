@@ -1599,11 +1599,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn version_code_from_semver() {
-        assert_eq!(version_code("0.25.0"), Some(2500));
-        assert_eq!(version_code("1.2.3"), Some(10203));
-        assert_eq!(version_code("0.25.0-beta.1"), Some(2500));
-        assert_eq!(version_code("1.2"), None);
+    fn version_code_from_calver() {
+        assert_eq!(version_code("26.12.0"), Some(261200));
+        assert_eq!(version_code("26.12.3"), Some(261203));
+        assert_eq!(version_code("27.1.0"), Some(270100));
+        assert_eq!(version_code("26.12.0-beta.1"), Some(261200));
+        assert_eq!(version_code("26.12"), None);
         assert_eq!(version_code("x.y.z"), None);
     }
 
