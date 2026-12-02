@@ -301,7 +301,7 @@ async fn up_async() -> i32 {
         return 1;
     }
 
-    let frontend_dir = root().join("dioxus");
+    let frontend_dir = root().join("frontend");
     let mut frontend = match service_command(
         &frontend_dir,
         "dx",
@@ -374,14 +374,14 @@ fn do_backend() -> i32 {
 
 fn do_frontend() -> i32 {
     run(
-        &root().join("dioxus"),
+        &root().join("frontend"),
         "dx",
         &["serve", "--platform", "web", "--port", "1420"],
     )
 }
 
 fn do_css() -> i32 {
-    let frontend = root().join("dioxus");
+    let frontend = root().join("frontend");
     if has_command("npx") {
         run_direct(
             &frontend,
@@ -429,7 +429,7 @@ fn do_coverage() -> i32 {
     if backend != 0 {
         return backend;
     }
-    run(&root().join("dioxus"), "cargo", &["llvm-cov", "test"])
+    run(&root().join("frontend"), "cargo", &["llvm-cov", "test"])
 }
 
 fn do_build() -> i32 {
@@ -438,7 +438,7 @@ fn do_build() -> i32 {
         return backend;
     }
     let web = run(
-        &root().join("dioxus"),
+        &root().join("frontend"),
         "dx",
         &["bundle", "--platform", "web", "--release"],
     );
@@ -446,7 +446,7 @@ fn do_build() -> i32 {
         return web;
     }
     let _ = run(
-        &root().join("dioxus"),
+        &root().join("frontend"),
         "dx",
         &[
             "bundle",
@@ -538,7 +538,7 @@ fn do_build_app() -> i32 {
     }
     clear_postgresql_build_cache();
     let web = run(
-        &root().join("dioxus"),
+        &root().join("frontend"),
         "dx",
         &["bundle", "--platform", "web", "--release"],
     );
@@ -579,7 +579,7 @@ fn do_build_api() -> i32 {
 
 fn do_build_web() -> i32 {
     let code = run(
-        &root().join("dioxus"),
+        &root().join("frontend"),
         "dx",
         &["bundle", "--platform", "web", "--release"],
     );
@@ -667,7 +667,7 @@ fn do_build_desktop() -> i32 {
         "nsis"
     };
     let code = run_without_source_date_epoch(
-        &root().join("dioxus"),
+        &root().join("frontend"),
         "dx",
         &[
             "bundle",
