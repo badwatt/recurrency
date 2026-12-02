@@ -16,14 +16,16 @@ WORKDIR /build
 # backend: GTK 4 and WebKitGTK headers are part of the job.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential curl ca-certificates unzip zip \
-    pkg-config libssl-dev libglib2.0-dev libgtk-4-dev libwebkitgtk-6.0-dev xz-utils binaryen \
+    pkg-config libssl-dev libglib2.0-dev libgtk-4-dev libwebkitgtk-6.0-dev \
+    xz-utils binaryen llvm clang lld \
     libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev && \
     rm -rf /var/lib/apt/lists/* && \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && \
     /root/.cargo/bin/rustup target add wasm32-unknown-unknown && \
     curl -fsSL https://nsh.dev/install.sh | sh && \
     ln -s /root/.nsh/bin/nsh /usr/local/bin/nsh && \
-    /root/.cargo/bin/cargo install wasm-bindgen-cli --version 0.2.130 --locked
+    /root/.cargo/bin/cargo install wasm-bindgen-cli --version 0.2.130 --locked && \
+    ln -sf "$(ls /usr/lib/llvm-*/bin/llvm-ar | head -1)" /usr/bin/llvm-ar
 
 ENV PATH="/root/.cargo/bin:${PATH}"
 
