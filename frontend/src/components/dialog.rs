@@ -5,6 +5,9 @@ use lucide_dioxus::X;
 /// The card the form dialogs draw: a screen on a phone, a panel above it.
 const DIALOG_CARD: &str = "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden";
 
+/// A choice's card: anchored to the bottom of the phone, only as tall as it needs.
+const SHEET_CARD: &str = "dialog-card bg-card border border-border rounded-t-2xl sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 mt-auto h-auto max-h-[70vh] sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden";
+
 #[component]
 pub fn Dialog(
     open: bool,
@@ -69,6 +72,8 @@ pub fn Dialog(
         return rsx! {};
     }
 
+    let card_class = if sheet { SHEET_CARD } else { DIALOG_CARD };
+
     rsx! {
         // Backdrop overlay
         div {
@@ -82,11 +87,7 @@ pub fn Dialog(
 
             // Dialog card
             div {
-                class: if sheet {
-                    "dialog-card bg-card border border-border rounded-t-2xl sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 mt-auto h-auto max-h-[70vh] sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden"
-                } else {
-                    DIALOG_CARD
-                },
+                class: card_class,
                 onclick: move |e| e.stop_propagation(),
 
                 // Header
