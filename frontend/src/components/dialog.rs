@@ -2,6 +2,9 @@ use crate::components::button::{ButtonSize, ButtonVariant, IconButton};
 use dioxus::prelude::*;
 use lucide_dioxus::X;
 
+/// The card the form dialogs draw: a screen on a phone, a panel above it.
+const DIALOG_CARD: &str = "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden";
+
 #[component]
 pub fn Dialog(
     open: bool,
@@ -82,7 +85,7 @@ pub fn Dialog(
                 class: if sheet {
                     "dialog-card bg-card border border-border rounded-t-2xl sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 mt-auto h-auto max-h-[70vh] sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden"
                 } else {
-                    "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden"
+                    DIALOG_CARD
                 },
                 onclick: move |e| e.stop_propagation(),
 
@@ -100,7 +103,7 @@ pub fn Dialog(
                 }
 
                 // Content: the scroll survives a redraw of the form inside it.
-                div { id: "{scroll_id}", class: "p-4 sm:p-6 flex-1 overflow-y-auto min-h-0",
+                div { id: scroll_id.clone(), class: "p-4 sm:p-6 flex-1 overflow-y-auto min-h-0",
                     {children}
                 }
 
