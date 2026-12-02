@@ -14,7 +14,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  DX_VERSION: "0.7.10"
   CARGO_TERM_COLOR: always
 
 permissions:
@@ -297,15 +296,6 @@ jobs:
             "recurrency-native-${VERSION}-web.zip" \
             --clobber
 
-  # ── Desktop bundles ─────────────────────────────────────────
-  desktop:
-    needs: [prepare, create-release]
-    if: ${{ needs.prepare.outputs.changed == 'true' }}
-    uses: ./.github/workflows/desktop.yml
-    with:
-      tag: v${{ needs.prepare.outputs.version }}
-      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
   # ── Standalone all-in-one binary ───────────────────────────
   binary:
     needs: [prepare, create-release, android]
@@ -344,7 +334,7 @@ jobs:
       - name: Install dx
         uses: taiki-e/install-action@v2
         with:
-          tool: dioxus-cli@${{ env.DX_VERSION }}
+          tool: wasm-bindgen-cli@0.2.130
 
       - name: Cache PostgreSQL runtime
         uses: actions/cache@v6
