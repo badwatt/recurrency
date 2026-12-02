@@ -38,6 +38,7 @@ pub enum Icon {
     Subscriptions,
     Transactions,
     Debts,
+    Wallet,
     Calendar,
     Categories,
     Reports,
@@ -281,22 +282,16 @@ pub fn AppLayout() -> Element {
                                 icon: Icon::Dashboard,
                             }
                             TopNavLink {
-                                to: crate::Route::Subscriptions {},
-                                label: "Subscriptions".to_string(),
-                                active: matches!(current_route, crate::Route::Subscriptions {}),
-                                icon: Icon::Subscriptions,
-                            }
-                            TopNavLink {
-                                to: crate::Route::Transactions {},
-                                label: "Transactions".to_string(),
-                                active: matches!(current_route, crate::Route::Transactions {}),
-                                icon: Icon::Transactions,
-                            }
-                            TopNavLink {
-                                to: crate::Route::Debts {},
-                                label: "Debts".to_string(),
-                                active: matches!(current_route, crate::Route::Debts {}),
-                                icon: Icon::Debts,
+                                to: crate::Route::Money {},
+                                label: "Money".to_string(),
+                                active: matches!(
+                                    current_route,
+                                    crate::Route::Money {}
+                                        | crate::Route::Subscriptions {}
+                                        | crate::Route::Transactions {}
+                                        | crate::Route::Debts {}
+                                ),
+                                icon: Icon::Wallet,
                             }
                             TopNavLink {
                                 to: crate::Route::Calendar {},
@@ -349,22 +344,16 @@ pub fn AppLayout() -> Element {
                         icon: Icon::Dashboard,
                     }
                     MobileTab {
-                        to: crate::Route::Subscriptions {},
-                        label: "Subs".to_string(),
-                        active: matches!(current_route, crate::Route::Subscriptions {}),
-                        icon: Icon::Subscriptions,
-                    }
-                    MobileTab {
-                        to: crate::Route::Transactions {},
-                        label: "Trans".to_string(),
-                        active: matches!(current_route, crate::Route::Transactions {}),
-                        icon: Icon::Transactions,
-                    }
-                    MobileTab {
-                        to: crate::Route::Debts {},
-                        label: "Debts".to_string(),
-                        active: matches!(current_route, crate::Route::Debts {}),
-                        icon: Icon::Debts,
+                        to: crate::Route::Money {},
+                        label: "Money".to_string(),
+                        active: matches!(
+                            current_route,
+                            crate::Route::Money {}
+                                | crate::Route::Subscriptions {}
+                                | crate::Route::Transactions {}
+                                | crate::Route::Debts {}
+                        ),
+                        icon: Icon::Wallet,
                     }
                     MobileTab {
                         to: crate::Route::Calendar {},
@@ -730,6 +719,21 @@ pub(crate) fn svg_icon(icon: Icon, size: i32) -> Element {
                 rect { x: "14", y: "3", width: "7", height: "5", rx: "1" }
                 rect { x: "14", y: "12", width: "7", height: "9", rx: "1" }
                 rect { x: "3", y: "16", width: "7", height: "5", rx: "1" }
+            }
+        },
+        Icon::Wallet => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                width: size.to_string(),
+                height: size.to_string(),
+                path { d: "M21 12V7H5a2 2 0 0 1 0-4h14v4" }
+                path { d: "M3 5v14a2 2 0 0 0 2 2h16v-5" }
+                path { d: "M18 12a2 2 0 0 0 0 4h4v-4Z" }
             }
         },
         Icon::Subscriptions => rsx! {

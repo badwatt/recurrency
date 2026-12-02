@@ -3,5 +3,5 @@
 #![forbid(unsafe_code)]
 
 fn main() {
-    recurrency_dioxus::launch();
+    recurrency_frontend::launch();
 }

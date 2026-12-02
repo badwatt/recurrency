@@ -4,6 +4,7 @@ pub mod calendar_page;
 pub mod categories_page;
 pub mod dashboard;
 pub mod debts_page;
+pub mod money_page;
 pub mod reports_page;
 pub mod settings_page;
 pub mod subscriptions_page;

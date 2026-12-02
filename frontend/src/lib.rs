@@ -44,6 +44,8 @@ pub enum Route {
     #[layout(layout::AppLayout)]
         #[route("/")]
         Dashboard {},
+        #[route("/money")]
+        Money {},
         #[route("/subscriptions")]
         Subscriptions {},
         #[route("/transactions")]
@@ -406,6 +408,11 @@ fn ServerSettings() -> Element {
 #[component]
 fn Dashboard() -> Element {
     rsx! { crate::pages::Dashboard {} }
+}
+
+#[component]
+fn Money() -> Element {
+    rsx! { crate::pages::money_page::MoneyPage {} }
 }
 
 #[component]
