@@ -271,7 +271,9 @@ pub fn upcoming_payments(
         .iter()
         .filter(|subscription| subscription.is_active)
     {
-        if let Some(date) = subscription.next_billing_date {
+        if let Some(date) = subscription.next_billing_date
+            && date >= today
+        {
             items.push(UpcomingPayment {
                 id: subscription.id,
                 name: subscription.name.clone(),
@@ -299,7 +301,9 @@ pub fn upcoming_payments(
         .iter()
         .filter(|debt| debt.is_active && debt.subscription_id.is_none())
     {
-        if let Some(date) = debt.next_payment_date {
+        if let Some(date) = debt.next_payment_date
+            && date >= today
+        {
             items.push(UpcomingPayment {
                 id: debt.id,
                 name: debt.name.clone(),

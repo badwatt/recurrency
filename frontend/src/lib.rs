@@ -169,6 +169,10 @@ pub fn App() -> impl IntoElement {
         });
     }
 
+    // Read here, in the shell's own scope: signing in must redraw the app, and
+    // a condition read only inside a child can leave it on the login screen
+    // until the page is reloaded.
+    let current = session.get();
     // The bar lives at the root, after every screen: nothing the pages draw
     // can cover it.
     view()
@@ -176,16 +180,11 @@ pub fn App() -> impl IntoElement {
         .flex_1()
         .w_full()
         .flex_col()
-        .child(
-            when(
-                move || matches!(session.get(), Session::SignedIn(_)),
-                move || app_shell(route, session),
-            )
-            .otherwise(move || match session.get() {
-                Session::Loading => loading_screen(),
-                _ => login::login_screen(session).into_element(),
-            }),
-        )
+        .child(match current {
+            Session::SignedIn(_) => app_shell(route, session),
+            Session::Loading => loading_screen(),
+            Session::SignedOut => login::login_screen(session).into_element(),
+        })
         .into_element()
 }
 

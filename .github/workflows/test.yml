@@ -82,7 +82,7 @@ jobs:
             --ignore-filename-regex '(^|/)main\.rs$' --fail-under-lines 85
 
   # The Native Shell app: an independent workspace, so it gets its own job.
-  nsh:
+  frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,7 +120,7 @@ jobs:
       - name: WASM check
         run: cd frontend && cargo check --lib --target wasm32-unknown-unknown
 
-  frontend:
+  dioxus:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

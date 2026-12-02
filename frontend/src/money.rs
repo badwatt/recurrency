@@ -1652,8 +1652,12 @@ fn build_items(
             });
         }
     }
+    // A one-off payment belongs to its month: once that month is gone it is
+    // history, and it reads as inactive without asking the server to change.
+    let current_month = |item: &Item| item.date.map_or(true, |date| in_current_month(date, today));
     items.retain(|item| {
-        item.active != inactive_only
+        let active = item.active && (item.kind != Kind::Transaction || current_month(item));
+        active != inactive_only
             && filter.accepts(item.kind)
             && (needle.is_empty()
                 || item.name.to_lowercase().contains(&needle)

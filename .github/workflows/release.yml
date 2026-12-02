@@ -163,7 +163,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ── Native Shell: web bundle and signed Android APK ────────
-  nsh:
+  frontend:
     needs: [prepare, create-release]
     if: ${{ needs.prepare.outputs.changed == 'true' }}
     runs-on: ubuntu-latest

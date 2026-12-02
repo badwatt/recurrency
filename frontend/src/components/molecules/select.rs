@@ -586,26 +586,29 @@ pub fn select(props: SelectProps) -> impl IntoElement {
             )
             .otherwise(|| view().h(px(0.0)).into_element()),
         )
+        // The panel stays mounted and folds to nothing while it is closed:
+        // unmounting and mounting it again on every press is what made the
+        // form flash when a press landed outside.
         .child(
-            when(
-                move || inline_open.get() && !creating.get(),
-                move || {
-                    let panel = panel_for_inline.clone();
-                    view()
-                        .absolute()
-                        .top(px(if show_label {
-                            height + 30.0
-                        } else {
-                            height + 4.0
-                        }))
-                        .left(px(0.0))
-                        .w_full()
-                        .z_index(210)
-                        .child((*panel)())
-                        .into_element()
-                },
-            )
-            .otherwise(|| view().h(px(0.0)).into_element()),
+            view()
+                .absolute()
+                .top(px(if show_label {
+                    height + 30.0
+                } else {
+                    height + 4.0
+                }))
+                .left(px(0.0))
+                .w_full()
+                .z_index(210)
+                .overflow_hidden()
+                .h(move || {
+                    if inline_open.get() && !creating.get() {
+                        nsh_core::geometry::Length::Auto
+                    } else {
+                        nsh_core::geometry::Length::from(px(0.0))
+                    }
+                })
+                .child((*panel_for_inline)()),
         )
         .child(
             when(
