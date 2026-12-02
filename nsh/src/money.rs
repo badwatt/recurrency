@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::api;
 use crate::auth::AuthSession;
 use crate::components::card::card;
+use crate::components::confirm::{ConfirmProps, confirm_row};
 use crate::components::converted_amount::converted_amount;
 use crate::components::empty_state::empty_state;
 use crate::components::entity_icon::entity_icon_colored;
@@ -801,10 +802,16 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
             let currency = currency_for_history.clone();
             let rows = signal(Vec::<crate::models::DebtPayment>::new());
             let loading = signal(true);
+            let pending = signal(None::<Uuid>);
             let loader_server = server.clone();
             let loader_token = token.clone();
+            let fetch_server = loader_server.clone();
+            let fetch_token = loader_token.clone();
             modal.open(move || {
                 let close = move || modal.close();
+                // The panel is drawn many times; each row takes its own copy.
+                let panel_server = loader_server.clone();
+                let panel_token = loader_token.clone();
                 let body = view()
                     .w_full()
                     .flex_col()
@@ -841,36 +848,109 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                             let currency = currency.clone();
                             move |payment: ReadSignal<crate::models::DebtPayment>, _| {
                                 let payment = payment.get();
+                                let payment_id = payment.id;
                                 let amount = format_currency(payment.amount, &currency);
-                                view()
-                                    .w_full()
-                                    .flex_row()
-                                    .items_center()
-                                    .justify_between()
-                                    .py(px(8.0))
-                                    .border_b(px(1.0))
-                                    .border_color(move || theme().border)
-                                    .child(
-                                        view()
-                                            .flex_col()
-                                            .child(
-                                                text(format_date(payment.paid_on))
-                                                    .text_size(px(13.0))
-                                                    .text_color(move || theme().foreground),
-                                            )
-                                            .child(
-                                                text(payment.note.clone().unwrap_or_default())
-                                                    .text_size(px(11.0))
-                                                    .text_color(move || theme().muted_foreground),
-                                            ),
-                                    )
-                                    .child(
-                                        text(amount.clone())
-                                            .text_size(px(13.0))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(move || theme().foreground),
-                                    )
-                                    .into_element()
+                                let row_server = panel_server.clone();
+                                let row_token = panel_token.clone();
+                                when(
+                                    move || pending.get() == Some(payment_id),
+                                    move || {
+                                        let debt_id = id;
+                                        let loader_server = row_server.clone();
+                                        let loader_token = row_token.clone();
+                                        confirm_row(ConfirmProps::new(
+                                            "Delete this payment? The debt will owe it again.",
+                                            "Delete",
+                                            move || {
+                                                let server = loader_server.clone();
+                                                let token = loader_token.clone();
+                                                pending.set(None);
+                                                loading.set(true);
+                                                // Outlives this row: the list is
+                                                // rebuilt when it answers.
+                                                crate::ui::run_in_shell(move || {
+                                                    spawn(async move {
+                                                        match api::delete_debt_payment(
+                                                            server.clone(),
+                                                            token.clone(),
+                                                            debt_id,
+                                                            payment_id,
+                                                        )
+                                                        .await
+                                                        {
+                                                            Ok(()) => {
+                                                                crate::ui::bump_data();
+                                                                match api::load_debt_payments(
+                                                                    server, token, debt_id,
+                                                                )
+                                                                .await
+                                                                {
+                                                                    Ok(list) => rows.set(list),
+                                                                    Err(message) => {
+                                                                        crate::components::toast::error(
+                                                                            message,
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            Err(message) => {
+                                                                crate::components::toast::error(
+                                                                    message,
+                                                                )
+                                                            }
+                                                        }
+                                                        loading.set(false);
+                                                    });
+                                                });
+                                            },
+                                            move || pending.set(None),
+                                        ))
+                                        .into_element()
+                                    },
+                                )
+                                .otherwise(move || {
+                                    view()
+                                        .w_full()
+                                        .flex_row()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap(px(8.0))
+                                        .py(px(8.0))
+                                        .border_b(px(1.0))
+                                        .border_color(move || theme().border)
+                                        .child(
+                                            view()
+                                                .flex_col()
+                                                .child(
+                                                    text(format_date(payment.paid_on))
+                                                        .text_size(px(13.0))
+                                                        .text_color(move || theme().foreground),
+                                                )
+                                                .child(
+                                                    text(payment.note.clone().unwrap_or_default())
+                                                        .text_size(px(11.0))
+                                                        .text_color(move || theme().muted_foreground),
+                                                ),
+                                        )
+                                        .child(
+                                            view()
+                                                .flex_row()
+                                                .items_center()
+                                                .gap(px(10.0))
+                                                .child(
+                                                    text(amount.clone())
+                                                        .text_size(px(13.0))
+                                                        .font_weight(FontWeight::SEMIBOLD)
+                                                        .text_color(move || theme().foreground),
+                                                )
+                                                .child(crate::ui::mini_icon_button(
+                                                    crate::components::icons::Lucide::Trash,
+                                                    true,
+                                                    move || pending.set(Some(payment_id)),
+                                                )),
+                                        )
+                                        .into_element()
+                                })
                             }
                         },
                     ))
@@ -898,7 +978,7 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
                 .into_element()
             });
             spawn(async move {
-                match api::load_debt_payments(loader_server, loader_token, id).await {
+                match api::load_debt_payments(fetch_server, fetch_token, id).await {
                     Ok(list) => rows.set(list),
                     Err(message) => crate::components::toast::error(message),
                 }
