@@ -29,8 +29,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ENV PATH="/root/.cargo/bin:${PATH}"
 
+# `frontend` belongs to the workspace: cargo needs every member's manifest to
+# read it, so the siblings come along as stubs.
 COPY Cargo.toml ./Cargo.toml
 COPY frontend/ ./frontend/
+COPY backend/Cargo.toml backend/Cargo.toml
+COPY dioxus/Cargo.toml dioxus/Cargo.toml
+COPY tools/Cargo.toml tools/Cargo.toml
+RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
+RUN mkdir -p dioxus/src && echo 'pub fn launch() {}' > dioxus/src/lib.rs
+RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
 
 RUN cd frontend && nsh package . --target web --out dist \
       --name Recurrency --id com.badwatt.recurrency \
