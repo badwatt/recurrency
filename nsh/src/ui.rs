@@ -39,6 +39,14 @@ thread_local! {
     /// Bumped when the surface changes size: every screen is measured again,
     /// as a reload would, instead of keeping the width it was drawn at.
     static VIEWPORT_EPOCH: RefCell<Option<Signal<u64>>> = const { RefCell::new(None) };
+    /// Accounts and categories with what uses them: read by the settings card,
+    /// filled from the shell so a re-render cannot start the fetch again.
+    static MONEY_COUNTS: RefCell<
+        Option<Signal<Option<(
+            Vec<crate::models::AccountWithCounts>,
+            Vec<crate::models::CategoryWithCounts>,
+        )>>>,
+    > = const { RefCell::new(None) };
     /// The width the shell last answered for.
     static VIEWPORT_LAST: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
 }
@@ -175,6 +183,25 @@ pub fn open_search() {
     }
     #[cfg(target_arch = "wasm32")]
     crate::web_files::focus_search();
+}
+
+pub fn money_counts() -> Signal<
+    Option<(
+        Vec<crate::models::AccountWithCounts>,
+        Vec<crate::models::CategoryWithCounts>,
+    )>,
+> {
+    MONEY_COUNTS.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(signal(None));
+        }
+        slot.expect("the slot was just filled")
+    })
+}
+
+pub fn init_money_counts() {
+    let _ = money_counts();
 }
 
 pub fn money_search() -> Signal<String> {
@@ -984,45 +1011,63 @@ pub fn page_width() -> Option<f32> {
     Some(window().width.0)
 }
 
-pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> AnyElement {
+/// The phone's search: the bar gives way to a field and a way out, hung under
+/// the status bar while the page keeps its place behind.
+pub fn search_overlay(compact: Signal<bool>) -> impl IntoElement {
     let open = search_open();
+    let narrow = move || compact.get() || viewport_width() < COMPACT_BELOW;
+    when(
+        move || open.get() && narrow(),
+        move || {
+            view()
+                .absolute()
+                .top(px(0.0))
+                .left(px(0.0))
+                .right(px(0.0))
+                .z_index(400)
+                .pt_safe_area()
+                .bg(move || theme().background)
+                .border_b(px(1.0))
+                .border_color(move || theme().border)
+                .child(
+                    view()
+                        .w_full()
+                        .h(px(57.0))
+                        .flex_row()
+                        .items_center()
+                        .gap(px(8.0))
+                        .px(px(16.0))
+                        .child(money_search_field(true))
+                        .child(
+                            view()
+                                .cursor_pointer()
+                                .accessible(true)
+                                .h(px(34.0))
+                                .w(px(34.0))
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(999.0))
+                                .on_press(move || {
+                                    let _ = open.try_set(false);
+                                })
+                                .child(
+                                    nsh_icon::icon(crate::components::icons::Lucide::X)
+                                        .size(px(18.0))
+                                        .pointer_events(PointerEvents::None)
+                                        .text_color(move || theme().muted_foreground),
+                                ),
+                        ),
+                )
+                .into_element()
+        },
+    )
+    .otherwise(|| view().h(px(0.0)).into_element())
+}
+
+pub fn top_bar(route: Signal<Route>, auth: AuthSession, compact: Signal<bool>) -> AnyElement {
     let _ = compact;
     // Measured here, from the page, so the bar cannot wear a stale width.
     let narrow = viewport_width() < COMPACT_BELOW;
-    // A phone with the search open shows the field and the way out, nothing
-    // else: the bar has no room for both.
-    if narrow && open.get() {
-        return view()
-            .min_h(px(57.0))
-            .pt_safe_area()
-            .w_full()
-            .flex_row()
-            .items_center()
-            .justify_center()
-            .border_b(px(1.0))
-            .border_color(move || theme().border)
-            .bg(move || theme().background)
-            .child(
-                view()
-                    .h(px(57.0))
-                    .w_full()
-                    .max_w(px(1280.0))
-                    .flex_row()
-                    .items_center()
-                    .gap(px(8.0))
-                    .px(px(16.0))
-                    .child(money_search_field(true))
-                    .child(crate::components::button::icon_button(
-                        crate::components::icons::Lucide::X,
-                        "Close search",
-                        false,
-                        move || {
-                            let _ = open.try_set(false);
-                        },
-                    )),
-            )
-            .into_element();
-    }
     let auth_for_ai = auth.clone();
     view()
         // The status bar is not ours: the row starts below it and keeps its

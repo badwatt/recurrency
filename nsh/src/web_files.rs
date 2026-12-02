@@ -325,21 +325,25 @@ pub fn install_resize_bridge() {
 /// Puts the cursor in the money search once the field is on screen.
 #[cfg(target_arch = "wasm32")]
 pub fn focus_search() {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let focus = Closure::<dyn FnMut()>::new(move || {
-        if let Some(document) = web_sys::window().and_then(|window| window.document())
-            && let Ok(Some(field)) = document.query_selector("input[placeholder='Search']")
-            && let Ok(input) = field.dyn_into::<HtmlInputElement>()
-        {
-            let _ = input.focus();
-        }
-    });
-    // After the commit that draws the field.
-    let _ = window
-        .set_timeout_with_callback_and_timeout_and_arguments_0(focus.as_ref().unchecked_ref(), 60);
-    focus.forget();
+    // Two tries: the sheet is drawn a moment after the press.
+    for delay in [80, 240] {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let focus = Closure::<dyn FnMut()>::new(move || {
+            if let Some(document) = web_sys::window().and_then(|window| window.document())
+                && let Ok(Some(field)) = document.query_selector("input[placeholder='Search']")
+                && let Ok(input) = field.dyn_into::<HtmlInputElement>()
+            {
+                let _ = input.focus();
+            }
+        });
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+            focus.as_ref().unchecked_ref(),
+            delay,
+        );
+        focus.forget();
+    }
 }
 
 pub fn install_inline_select_dismiss() {

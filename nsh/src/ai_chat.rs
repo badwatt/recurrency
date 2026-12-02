@@ -308,37 +308,44 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                             move || {
                                 view()
                                     .w_full()
-                                    .m(px(16.0))
-                                    .p(px(14.0))
-                                    .rounded(px(10.0))
-                                    .border(px(1.0))
-                                    .border_color(move || theme().primary.opacity(0.4))
-                                    .bg(move || theme().primary.opacity(0.08))
-                                    .flex_col()
-                                    .gap(px(8.0))
+                                    .px(px(16.0))
+                                    .pt(px(16.0))
                                     .child(
-                                        text("Connect a model to start")
-                                            .text_size(px(13.0))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(move || theme().foreground),
-                                    )
-                                    .child(
-                                        text(
-                                            "The assistant runs on your own key: add it once and it works here, on every device.",
-                                        )
-                                        .text_size(px(11.0))
-                                        .line_height(px(16.0))
-                                        .text_color(move || theme().muted_foreground),
-                                    )
-                                    .child(
-                                        shared_button(
-                                            ButtonProps::new("Configure")
-                                                .icon(crate::components::icons::Lucide::Settings)
-                                                .on_press({
-                                                    let connect = connect.clone();
-                                                    move || connect()
-                                                }),
-                                        ),
+                                        view()
+                                            .w_full()
+                                            .p(px(14.0))
+                                            .rounded(px(10.0))
+                                            .border(px(1.0))
+                                            .border_color(move || theme().primary.opacity(0.4))
+                                            .bg(move || theme().primary.opacity(0.08))
+                                            .flex_col()
+                                            .gap(px(8.0))
+                                            .child(
+                                                text("Connect a model to start")
+                                                    .text_size(px(13.0))
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .text_color(move || theme().foreground),
+                                            )
+                                            .child(
+                                                text(
+                                                    "The assistant runs on your own key: add it once and it works here, on every device.",
+                                                )
+                                                .text_size(px(11.0))
+                                                .line_height(px(16.0))
+                                                .text_color(move || theme().muted_foreground),
+                                            )
+                                            .child(
+                                                shared_button(
+                                                    ButtonProps::new("Configure")
+                                                        .icon(
+                                                            crate::components::icons::Lucide::Settings,
+                                                        )
+                                                        .on_press({
+                                                            let connect = connect.clone();
+                                                            move || connect()
+                                                        }),
+                                                ),
+                                            ),
                                     )
                                     .into_element()
                             }
@@ -362,6 +369,7 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                         .child(
                             view()
                                 .flex_row()
+                                .flex_wrap()
                                 .items_end()
                                 .gap(px(8.0))
                                 .child(
@@ -372,6 +380,8 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
                                         .placeholder("Ask for a subscription, one-off payment or debt…")
                                         .auto_fill(AutoFill::Off)
                                         .flex_grow(1.0)
+                                        .basis(px(180.0))
+                                        .min_w(px(0.0))
                                         .h(px(38.0))
                                         .px(px(10.0))
                                         .rounded(px(7.0))

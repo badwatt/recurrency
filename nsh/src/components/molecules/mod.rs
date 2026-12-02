@@ -14,6 +14,7 @@ pub mod logo_wash;
 pub mod option_sheet;
 pub mod optional_date;
 pub mod privacy_toggle;
+pub mod scroll_row;
 pub mod search_input;
 pub mod select;
 pub mod select_menu;

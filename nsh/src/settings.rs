@@ -155,9 +155,11 @@ fn compact_nav(section: Signal<Section>, is_admin: bool) -> impl IntoElement {
         .bg(move || theme().background)
         .border_b(px(1.0))
         .border_color(move || theme().border)
-        .child(
-            scroll().horizontal().w_full().child(
-                view().flex_row().flex_shrink_0().children(
+        .child(crate::components::molecules::scroll_row::scroll_row(
+            view()
+                .flex_row()
+                .flex_shrink_0()
+                .children(
                     Section::ALL
                         .iter()
                         .filter(|item| {
@@ -222,9 +224,9 @@ fn compact_nav(section: Signal<Section>, is_admin: bool) -> impl IntoElement {
                                 )
                                 .into_element()
                         }),
-                ),
-            ),
-        )
+                )
+                .into_element(),
+        ))
 }
 
 pub fn settings(auth: AuthSession, session: Signal<Session>) -> AnyElement {
@@ -800,9 +802,12 @@ fn entity_card(
     view()
         .w_full()
         .rounded(px(12.0))
+        .overflow_hidden()
         .border(px(1.0))
-        .border_color(move || theme().border.opacity(0.6))
-        .bg(move || rgba((tint & 0xffffff00) | 0x18))
+        .border_color(move || rgba((tint & 0xffffff00) | 0x59))
+        // The colour of the account, as a wash: the gradient the frontend
+        // draws, in the one shape this surface has.
+        .bg(move || rgba((tint & 0xffffff00) | 0x22))
         .p(px(16.0))
         .gap(px(12.0))
         .child(
@@ -3564,13 +3569,22 @@ fn exchange_rates_card(server: String, token: String) -> impl IntoElement {
 
 fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoElement {
     let compact = crate::ui::compact_active();
-    let data = resource(|| Some(crate::ui::data_revision()), {
+    // The shell holds the answer, so a rebuilt card never starts the fetch
+    // again; a data change refetches it.
+    let data = crate::ui::money_counts();
+    effect({
         let server = server.clone();
         let token = token.clone();
-        move |_version, _| {
+        move || {
+            // Reading it is what re-runs this effect when data changes.
+            let _ = crate::ui::data_revision();
             let server = server.clone();
             let token = token.clone();
-            async move { crate::api::load_money_counts(server, token).await }
+            spawn(async move {
+                if let Ok(value) = crate::api::load_money_counts(server, token).await {
+                    data.set(Some(value));
+                }
+            });
         }
     });
     let accounts_tab = signal(true);
@@ -3597,7 +3611,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                 match crate::api::delete_account_by_id(server, token, id).await {
                     Ok(()) => {
                         crate::components::toast::success("Account deleted.");
-                        data.refetch();
+                        crate::ui::bump_data();
                     }
                     Err(message) => crate::components::toast::error(message),
                 }
@@ -3612,7 +3626,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
             let token = token.clone();
             spawn(async move {
                 match crate::api::set_default_account(server, token, id).await {
-                    Ok(_) => data.refetch(),
+                    Ok(_) => crate::ui::bump_data(),
                     Err(message) => crate::components::toast::error(message),
                 }
             });
@@ -3628,7 +3642,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                 match crate::api::delete_category_by_id(server, token, id).await {
                     Ok(()) => {
                         crate::components::toast::success("Category deleted.");
-                        data.refetch();
+                        crate::ui::bump_data();
                     }
                     Err(message) => crate::components::toast::error(message),
                 }
@@ -3676,7 +3690,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                     Ok(()) => {
                         account_error.set(String::new());
                         account_busy.set(false);
-                        data.refetch();
+                        crate::ui::bump_data();
                         crate::ui::bump_data();
                         crate::components::toast::success("Account saved.");
                         modal.close();
@@ -3730,7 +3744,7 @@ fn money_card(server: String, token: String, modal: ui::ModalHost) -> impl IntoE
                     Ok(()) => {
                         category_error.set(String::new());
                         category_busy.set(false);
-                        data.refetch();
+                        crate::ui::bump_data();
                         crate::ui::bump_data();
                         crate::components::toast::success("Category saved.");
                         modal.close();

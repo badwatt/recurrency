@@ -263,6 +263,8 @@ pub fn button(props: ButtonProps) -> impl IntoElement {
         .flex_row()
         .items_center()
         .justify_center()
+        // Room between the icon and its label, so the two read apart.
+        .gap(px(6.0))
         .flex_shrink_0()
         .self_start()
         .h(px(height))

@@ -15,7 +15,7 @@ use crate::components::entity_icon::entity_icon_colored;
 use crate::components::logo_wash::logo_wash;
 use crate::components::page_header::page_header;
 use crate::components::sort_menu::{SortOption, sort_menu};
-use crate::format::format_date;
+use crate::format::{format_currency, format_date};
 use crate::ui;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -48,6 +48,8 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
     static MONEY_PAY: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(Kind, Uuid)>>> =
         const { std::cell::RefCell::new(None) };
+    static MONEY_HISTORY: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(Kind, Uuid)>>> =
+        const { std::cell::RefCell::new(None) };
     static MONEY_SELECTED: std::cell::RefCell<Option<Signal<Vec<(Kind, Uuid)>>>> =
         const { std::cell::RefCell::new(None) };
     static MONEY_BULK: std::cell::RefCell<Option<Signal<bool>>> = const { std::cell::RefCell::new(None) };
@@ -59,6 +61,7 @@ fn set_money_actions(
     duplicate: std::rc::Rc<dyn Fn(Kind, Uuid)>,
     notes: std::rc::Rc<dyn Fn(Kind, Uuid)>,
     pay: std::rc::Rc<dyn Fn(Kind, Uuid)>,
+    history: std::rc::Rc<dyn Fn(Kind, Uuid)>,
     selected: Signal<Vec<(Kind, Uuid)>>,
     bulk: Signal<bool>,
 ) {
@@ -67,8 +70,22 @@ fn set_money_actions(
     MONEY_DUPLICATE.with(|slot| *slot.borrow_mut() = Some(duplicate));
     MONEY_NOTES.with(|slot| *slot.borrow_mut() = Some(notes));
     MONEY_PAY.with(|slot| *slot.borrow_mut() = Some(pay));
+    MONEY_HISTORY.with(|slot| *slot.borrow_mut() = Some(history));
     MONEY_SELECTED.with(|slot| *slot.borrow_mut() = Some(selected));
     MONEY_BULK.with(|slot| *slot.borrow_mut() = Some(bulk));
+}
+
+/// The button beside Pay: what a debt has already paid.
+fn money_history(kind: Kind, id: Uuid) {
+    if money_bulk_active() {
+        money_toggle(kind, id);
+        return;
+    }
+    MONEY_HISTORY.with(|slot| {
+        if let Some(action) = slot.borrow().as_ref() {
+            action(kind, id);
+        }
+    });
 }
 
 fn money_notes(kind: Kind, id: Uuid) {
@@ -770,12 +787,133 @@ pub fn money(auth: AuthSession, modal: ui::ModalHost, compact: Signal<bool>) -> 
         }
     };
     let pay_item: std::rc::Rc<dyn Fn(Kind, Uuid)> = std::rc::Rc::new(pay_item);
+    // The history of a debt, in a card: what it has already paid.
+    let currency_for_history = currency.clone();
+    let history_item = {
+        let server = server.clone();
+        let token = token.clone();
+        move |kind: Kind, id: Uuid| {
+            if kind != Kind::Debt {
+                return;
+            }
+            let server = server.clone();
+            let token = token.clone();
+            let currency = currency_for_history.clone();
+            let rows = signal(Vec::<crate::models::DebtPayment>::new());
+            let loading = signal(true);
+            let loader_server = server.clone();
+            let loader_token = token.clone();
+            modal.open(move || {
+                let close = move || modal.close();
+                let body = view()
+                    .w_full()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .p(px(16.0))
+                    .child(
+                        when(
+                            move || loading.get(),
+                            || {
+                                text("Loading payments…")
+                                    .text_size(px(13.0))
+                                    .text_color(move || theme().muted_foreground)
+                                    .into_element()
+                            },
+                        )
+                        .otherwise(|| view().h(px(0.0)).into_element()),
+                    )
+                    .child(
+                        when(
+                            move || !loading.get() && rows.get().is_empty(),
+                            || {
+                                text("No payments recorded.")
+                                    .text_size(px(13.0))
+                                    .text_color(move || theme().muted_foreground)
+                                    .into_element()
+                            },
+                        )
+                        .otherwise(|| view().h(px(0.0)).into_element()),
+                    )
+                    .child(each(
+                        move || rows.get(),
+                        |payment: &crate::models::DebtPayment| payment.id,
+                        {
+                            let currency = currency.clone();
+                            move |payment: ReadSignal<crate::models::DebtPayment>, _| {
+                                let payment = payment.get();
+                                let amount = format_currency(payment.amount, &currency);
+                                view()
+                                    .w_full()
+                                    .flex_row()
+                                    .items_center()
+                                    .justify_between()
+                                    .py(px(8.0))
+                                    .border_b(px(1.0))
+                                    .border_color(move || theme().border)
+                                    .child(
+                                        view()
+                                            .flex_col()
+                                            .child(
+                                                text(format_date(payment.paid_on))
+                                                    .text_size(px(13.0))
+                                                    .text_color(move || theme().foreground),
+                                            )
+                                            .child(
+                                                text(payment.note.clone().unwrap_or_default())
+                                                    .text_size(px(11.0))
+                                                    .text_color(move || theme().muted_foreground),
+                                            ),
+                                    )
+                                    .child(
+                                        text(amount.clone())
+                                            .text_size(px(13.0))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(move || theme().foreground),
+                                    )
+                                    .into_element()
+                            }
+                        },
+                    ))
+                    .into_element();
+                crate::components::dialog::dialog(
+                    crate::components::dialog::DialogProps::new(
+                        "history",
+                        "Payments recorded for this debt.",
+                        close,
+                    )
+                    .width(460.0)
+                    .body(body)
+                    .footer(crate::ui::dialog_footer(
+                        crate::components::button::button(
+                            crate::components::button::ButtonProps::new("Close")
+                                .variant(crate::components::button::ButtonVariant::Outline)
+                                .size(crate::components::button::ButtonSize::Sm)
+                                .full_width()
+                                .on_press(close),
+                        )
+                        .into_element(),
+                        view().h(px(0.0)).into_element(),
+                    )),
+                )
+                .into_element()
+            });
+            spawn(async move {
+                match api::load_debt_payments(loader_server, loader_token, id).await {
+                    Ok(list) => rows.set(list),
+                    Err(message) => crate::components::toast::error(message),
+                }
+                loading.set(false);
+            });
+        }
+    };
+    let history_item: std::rc::Rc<dyn Fn(Kind, Uuid)> = std::rc::Rc::new(history_item);
     set_money_actions(
         edit_action.clone(),
         delete_item.clone(),
         duplicate_item,
         notes_item,
         pay_item,
+        history_item,
         selected,
         bulk,
     );
@@ -1107,84 +1245,17 @@ fn chips(filter: Signal<Filter>, items: impl Fn() -> Vec<Item> + Copy + 'static)
             ),
         ]
     };
-    let offset = signal(0.0_f32);
-    let widths = signal(Vec::<f32>::new());
-    let viewport = signal(0.0_f32);
-    let content = move || {
-        let each = widths.get();
-        let total: f32 = each.iter().sum();
-        let gaps = 6.0 * (each.len().saturating_sub(1)) as f32;
-        total + gaps
-    };
     let row = view().flex_row().flex_shrink_0().gap(px(6.0)).child(each(
         move || counts().into_iter().enumerate().collect::<Vec<_>>(),
         |(index, (value, count))| format!("{}-{}-{index}", value.label(), count),
         move |item, _| {
-            let (index, (value, count)) = item.get();
+            let (_index, (value, count)) = item.get();
             let active = move || filter.get() == value;
-            // A wrapper measures the pill: a shared button does not pass every
-            // modifier on, and a horizontal scroll stretches its child.
-            view()
-                .flex_shrink_0()
-                .on_layout(
-                    move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
-                        let width = bounds.size.width.0;
-                        widths.update(|list| {
-                            if list.len() <= index {
-                                list.resize(index + 1, 0.0);
-                            }
-                            list[index] = width;
-                        });
-                    },
-                )
-                .child(pill(value, count, filter, active))
-                .into_element()
+            pill(value, count, filter, active)
         },
     ));
 
-    // One row the thumb drags, with an edge that says "there is more this
-    // way": a fade and a small chevron, on whichever side has more to show.
-
-    let more_left = move || offset.get() > 1.0;
-    // Until the page has scrolled once nothing has measured the row: a phone
-    // is assumed to have more pills than it can show, a wide screen not.
-    let more_right = move || {
-        if content() > viewport.get() + 1.0 {
-            offset.get() + viewport.get() < content() - 1.0
-        } else {
-            content() <= 1.0 && crate::ui::compact_active()
-        }
-    };
-    let scroller = element_ref();
-    view()
-        .w_full()
-        .relative()
-        .h(px(34.0))
-        .overflow_hidden()
-        .on_layout(
-            move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
-                viewport.set(bounds.size.width.0);
-            },
-        )
-        .child(
-            scroll()
-                .horizontal()
-                .w_full()
-                .h(px(34.0))
-                .element_ref(&scroller)
-                .on_scroll(move |event: &ScrollEvent| {
-                    offset.set(event.offset.x.0);
-                    viewport.set(event.size.width.0);
-                })
-                .child(row),
-        )
-        // Always mounted, shown only when that side has more: an opacity swap
-        // cannot fail to draw.
-        .child(edge_fade(true, more_left))
-        .child(edge_arrow(true, offset, viewport, scroller, more_left))
-        .child(edge_fade(false, more_right))
-        .child(edge_arrow(false, offset, viewport, scroller, more_right))
-        .into_element()
+    crate::components::molecules::scroll_row::scroll_row(row.into_element())
 }
 
 /// One type filter, as a pill: the only place the row's look is written.
@@ -1231,70 +1302,32 @@ fn pill(
         )
         .into_element()
 }
-/// The soft edge over a pill that is on its way out.
-fn edge_fade(left: bool, visible: impl Fn() -> bool + Copy + 'static) -> impl IntoElement {
-    view()
-        .absolute()
-        .top(px(0.0))
-        .when(left, |edge| edge.left(px(0.0)))
-        .when(!left, |edge| edge.right(px(0.0)))
-        .h(px(34.0))
-        .w(px(30.0))
-        .z_index(6)
-        // Hidden by opacity: an unmounted edge cannot be seen to be wrong.
-        .opacity(move || if visible() { 1.0_f32 } else { 0.0_f32 })
-        .bg(move || theme().background.opacity(0.92))
-}
+#[cfg(test)]
+mod tests {
+    use super::{Filter, Kind};
 
-/// A small chevron over that edge: press it and the row moves one screenful.
-fn edge_arrow(
-    left: bool,
-    offset: Signal<f32>,
-    viewport: Signal<f32>,
-    scroller: nsh_core::element::ElementRef,
-    visible: impl Fn() -> bool + Copy + 'static,
-) -> impl IntoElement {
-    view()
-        .absolute()
-        .top(px(0.0))
-        .when(left, |handle| handle.left(px(0.0)))
-        .when(!left, |handle| handle.right(px(0.0)))
-        .h(px(34.0))
-        .w(px(22.0))
-        .z_index(7)
-        .opacity(move || if visible() { 1.0_f32 } else { 0.0_f32 })
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .accessible(true)
-        .on_press(move || {
-            if !visible() {
-                return;
-            }
-            let step = (viewport.get() * 0.8).max(96.0);
-            let target = if left {
-                (offset.get() - step).max(0.0)
-            } else {
-                offset.get() + step
-            };
-            scroller.scroll_to(point(px(target), px(0.0)), true);
-        })
-        .child(
-            nsh_icon::icon(if left {
-                crate::components::icons::Lucide::ChevronLeft
-            } else {
-                crate::components::icons::Lucide::ChevronRight
-            })
-            .size(px(15.0))
-            .pointer_events(PointerEvents::None)
-            .text_color(move || theme().muted_foreground),
-        )
+    #[test]
+    fn the_type_filters_match_their_own_kind_only() {
+        assert!(Filter::All.accepts(Kind::Budget));
+        assert!(Filter::Subscription.accepts(Kind::Subscription));
+        assert!(!Filter::Subscription.accepts(Kind::Budget));
+        assert!(Filter::Budget.accepts(Kind::Budget));
+        assert!(Filter::Transaction.accepts(Kind::Transaction));
+        assert!(Filter::Debt.accepts(Kind::Debt));
+    }
+
+    #[test]
+    fn money_kinds_have_user_facing_labels() {
+        assert_eq!(Kind::Subscription.label(), "Subscription");
+        assert_eq!(Kind::Budget.label(), "Budget");
+        assert_eq!(Kind::Transaction.label(), "One-off payment");
+        assert_eq!(Kind::Debt.label(), "Debt");
+    }
 }
 
 /// Size of the icon inside an account or category chip.
 const ICON_SIZE: f32 = 11.0;
 
-/// The account `id` names, as a card shows it.
 fn tagged_account(accounts: &[crate::models::Account], id: Uuid) -> Tagged {
     accounts
         .iter()
@@ -1307,6 +1340,7 @@ fn tagged_account(accounts: &[crate::models::Account], id: Uuid) -> Tagged {
 }
 
 /// The category `id` names, as a card shows it.
+
 fn tagged_category(categories: &[crate::models::Category], id: Uuid) -> Tagged {
     categories
         .iter()
@@ -1319,6 +1353,7 @@ fn tagged_category(categories: &[crate::models::Category], id: Uuid) -> Tagged {
 }
 
 /// One account or category on a card: its icon and name in its own colour.
+
 fn tagged_chip(tagged: &Tagged) -> AnyElement {
     if tagged.name.trim().is_empty() {
         return view().h(px(0.0)).into_element();
@@ -1354,6 +1389,7 @@ fn tagged_chip(tagged: &Tagged) -> AnyElement {
 }
 
 /// A subscription still counts while it is active and has not reached its end.
+
 fn still_running(
     active: bool,
     end_date: Option<chrono::NaiveDate>,
@@ -1363,6 +1399,7 @@ fn still_running(
 }
 
 /// A one-off payment counts for the month it is paid in.
+
 fn in_current_month(date: chrono::NaiveDate, today: chrono::NaiveDate) -> bool {
     use chrono::Datelike;
     date.year() == today.year() && date.month() == today.month()
@@ -1370,6 +1407,7 @@ fn in_current_month(date: chrono::NaiveDate, today: chrono::NaiveDate) -> bool {
 
 /// The item a destructive dialog is about: its logo, its name, what it costs
 /// and when it would charge next.
+
 fn delete_summary(item: &Item, currency: &str, rates: &crate::models::Rates) -> AnyElement {
     card()
         .w_full()
@@ -1930,9 +1968,14 @@ fn bulk_bar(
         .sticky()
         .top(px(0.0))
         .z_index(30)
+        // A floating card: the primary tint makes it read as a mode, the
+        // border and the shadowless edge keep it calm.
+        .mt(px(2.0))
+        .p(px(12.0))
+        .rounded(px(14.0))
+        .border(px(1.0))
+        .border_color(move || theme().primary.opacity(0.28))
         .bg(move || theme().card)
-        .border_b(px(1.0))
-        .border_color(move || theme().primary.opacity(0.35))
         // The count, the two quick choices and the way out: one quiet line.
         .child(
             view()
@@ -2215,16 +2258,23 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                         .child(tagged_chip(&account))
                         .child(tagged_chip(&category))
                         .when(kind == Kind::Debt, |row| {
-                            // The next instalment, a press away.
-                            row.child(view().flex_grow(1.0).basis(px(0.0))).child(
-                                crate::components::button::button(
-                                    crate::components::button::ButtonProps::new("Pay")
+                            // The instalment and what has been paid, a press
+                            // away.
+                            row.child(view().flex_grow(1.0).basis(px(0.0)))
+                                .child(crate::components::button::button(
+                                    crate::components::button::ButtonProps::new("pay")
                                         .icon(crate::components::icons::Lucide::CreditCard)
                                         .variant(crate::components::button::ButtonVariant::Outline)
                                         .size(crate::components::button::ButtonSize::Xs)
                                         .on_press(move || money_pay(kind, item_id)),
-                                ),
-                            )
+                                ))
+                                .child(crate::components::button::button(
+                                    crate::components::button::ButtonProps::new("history")
+                                        .icon(crate::components::icons::Lucide::RotateCcwClock)
+                                        .variant(crate::components::button::ButtonVariant::Outline)
+                                        .size(crate::components::button::ButtonSize::Xs)
+                                        .on_press(move || money_history(kind, item_id)),
+                                ))
                         }),
                 )
                 .child(
@@ -2239,19 +2289,22 @@ fn grid_card(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyEle
                             move || money_duplicate(kind, item_id),
                         ))
                         .child(notes_button(kind, item_id, item_notes.clone()))
-                        .when(matches!(kind, Kind::Subscription | Kind::Budget), |row| {
-                            row.child(crate::ui::mini_icon_button(
-                                if is_active {
-                                    crate::components::icons::Lucide::Pause
-                                } else {
-                                    crate::components::icons::Lucide::Play
-                                },
-                                false,
-                                move || {
-                                    money_set_active(kind, item_id, !is_active);
-                                },
-                            ))
-                        })
+                        .when(
+                            matches!(kind, Kind::Subscription | Kind::Budget | Kind::Debt),
+                            |row| {
+                                row.child(crate::ui::mini_icon_button(
+                                    if is_active {
+                                        crate::components::icons::Lucide::Pause
+                                    } else {
+                                        crate::components::icons::Lucide::Play
+                                    },
+                                    false,
+                                    move || {
+                                        money_set_active(kind, item_id, !is_active);
+                                    },
+                                ))
+                            },
+                        )
                         .child(crate::ui::mini_icon_button(
                             crate::components::icons::Lucide::Pencil,
                             false,
@@ -2406,11 +2459,18 @@ fn list_row(item: Item, currency: &str, rates: &crate::models::Rates) -> AnyElem
                         // The instalment, up here beside the chips.
                         .when(kind == Kind::Debt, |row| {
                             row.child(crate::components::button::button(
-                                crate::components::button::ButtonProps::new("Pay")
+                                crate::components::button::ButtonProps::new("pay")
                                     .icon(crate::components::icons::Lucide::CreditCard)
                                     .variant(crate::components::button::ButtonVariant::Outline)
                                     .size(crate::components::button::ButtonSize::Xs)
                                     .on_press(move || money_pay(kind, item_id)),
+                            ))
+                            .child(crate::components::button::button(
+                                crate::components::button::ButtonProps::new("history")
+                                    .icon(crate::components::icons::Lucide::RotateCcwClock)
+                                    .variant(crate::components::button::ButtonVariant::Outline)
+                                    .size(crate::components::button::ButtonSize::Xs)
+                                    .on_press(move || money_history(kind, item_id)),
                             ))
                         })
                         .child(tagged_chip(&item.account))
@@ -2599,27 +2659,4 @@ fn add_menu(auth: std::rc::Rc<AuthSession>, modal: ui::ModalHost) -> AnyElement 
         ),
     )
     .into_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Filter, Kind};
-
-    #[test]
-    fn the_type_filters_match_their_own_kind_only() {
-        assert!(Filter::All.accepts(Kind::Budget));
-        assert!(Filter::Subscription.accepts(Kind::Subscription));
-        assert!(!Filter::Subscription.accepts(Kind::Budget));
-        assert!(Filter::Budget.accepts(Kind::Budget));
-        assert!(Filter::Transaction.accepts(Kind::Transaction));
-        assert!(Filter::Debt.accepts(Kind::Debt));
-    }
-
-    #[test]
-    fn money_kinds_have_user_facing_labels() {
-        assert_eq!(Kind::Subscription.label(), "Subscription");
-        assert_eq!(Kind::Budget.label(), "Budget");
-        assert_eq!(Kind::Transaction.label(), "One-off payment");
-        assert_eq!(Kind::Debt.label(), "Debt");
-    }
 }

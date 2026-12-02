@@ -235,6 +235,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
     let compact = ui::compact_signal();
     ui::init_selects();
     ui::init_search();
+    ui::init_money_counts();
     let modal = ui::modal_host();
     ui::init_modal_host(modal);
     effect(move || {
@@ -306,6 +307,7 @@ fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
                 }),
         )
         .child(ui::top_bar(route, auth_signal.get(), compact))
+        .child(ui::search_overlay(compact))
         .child(update_banner::update_banner())
         .child(
             scroll()

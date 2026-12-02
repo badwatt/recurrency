@@ -328,7 +328,8 @@ mod tests {
         };
         let json = serde_json::to_string(&resp).unwrap();
         assert!(json.contains("subscription_count"));
-        assert!(json.contains("one_off_payment_count"));
+        // The wire name the Dioxus build reads stays.
+        assert!(json.contains("transaction_count"));
         assert!(json.contains("Counts Test"));
     }
 

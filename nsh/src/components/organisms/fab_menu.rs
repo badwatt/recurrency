@@ -1,9 +1,5 @@
 //! Mobile floating action menu. One trigger, one list of actions.
 
-use crate::components::button::{
-    ButtonAlign, ButtonProps, ButtonSize, ButtonVariant, button as shared_button,
-};
-use crate::components::card::card;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use std::rc::Rc;
