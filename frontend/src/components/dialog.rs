@@ -10,6 +10,34 @@ pub fn Dialog(
     footer: Option<Element>,
     children: Element,
 ) -> Element {
+    // The form inside can re-render while the user reads it: keep the scroll.
+    let scroll_id = format!(
+        "dialog-scroll-{}",
+        title
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+    );
+    let scroll_for_effect = scroll_id.clone();
+    use_effect(move || {
+        if !open {
+            return;
+        }
+        let js = format!(
+            r#"(function() {{
+                var el = document.getElementById('{scroll_for_effect}');
+                if (!el) return;
+                window.__dialogScroll = window.__dialogScroll || {{}};
+                var saved = window.__dialogScroll['{scroll_for_effect}'];
+                if (saved) el.scrollTop = saved;
+                el.addEventListener('scroll', function() {{
+                    window.__dialogScroll['{scroll_for_effect}'] = el.scrollTop;
+                }}, {{passive: true}});
+            }})()"#
+        );
+        let _ = dioxus::document::eval(&js);
+    });
+
     // Escape key handler via eval
     use_future(move || async move {
         if open {
@@ -64,8 +92,8 @@ pub fn Dialog(
                     }
                 }
 
-                // Content
-                div { class: "p-4 sm:p-6 flex-1 overflow-y-auto min-h-0",
+                // Content: the scroll survives a redraw of the form inside it.
+                div { id: "{scroll_id}", class: "p-4 sm:p-6 flex-1 overflow-y-auto min-h-0",
                     {children}
                 }
 
