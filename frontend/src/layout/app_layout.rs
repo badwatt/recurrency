@@ -49,6 +49,7 @@ pub enum Icon {
     Admin,
     Ai,
     Paintbrush,
+    SearchMini,
     Logout,
     Sun,
     Moon,
@@ -409,39 +410,68 @@ pub fn AppLayout() -> Element {
                 Outlet::<crate::Route> {}
             }
 
-            // ── Mobile bottom bar (sticky, hides on scroll down) ──
-            nav { class: "lg:hidden sticky bottom-0 z-30 border-t border-border/50 bg-background/80 backdrop-blur-xl transition-transform duration-300",
+            // ── Floating bar: the tabs and the create button share a row ──
+            nav {
+                class: "lg:hidden fixed bottom-3 left-3 right-3 z-30 transition-transform duration-300",
                 "data-mobile-bar": "true",
-                div { class: "flex items-center justify-around h-14",
-                    MobileTab {
-                        to: crate::Route::Dashboard {},
-                        label: "Home".to_string(),
-                        active: matches!(current_route, crate::Route::Dashboard {}),
-                        icon: Icon::Dashboard,
+                div { class: "flex items-end gap-2",
+                    div { class: "flex h-14 flex-1 items-center justify-around rounded-2xl border border-border/60 bg-card/95 shadow-xl backdrop-blur-xl",
+                        MobileTab {
+                            to: crate::Route::Dashboard {},
+                            label: "Home".to_string(),
+                            active: matches!(current_route, crate::Route::Dashboard {}),
+                            icon: Icon::Dashboard,
+                        }
+                        MobileTab {
+                            to: crate::Route::Money {},
+                            label: "Money".to_string(),
+                            active: matches!(
+                                current_route,
+                                crate::Route::Money {}
+                                    | crate::Route::Subscriptions {}
+                                    | crate::Route::Transactions {}
+                                    | crate::Route::Debts {}
+                            ),
+                            icon: Icon::Wallet,
+                        }
+                        MobileTab {
+                            to: crate::Route::Calendar {},
+                            label: "Cal".to_string(),
+                            active: matches!(current_route, crate::Route::Calendar {}),
+                            icon: Icon::Calendar,
+                        }
+                        MobileTab {
+                            to: crate::Route::Reports {},
+                            label: "Reports".to_string(),
+                            active: matches!(current_route, crate::Route::Reports {}),
+                            icon: Icon::Reports,
+                        }
                     }
-                    MobileTab {
-                        to: crate::Route::Money {},
-                        label: "Money".to_string(),
-                        active: matches!(
-                            current_route,
-                            crate::Route::Money {}
-                                | crate::Route::Subscriptions {}
-                                | crate::Route::Transactions {}
-                                | crate::Route::Debts {}
-                        ),
-                        icon: Icon::Wallet,
-                    }
-                    MobileTab {
-                        to: crate::Route::Calendar {},
-                        label: "Cal".to_string(),
-                        active: matches!(current_route, crate::Route::Calendar {}),
-                        icon: Icon::Calendar,
-                    }
-                    MobileTab {
-                        to: crate::Route::Reports {},
-                        label: "Reports".to_string(),
-                        active: matches!(current_route, crate::Route::Reports {}),
-                        icon: Icon::Reports,
+
+                    // The two shortcuts sit over the button they belong to.
+                    div { class: "relative",
+                        div { class: "absolute -top-14 right-0 flex items-center gap-2",
+                            button {
+                                r#type: "button",
+                                aria_label: "Search money",
+                                class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
+                                onclick: move |_| {
+                                    nav.push(crate::Route::Money {});
+                                    let _ = dioxus::document::eval(
+                                        "setTimeout(function(){var f=document.getElementById('money-search'); if(f) f.focus();}, 120);",
+                                    );
+                                },
+                                {svg_icon(Icon::SearchMini, 18)}
+                            }
+                            button {
+                                r#type: "button",
+                                aria_label: "Open AI assistant",
+                                class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
+                                onclick: move |_| *AI_CHAT_OPEN.write() = true,
+                                {svg_icon(Icon::Ai, 18)}
+                            }
+                        }
+                        MobileCreateFab { open: fab_open }
                     }
                 }
             }
@@ -449,7 +479,6 @@ pub fn AppLayout() -> Element {
         }
 
         if !in_settings {
-            MobileCreateFab { open: fab_open }
             AiFab {}
         }
 
@@ -503,7 +532,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
     };
 
     rsx! {
-        div { class: "md:hidden fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2",
+        div { class: "md:hidden relative z-40 flex flex-col items-end gap-2",
             if open() {
                 if is_configured() {
                     button {
@@ -944,6 +973,19 @@ pub(crate) fn svg_icon(icon: Icon, size: i32) -> Element {
                 height: size.to_string(),
                 circle { cx: "12", cy: "12", r: "3" }
                 path { d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" }
+            }
+        },
+        Icon::SearchMini => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2",
+                stroke_linecap: "round",
+                width: size.to_string(),
+                height: size.to_string(),
+                circle { cx: "11", cy: "11", r: "7" }
+                path { d: "M21 21l-4.3-4.3" }
             }
         },
         Icon::Paintbrush => rsx! {

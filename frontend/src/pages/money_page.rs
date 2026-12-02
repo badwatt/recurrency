@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{Eye, EyeOff, Receipt, Repeat, Wallet, X};
+use dioxus_icons::lucide::{Eye, EyeOff, Plus, Trash, X};
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -10,6 +10,7 @@ use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::card::Card;
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
+use crate::components::logo_image_with_fallback;
 use crate::components::page_header::PageHeader;
 use crate::components::search_input::SearchInput;
 use crate::components::select_menu::{SelectMenu, SelectOption};
@@ -125,6 +126,29 @@ enum BulkAction {
     Delete,
 }
 
+/// The three kinds of money, and where each one is created.
+const ADD_KINDS: [(
+    &str,
+    crate::state::create_intent::CreateIntent,
+    crate::Route,
+); 3] = [
+    (
+        "Subscription",
+        crate::state::create_intent::CreateIntent::Subscription,
+        crate::Route::Subscriptions {},
+    ),
+    (
+        "One-off payment",
+        crate::state::create_intent::CreateIntent::Transaction,
+        crate::Route::Transactions {},
+    ),
+    (
+        "Debt",
+        crate::state::create_intent::CreateIntent::Debt,
+        crate::Route::Debts {},
+    ),
+];
+
 /// What the current filters show, as (id, kind).
 fn visible_kinds_for(kind: MoneyKind, needle: &str, inactive_only: bool) -> Vec<(Uuid, MoneyKind)> {
     items()
@@ -232,6 +256,25 @@ pub fn MoneyPage() -> Element {
     let mut bulk_value = use_signal(String::new);
     let mut confirm_delete = use_signal(|| false);
     let mut busy = use_signal(|| false);
+    let mut add_open = use_signal(|| false);
+
+    // Opened straight from a URL, the lists are still empty: ask for them.
+    use_future(move || async move {
+        let lists = [
+            (
+                SUBSCRIPTIONS().subscriptions.is_empty(),
+                SUBSCRIPTIONS().is_loading,
+            ),
+            (
+                TRANSACTIONS().transactions.is_empty(),
+                TRANSACTIONS().is_loading,
+            ),
+            (DEBTS().debts.is_empty(), DEBTS().is_loading),
+        ];
+        if lists.iter().any(|(empty, loading)| *empty && !loading) {
+            reload_money().await;
+        }
+    });
     let needle = MONEY_SEARCH().trim().to_lowercase();
     let kind = filter();
     let all = items();
@@ -263,19 +306,50 @@ pub fn MoneyPage() -> Element {
     let needle_delete = needle.clone();
 
     rsx! {
-        div { class: "space-y-6",
-            PageHeader {
-                title: "Money".to_string(),
-                subtitle: "Subscriptions, debts and one-off payments, in one place".to_string(),
-                actions: rsx! {
-                    SearchInput {
-                        value: MONEY_SEARCH(),
-                        on_input: move |value: String| *MONEY_SEARCH.write() = value,
-                        placeholder: "Search".to_string(),
-                        aria_label: "Search money".to_string(),
-                        class: "w-full sm:w-64",
+        div { class: "space-y-5 px-4 py-5 md:px-6",
+            div { class: "flex items-start justify-between gap-3",
+                PageHeader {
+                    title: "Money".to_string(),
+                    subtitle: "Subscriptions, one-off payments and debts in one place.".to_string(),
+                    actions: rsx! {},
+                }
+                div { class: "relative shrink-0",
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        size: ButtonSize::Sm,
+                        onclick: move |_| add_open.toggle(),
+                        Plus { size: 14 }
+                        "Add"
                     }
-                },
+                    if add_open() {
+                        div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
+                            for (label, intent, route) in ADD_KINDS {
+                                button {
+                                    key: "{label}",
+                                    r#type: "button",
+                                    class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+                                    onclick: move |_| {
+                                        *crate::state::create_intent::CREATE_INTENT.write() = Some(intent);
+                                        add_open.set(false);
+                                        navigator().push(route.clone());
+                                    },
+                                    {label}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // On a phone the bar's magnifier has nowhere to type: the field lives here.
+            div { class: "md:hidden",
+                SearchInput {
+                    value: MONEY_SEARCH(),
+                    on_input: move |value: String| *MONEY_SEARCH.write() = value,
+                    placeholder: "Search".to_string(),
+                    aria_label: "Search money".to_string(),
+                    class: "w-full",
+                }
             }
 
             div { class: "flex flex-wrap items-center gap-2",
@@ -290,10 +364,8 @@ pub fn MoneyPage() -> Element {
                         },
                         onclick: move |_| filter.set(option),
                         {option.label()}
-                        if option != MoneyKind::All {
-                            span { class: "text-xs tabular-nums text-muted-foreground",
-                                {count_of(option).to_string()}
-                            }
+                        span { class: "text-xs tabular-nums text-muted-foreground",
+                            "· {count_of(option)}"
                         }
                     }
                 }
@@ -422,9 +494,9 @@ pub fn MoneyPage() -> Element {
                         Card {
                             key: "{item.id}",
                             class: if selected().contains(&item.id) {
-                                "p-5 ring-1 ring-primary/50"
+                                "p-4 ring-1 ring-primary/50"
                             } else {
-                                "p-5"
+                                "p-4"
                             },
                             div {
                                 class: if selecting() { "flex cursor-pointer flex-col gap-3" } else { "flex flex-col gap-3" },
@@ -440,28 +512,47 @@ pub fn MoneyPage() -> Element {
                                         }
                                     }
                                 },
-                                div { class: "flex items-start justify-between gap-3",
-                                    div { class: "flex items-center gap-2",
-                                        span { class: "text-muted-foreground",
-                                            match item.kind {
-                                                MoneyKind::Subscription => rsx! { Repeat { size: 16 } },
-                                                MoneyKind::Debt => rsx! { Wallet { size: 16 } },
-                                                _ => rsx! { Receipt { size: 16 } },
-                                            }
-                                        }
-                                        h2 { class: "truncate font-semibold", "{item.name}" }
+                                div { class: "flex items-start justify-between gap-2",
+                                    div { class: "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted",
+                                        {logo_image_with_fallback(
+                                            &format!("money-{}", item.id),
+                                            item.logo_url.as_deref(),
+                                            &item.name,
+                                            "h-10 w-10 object-contain p-1",
+                                        )}
                                     }
-                                    Badge {
-                                        variant: if item.active { BadgeVariant::Secondary } else { BadgeVariant::Muted },
-                                        {if item.active { item.kind.label() } else { "Inactive" }}
+                                    div { class: "flex flex-wrap justify-end gap-1.5",
+                                        Badge { variant: BadgeVariant::Secondary, {item.kind.label()} }
+                                        Badge {
+                                            variant: if item.active { BadgeVariant::Success } else { BadgeVariant::Muted },
+                                            {if item.active { "Active" } else { "Inactive" }}
+                                        }
                                     }
                                 }
-                                div { class: "flex items-baseline justify-between gap-2",
-                                    span { class: "text-xl font-bold tracking-tight",
-                                        {format_currency(item.amount, &item.currency)}
+                                div {
+                                    h2 { class: "truncate font-semibold", "{item.name}" }
+                                    p { class: "text-xs text-muted-foreground",
+                                        "Next: {format_display_date(&item.date)}"
                                     }
-                                    span { class: "text-xs text-muted-foreground",
-                                        {format_display_date(&item.date)}
+                                }
+                                div { class: "text-2xl font-bold tracking-tight",
+                                    {format_currency(item.amount, &item.currency)}
+                                }
+                                div { class: "flex items-center gap-1 text-muted-foreground",
+                                    button {
+                                        r#type: "button",
+                                        aria_label: "Delete",
+                                        class: "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-destructive",
+                                        onclick: {
+                                            let id = item.id;
+                                            let kind = item.kind;
+                                            move |_| {
+                                                spawn(async move {
+                                                    delete_selection(vec![(id, kind)]).await;
+                                                });
+                                            }
+                                        },
+                                        Trash { size: 14 }
                                     }
                                 }
                             }
