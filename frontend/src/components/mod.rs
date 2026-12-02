@@ -1,25 +1,44 @@
-//! Shared component library, organized as atoms → molecules → organisms.
-//!
-//! Pages compose these primitives; they do not paint their own buttons,
-//! inputs, cards, dialogs or selects.
+pub mod account_fields;
+pub mod backup_restore_card;
+pub mod badge;
+pub mod button;
+pub mod card;
+pub mod chart;
+pub mod checkbox;
+pub mod color_picker;
+pub mod converted_amount;
+pub mod empty_state;
+pub use converted_amount::ConvertedAmount;
+pub mod ai_chat;
+pub mod date_picker;
+pub mod dialog;
+pub mod input;
+pub mod list_toolbar;
+pub mod search_input;
+pub mod segmented;
+pub mod textarea;
+pub use list_toolbar::ListToolbar;
+pub mod logo_image;
+pub mod logo_search;
+pub mod select_menu;
+pub mod selection;
+pub mod server_url;
+pub mod theme_picker;
+pub mod timezone_select;
+pub mod toast;
+pub mod toggle;
+pub mod tooltip;
+pub mod update_banner;
 
-pub mod atoms;
-pub mod icons;
-pub mod molecules;
-pub mod organisms;
+pub mod label_combobox;
+pub use label_combobox::{AccountCombobox, CategoryCombobox};
+pub use logo_image::logo_image_with_fallback;
+pub mod entry_form;
+pub mod field;
+pub mod page_header;
+pub mod popover;
+pub mod privacy_toggle;
+pub mod skeleton;
+pub mod subscription_form;
 
-// Flat re-exports keep existing call sites stable while the tree stays atomic.
-pub use atoms::{
-    avatar, badge, button, checkbox, color_picker, input, logo_avatar, segmented, skeleton,
-    textarea, toggle,
-};
-pub use molecules::{
-    card, charge_days, compact_select, converted_amount, date_picker, empty_state, entity_form,
-    entity_icon, field, list_toolbar, logo_wash, optional_date, privacy_toggle, search_input,
-    select, select_menu, selection_bar, string_select, timezone_select, toast,
-};
-pub use organisms::billing_schedule::{BillingMode, BillingScheduleProps, billing_schedule};
-pub use organisms::{
-    confirm, dialog, dropdown_menu, fab_menu, filter_menu, logo_search, money_title, page_header,
-    sort_menu, theme_picker, web_server_qr,
-};
+pub mod web_server_qr;

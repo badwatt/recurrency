@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["backend", "frontend", "dioxus", "tools"]
+members = ["backend", "nsh", "frontend", "tools"]
 exclude = ["vendor/tao", "vendor/dioxus-desktop"]
 
 [workspace.package]

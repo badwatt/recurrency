@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "backend"
-version = "26.12.4"
+version = "26.12.5"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -2946,33 +2946,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
-]
-
-[[package]]
-name = "frontend"
-version = "26.12.4"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "chrono-tz",
- "env_logger",
- "image",
- "js-sys",
- "nsh-base",
- "nsh-core",
- "nsh-icon",
- "nsh-icon-lucide",
- "nsh-platform-linux",
- "nsh-platform-macos",
- "nsh-platform-windows",
- "qrcode",
- "rust_decimal",
- "serde",
- "serde_json",
- "uuid",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
@@ -7233,8 +7206,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "recurrency-dioxus"
-version = "26.12.4"
+name = "recurrency-nsh"
+version = "26.12.5"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "chrono-tz",
+ "env_logger",
+ "image",
+ "js-sys",
+ "nsh-base",
+ "nsh-core",
+ "nsh-icon",
+ "nsh-icon-lucide",
+ "nsh-platform-linux",
+ "nsh-platform-macos",
+ "nsh-platform-windows",
+ "qrcode",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "uuid",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "recurrency_frontend"
+version = "26.12.5"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7267,7 +7267,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency_tools"
-version = "26.12.4"
+version = "26.12.5"
 dependencies = [
  "tokio",
 ]

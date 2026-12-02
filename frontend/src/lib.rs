@@ -1,592 +1,545 @@
-//! Recurrency on Native Shell.
-//!
-//! The migration keeps the product surface and design tokens of the Dioxus
-//! app while replacing the renderer. Screens are ported one at a time; this
-//! first slice owns the app frame and the dashboard's visual shell.
+// Many items are only referenced from `#[cfg(test)]` modules or only on the
+// wasm target, so `dead_code` fires on the host library build even though the
+// code is used. Keep a crate-level allow rather than annotating ~40 items.
+#![allow(dead_code)]
+// dioxus-router's `Routable` derive emits code that newer nightly compilers
+// flag as `unreachable_code`; it is macro-generated, not ours.
+#![allow(unreachable_code)]
+#![forbid(unsafe_code)]
 
-mod ai_chat;
+use crate::state::app_mode::APP_MODE;
+use crate::state::auth::AUTH;
+use crate::state::preferences::PREFERENCES;
+use dioxus::prelude::*;
+
 mod api;
 mod auth;
-mod calendar;
-pub mod components;
-mod currencies;
-mod dashboard;
-mod dashboard_data;
-mod debts;
-mod delivery;
-mod folder_sync;
-mod format;
-mod local;
-mod login;
-mod mic;
+mod components;
+mod hooks;
+mod layout;
 mod models;
-mod money;
-mod notifications;
-mod recurrence;
-mod reports;
-mod settings;
-mod subscriptions;
+mod pages;
+mod state;
+mod storage;
+#[cfg(test)]
+mod tests;
 mod theme;
-mod transactions;
-mod ui;
-mod update_banner;
-mod updater;
-mod view_state;
-mod voice;
-#[cfg(target_arch = "wasm32")]
-mod web_files;
+mod utils;
 
-use auth::Session;
-use nsh_base::theme;
-use nsh_core::prelude::*;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Routable, Clone, Debug, PartialEq)]
+#[rustfmt::skip]
+// Nested layouts end with consecutive `#[end_layout]` markers, which the
+// `duplicated_attributes` lint cannot tell apart from a real duplicate.
+#[allow(clippy::duplicated_attributes)]
 pub enum Route {
-    Dashboard,
-    Money,
-    Calendar,
-    Reports,
-    Settings,
-    /// Kept for the forms and requests shared with Money: no key, no nav entry,
-    /// and nothing navigates to them.
-    Subscriptions,
-    Transactions,
-    Debts,
+    // Public
+    #[route("/login")]
+    Login {},
+    #[route("/register")]
+    Register {},
+    #[route("/server")]
+    ServerSettings {},
+
+    // Protected (layout with sidebar)
+    #[layout(layout::AppLayout)]
+        #[route("/")]
+        Dashboard {},
+        #[route("/subscriptions")]
+        Subscriptions {},
+        #[route("/transactions")]
+        Transactions {},
+        #[route("/debts")]
+        Debts {},
+        #[route("/calendar")]
+        Calendar {},
+        #[route("/reports")]
+        Reports {},
+
+        #[layout(layout::SettingsLayout)]
+            #[route("/settings")]
+            Settings {},
+            #[route("/settings/profile")]
+            SettingsProfile {},
+            #[route("/settings/appearance")]
+            SettingsAppearance {},
+            #[route("/settings/preferences")]
+            SettingsPreferences {},
+            #[route("/settings/ai")]
+            SettingsAi {},
+            #[route("/settings/money")]
+            SettingsMoney {},
+            #[route("/settings/notifications")]
+            SettingsNotifications {},
+            #[route("/settings/data")]
+            SettingsData {},
+            #[route("/settings/server")]
+            SettingsServer {},
+            #[route("/settings/about")]
+            SettingsAboutPage {},
+            #[route("/settings/admin")]
+            SettingsAdmin {},
+            #[route("/settings/accounts")]
+            SettingsAccounts {},
+            #[route("/settings/categories")]
+            SettingsCategories {},
+            #[route("/accounts")]
+            Accounts {},
+            #[route("/categories")]
+            Categories {},
+        #[end_layout]
+    #[end_layout]
+
+    // Catch all → redirect to /
+    #[route("/:..path")]
+    CatchAll { path: Vec<String> },
 }
 
-impl Route {
-    pub const NAV: [Route; 4] = [
-        Route::Dashboard,
-        Route::Money,
-        Route::Calendar,
-        Route::Reports,
-    ];
+const TAILWIND_CSS: Asset = asset!("/assets/styles/tailwind.css");
 
-    pub fn key(self) -> &'static str {
-        match self {
-            Route::Dashboard => "dashboard",
-            Route::Money => "money",
-            Route::Calendar => "calendar",
-            Route::Reports => "reports",
-            Route::Settings => "settings",
-            Route::Subscriptions | Route::Transactions | Route::Debts => "money",
-        }
-    }
+// Self-hosted fonts — registered as Dioxus assets so they're bundled in APK
+// Eliminates @import chain to Google Fonts CDN that caused FOUC on Android
+const CABINET_GROTESK_400: Asset = asset!("/assets/fonts/cabinet-grotesk-400.woff2");
+const CABINET_GROTESK_500: Asset = asset!("/assets/fonts/cabinet-grotesk-500.woff2");
+const CABINET_GROTESK_700: Asset = asset!("/assets/fonts/cabinet-grotesk-700.woff2");
+const CABINET_GROTESK_800: Asset = asset!("/assets/fonts/cabinet-grotesk-800.woff2");
+const JETBRAINS_MONO: Asset = asset!("/assets/fonts/jetbrains-mono-latin.woff2");
 
-    pub fn from_key(value: &str) -> Option<Self> {
-        Some(match value.trim().trim_start_matches('#') {
-            "dashboard" => Route::Dashboard,
-            // The old screens live inside Money now.
-            "money" | "subscriptions" | "transactions" | "debts" => Route::Money,
-            "calendar" => Route::Calendar,
-            "reports" => Route::Reports,
-            "settings" => Route::Settings,
-            _ => return None,
-        })
-    }
+// Favicons for the web build.
+const FAVICON: Asset = asset!("/assets/icons/clock-32.png");
+const APPLE_TOUCH_ICON: Asset = asset!("/assets/icons/clock-256.png");
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Route::Dashboard => "Dashboard",
-            Route::Money => "Money",
-            Route::Calendar => "Calendar",
-            Route::Reports => "Reports",
-            Route::Settings => "Settings",
-            Route::Subscriptions | Route::Transactions | Route::Debts => "Money",
-        }
-    }
-
-    pub(crate) fn icon(self) -> crate::components::icons::Icon {
-        match self {
-            Route::Dashboard => crate::components::icons::Lucide::LayoutGrid,
-            Route::Money => crate::components::icons::Lucide::Wallet,
-            Route::Calendar => crate::components::icons::Lucide::CalendarDays,
-            Route::Reports => crate::components::icons::Lucide::ChartColumn,
-            Route::Settings => crate::components::icons::Lucide::ChartColumn,
-            Route::Subscriptions => crate::components::icons::Lucide::Repeat,
-            Route::Transactions => crate::components::icons::Lucide::ArrowLeftRight,
-            Route::Debts => crate::components::icons::Lucide::HandCoins,
-        }
-    }
+/// Generate @font-face CSS using Dioxus-resolved asset URLs.
+/// This avoids hardcoded paths that break in Android APK bundles.
+fn font_face_css() -> String {
+    format!(
+        r#"
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg400}) format('woff2'); font-weight: 400; font-display: block; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg500}) format('woff2'); font-weight: 500; font-display: block; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 600; font-display: block; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 700; font-display: block; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg800}) format('woff2'); font-weight: 800; font-display: block; font-style: normal; }}
+        @font-face {{ font-family: 'JetBrains Mono'; src: url({jm}) format('woff2'); font-weight: 400 700; font-display: block; font-style: normal; }}
+        "#,
+        cg400 = CABINET_GROTESK_400,
+        cg500 = CABINET_GROTESK_500,
+        cg700 = CABINET_GROTESK_700,
+        cg800 = CABINET_GROTESK_800,
+        jm = JETBRAINS_MONO,
+    )
 }
 
-const LOGO: crate::components::icons::Icon = crate::components::icons::Lucide::Clock;
-
-#[native_module("recurrency/native")]
-fn native(registry: &mut Registry) {
-    registry.register::<App>().assets(assets!());
+/// Application entry point. Called by the thin `main.rs` binary and by `dx`
+/// for every platform (web, desktop, Android cdylib).
+pub fn launch() {
+    #[cfg(feature = "desktop")]
+    {
+        use dioxus::desktop::{Config, WindowBuilder};
+        #[cfg(target_os = "linux")]
+        dioxus::desktop::FRAMELESS_ENABLED.store(
+            crate::state::window::stored(),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        let stored_theme =
+            crate::state::persistence::read("theme.txt").unwrap_or_else(|| "mocha".to_string());
+        let (red, green, blue) = crate::theme::hooks::theme_rgb(stored_theme.trim());
+        let mut window = WindowBuilder::new()
+            .with_title("Recurrency")
+            .with_background_color((red, green, blue, 255));
+        if crate::state::window::enabled() {
+            window = window.with_decorations(false);
+        }
+        dioxus::LaunchBuilder::desktop()
+            .with_cfg(
+                Config::new()
+                    .with_window(window)
+                    .with_background_color((red, green, blue, 255)),
+            )
+            .launch(App);
+        return;
+    }
+    dioxus::launch(App);
 }
 
-/// Recurrency root component.
 #[component]
-pub fn App() -> impl IntoElement {
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_layout_css();
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_search_escape();
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_search_shortcut();
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_resize_bridge();
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_inline_select_dismiss();
-    #[cfg(target_arch = "wasm32")]
-    crate::web_files::install_dialog_scroll_guard();
-    #[cfg(target_arch = "wasm32")]
-    crate::theme::apply(&crate::theme::saved());
-    crate::format::init_date_format();
-    ui::init_privacy();
-    ui::init_shell_owner(nsh_core::element::Owner::current());
-    // Android's back button: the app handles it while there is somewhere to go.
-    nsh_core::element::on_back_press(ui::go_back);
-    let _ = ui::compact_signal();
-
-    let _ = ui::dialog_version();
-    let _ = ui::create_tick();
-    ui::init_logo_modal();
-    let route = signal(ui::stored_route());
-    ui::init_route(route);
-    effect(move || ui::persist_route(route.get()));
-    // The app's own spinner while the session is checked: a stored token is
-    // not a session until the server agrees.
-    let stored = auth::has_stored_session();
-    let session = signal(if stored {
-        Session::Loading
-    } else {
-        Session::SignedOut
+fn App() -> Element {
+    // Restore the session synchronously during the first render. The layout
+    // waits for `initialized`; doing this in a hook avoids a frame where the
+    // router could redirect to Login before the persisted session is read.
+    use_hook(|| {
+        if !AUTH().initialized {
+            AUTH.write().hydrate_from_storage();
+            AUTH.write().initialized = true;
+        }
+        PREFERENCES.write().hydrate_from_storage();
     });
-    if stored {
-        spawn(async move {
-            session.set(auth::restore_session().await);
-            if let Session::SignedIn(auth) = session.get() {
-                let currency = if auth.user.currency.is_empty() {
-                    "EUR".to_string()
+
+    use_future(move || async move {
+        // Hydrate app mode from persistent storage
+        // APP_MODE hydrates on first read via Default impl, but signal needs explicit write
+        let mode_state = APP_MODE();
+        if mode_state.initialized {
+            // Sync base URL with app mode
+            if let Some(url) = mode_state.mode.server_url() {
+                crate::api::client::set_base_url(url);
+            }
+        }
+
+        // A persisted session is kept across launches until the user logs out.
+        // Switching mode already calls logout explicitly, so startup never
+        // discards a valid session.
+
+        // Restore saved server URL from persistent storage.
+        // On WASM: localStorage handled by get_base_url_impl()
+        // On Android/desktop: read from app data file
+        #[cfg(target_arch = "wasm32")]
+        {
+            // WASM: localStorage handled at call time
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            // Desktop/Android: try env var first, then app data file
+            if let Ok(url) = std::env::var("RECURRENCY_API_URL") {
+                if !url.is_empty() {
+                    crate::api::client::set_base_url(&url);
+                    eprintln!("[App] Server URL from env: {}", url);
+                }
+            } else {
+                // Try reading from app data file
+                let data_dir: std::path::PathBuf = crate::state::auth::get_app_data_dir()
+                    .unwrap_or_else(|| std::path::PathBuf::from("."));
+                let url_file: std::path::PathBuf =
+                    data_dir.join("recurrency").join("server_url.txt");
+                if url_file.exists()
+                    && let Ok(url) = std::fs::read_to_string(&url_file)
+                {
+                    let url = url.trim().to_string();
+                    if !url.is_empty() {
+                        crate::api::client::set_base_url(&url);
+                        eprintln!("[App] Server URL from file: {}", url);
+                    }
+                }
+            }
+        }
+
+        // If the first read happened before the data directory was ready,
+        // recover the durable mode/theme now instead of silently staying local.
+        if APP_MODE.write().reload_from_storage() {
+            eprintln!("[App] Recovered server mode from persistent storage");
+        }
+        PREFERENCES.write().rehydrate_local_theme();
+
+        let offline = APP_MODE().mode.is_offline();
+
+        // Refresh the cached profile so avatar/name changes made on another
+        // device appear without requiring a new login.
+        if !offline && AUTH().is_authenticated {
+            spawn(async move {
+                if let Ok(user) = crate::api::settings::get_user().await {
+                    AUTH.write().user = Some(user);
+                    AUTH.write().persist_to_storage();
+                }
+            });
+        }
+    });
+
+    // Load exchange rates when the session or the main currency changes.
+    use_effect(move || {
+        let auth = AUTH();
+        if auth.is_authenticated && !crate::api::client::is_offline_mode() {
+            let base = auth.currency().to_string();
+            if crate::state::rates::RATES().base != base {
+                spawn(async move {
+                    if let Ok(rates) = crate::api::currency::get_rates(&base).await {
+                        crate::state::rates::RATES.write().set_data(rates);
+                    }
+                });
+            }
+        }
+    });
+
+    // A small console Easter egg, visible only in web builds.
+    use_future(move || async move {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let version = env!("CARGO_PKG_VERSION");
+            dioxus::document::eval(&format!(
+                r#"
+                console.log(`%c
+   ____
+  |  _ \ ___  ___ _   _ _ __ ___ _ __ _   _
+  | |_) / _ \/ __| | | | '__/ _ \ '_ \| | | |
+  |  _ <  __/ (__| |_| | | |  __/ | | | |_| |
+  |_| \_\___|\___|\__,_|_|  \___|_| |_|\__, |
+                                       |___/
+Recurrency v{version}
+Thanks for using Recurrency. If it saves you money, consider starring the project on GitHub.
+`, "color:#8b9cff;font-family:monospace;font-size:12px;");
+            "#
+            ));
+        }
+    });
+
+    // Reveal the app only after the static stylesheet and fonts are ready.
+    // The loader is plain HTML/CSS, so it is painted before WASM and Tailwind.
+    use_effect(move || {
+        let _ = dioxus::document::eval(
+            r#"
+            (function () {
+                var done = false;
+                function removeLoaders() {
+                    ['recurrency-loader', 'pre-wasm-loader', 'dxloader'].forEach(function (id) {
+                        var el = document.getElementById(id);
+                        if (el) el.remove();
+                    });
+                }
+                function cssApplied() {
+                    try {
+                        return getComputedStyle(document.documentElement)
+                            .getPropertyValue('--recurrency-css-ready')
+                            .trim() === '1';
+                    } catch (_) {
+                        return false;
+                    }
+                }
+                function reveal(force) {
+                    if (done) return;
+                    var main = document.getElementById('main');
+                    // The CSS link is loaded asynchronously. Keep the loader
+                    // until both the stylesheet and the first Dioxus element
+                    // exist: revealing earlier causes the exact FOUC we saw.
+                    if (!force && (!cssApplied() || !main || main.childElementCount === 0)) {
+                        setTimeout(function () { reveal(false); }, 50);
+                        return;
+                    }
+                    done = true;
+                    if (main) main.style.visibility = 'visible';
+                    requestAnimationFrame(function () {
+                        requestAnimationFrame(removeLoaders);
+                    });
+                }
+                function loadFonts() {
+                    // Loading the weights explicitly avoids revealing the app
+                    // before a weight used only by the header has been fetched.
+                    // A late swap would reflow every text node after the loader
+                    // is gone.
+                    if (!document.fonts || !document.fonts.load) {
+                        return Promise.resolve();
+                    }
+                    var faces = [
+                        '400 1em "Cabinet Grotesk"',
+                        '500 1em "Cabinet Grotesk"',
+                        '600 1em "Cabinet Grotesk"',
+                        '700 1em "Cabinet Grotesk"',
+                        '800 1em "Cabinet Grotesk"',
+                        '400 1em "JetBrains Mono"'
+                    ];
+                    return Promise.all(faces.map(function (face) {
+                        return document.fonts.load(face).catch(function () {});
+                    })).then(function () {
+                        return document.fonts.ready;
+                    });
+                }
+                function afterWindowLoad() {
+                    var fonts = document.fonts
+                        ? Promise.race([
+                            loadFonts(),
+                            new Promise(function (resolve) { setTimeout(resolve, 1500); })
+                          ])
+                        : Promise.resolve();
+                    fonts.then(function () {
+                        requestAnimationFrame(function () {
+                            requestAnimationFrame(function () { reveal(false); });
+                        });
+                    });
+                }
+
+                if (document.readyState === 'complete') {
+                    afterWindowLoad();
                 } else {
-                    auth.user.currency.clone()
-                };
-                api::prefetch(auth::stored_server(), auth.token.clone(), currency);
-            }
-        });
+                    window.addEventListener('load', afterWindowLoad, { once: true });
+                }
+                setTimeout(function () { reveal(false); }, 6000);
+            })();
+            "#,
+        );
+    });
+
+    rsx! {
+        // Inject @font-face with Dioxus-resolved URLs — ensures fonts are bundled in APK.
+        // A plain style element avoids document::Style's "props changed" diagnostic
+        // when the app re-renders.
+        style { dangerous_inner_html: font_face_css() }
+        document::Link { rel: "icon", r#type: "image/png", href: FAVICON.to_string() }
+        document::Link { rel: "apple-touch-icon", href: APPLE_TOUCH_ICON.to_string() }
+        // Load CSS without blocking the first paint. The inline loader in
+        // index.html paints immediately; #main stays hidden until this link
+        // has loaded and switched from print to all.
+        document::Stylesheet {
+            href: TAILWIND_CSS.to_string(),
+            media: "print",
+            onload: "this.media='all';window.__recurrencyCssReady=true;",
+        }
+        // Wrapper div uses CSS variables for theme-aware background/text.
+        div {
+            class: "min-h-dvh bg-background text-foreground",
+            style: "font-family:'Cabinet Grotesk',system-ui,-apple-system,sans-serif;",
+            Router::<Route> {}
+        }
     }
-
-    // Read here, in the shell's own scope: signing in must redraw the app, and
-    // a condition read only inside a child can leave it on the login screen
-    // until the page is reloaded.
-    let current = session.get();
-    // The bar lives at the root, after every screen: nothing the pages draw
-    // can cover it.
-    view()
-        .relative()
-        .flex_1()
-        .w_full()
-        .flex_col()
-        .child(match current {
-            Session::SignedIn(_) => app_shell(route, session),
-            Session::Loading => loading_screen(),
-            Session::SignedOut => login::login_screen(session).into_element(),
-        })
-        .into_element()
 }
 
-fn loading_screen() -> AnyElement {
-    view()
-        .flex_1()
-        .w_full()
-        .items_center()
-        .justify_center()
-        .bg(move || theme().background)
-        .gap(px(12.0))
-        .child(
-            nsh_icon::icon(LOGO)
-                .size(px(36.0))
-                .text_color(move || theme().primary),
-        )
-        .child(
-            text("Recurrency")
-                .text_size(px(19.0))
-                .font_weight(FontWeight::BOLD)
-                .text_color(move || theme().foreground),
-        )
-        .into_element()
+#[component]
+fn Login() -> Element {
+    rsx! { crate::auth::LoginPage {} }
 }
 
-fn app_shell(route: Signal<Route>, session: Signal<Session>) -> AnyElement {
-    let auth = match session.get() {
-        Session::SignedIn(auth) => auth,
-        _ => return loading_screen(),
-    };
-    let sync_server = auth::stored_server();
-    let sync_token = auth.token.clone();
-    spawn(async move {
-        if let Ok(preferences) = api::load_preferences(sync_server, sync_token).await {
-            if preferences.theme_is_set && theme::theme_by_id(&preferences.theme).is_some() {
-                theme::apply(&preferences.theme);
-                theme::save(&preferences.theme);
+#[component]
+fn Register() -> Element {
+    rsx! { crate::auth::RegisterPage {} }
+}
+
+#[component]
+fn ServerSettings() -> Element {
+    rsx! { crate::auth::server_settings::ServerSettingsPage {} }
+}
+
+#[component]
+fn Dashboard() -> Element {
+    rsx! { crate::pages::Dashboard {} }
+}
+
+#[component]
+fn Subscriptions() -> Element {
+    crate::pages::subscriptions_page::SubscriptionsPage()
+}
+
+#[component]
+fn Transactions() -> Element {
+    rsx! { crate::pages::TransactionsPage {} }
+}
+
+#[component]
+fn Calendar() -> Element {
+    rsx! { crate::pages::CalendarPage {} }
+}
+
+#[component]
+#[allow(non_snake_case)]
+fn Accounts() -> Element {
+    rsx! { SettingsAccounts {} }
+}
+
+#[allow(non_snake_case)]
+fn Categories() -> Element {
+    rsx! { SettingsCategories {} }
+}
+
+#[component]
+fn Debts() -> Element {
+    rsx! { crate::pages::DebtsPage {} }
+}
+
+#[component]
+fn Reports() -> Element {
+    rsx! { crate::pages::ReportsPage {} }
+}
+
+#[component]
+fn Settings() -> Element {
+    rsx! { crate::pages::SettingsProfilePage {} }
+}
+
+#[component]
+fn SettingsProfile() -> Element {
+    rsx! { crate::pages::SettingsProfilePage {} }
+}
+
+#[component]
+fn SettingsAppearance() -> Element {
+    rsx! { crate::pages::SettingsAppearancePage {} }
+}
+
+#[component]
+fn SettingsPreferences() -> Element {
+    rsx! { crate::pages::SettingsPreferencesPage {} }
+}
+
+#[component]
+fn SettingsAi() -> Element {
+    rsx! { crate::pages::SettingsAiPage {} }
+}
+
+#[component]
+fn SettingsMoney() -> Element {
+    rsx! { crate::pages::SettingsMoneyPage {} }
+}
+
+#[component]
+fn SettingsNotifications() -> Element {
+    rsx! { crate::pages::SettingsNotificationsPage {} }
+}
+
+#[component]
+fn SettingsData() -> Element {
+    rsx! { crate::pages::SettingsDataPage {} }
+}
+
+#[component]
+fn SettingsServer() -> Element {
+    rsx! { crate::pages::SettingsServerPage {} }
+}
+
+#[component]
+fn SettingsAboutPage() -> Element {
+    rsx! { crate::pages::SettingsAboutPage {} }
+}
+
+#[component]
+fn SettingsAdmin() -> Element {
+    rsx! { crate::pages::SettingsAdminPage {} }
+}
+
+#[component]
+fn SettingsAccounts() -> Element {
+    rsx! { crate::pages::AccountsPage {} }
+}
+
+#[component]
+fn SettingsCategories() -> Element {
+    rsx! { crate::pages::CategoriesPage {} }
+}
+
+#[component]
+fn CatchAll(path: Vec<String>) -> Element {
+    rsx! {
+        div { class: "flex flex-col items-center justify-center min-h-dvh gap-6 px-4 bg-background",
+            div { class: "flex flex-col items-center gap-2",
+                h1 { class: "text-7xl font-bold tracking-tighter text-muted-foreground/40", "404" }
+                p { class: "text-lg text-muted-foreground", "Page not found" }
+                p { class: "text-sm text-muted-foreground/60 max-w-md text-center text-balance",
+                    "The page you're looking for doesn't exist or was moved."
+                }
             }
-            format::set_date_format(&preferences.date_format);
-            format::set_first_day(&preferences.first_day_of_week);
+            a {
+                href: "/",
+                class: "inline-flex items-center justify-center rounded-md text-sm font-medium transition-all duration-200 bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.97] px-6 py-2.5",
+                "Back to dashboard"
+            }
         }
-    });
-    let chat_auth = auth.clone();
-    let notification_auth = chat_auth.clone();
-    let creator_auth = auth.clone();
-    let auth_signal = signal(auth);
-    let compact = ui::compact_signal();
-    ui::init_selects();
-    ui::init_search();
-    ui::init_money_counts();
-    let modal = ui::modal_host();
-    ui::init_modal_host(modal);
-    effect(move || {
-        let _ = ui::create_tick().get();
-        match ui::take_create() {
-            Some(ui::Create::Subscription) => ui::create_subscription(None),
-            Some(ui::Create::Budget) => ui::create_budget(None),
-            Some(ui::Create::Transaction) => ui::create_transaction(None),
-            Some(ui::Create::Debt) => ui::create_debt(None),
-            None => {}
-        }
-    });
-    ui::init_subscription_creator({
-        let auth = creator_auth.clone();
-        move |date| crate::subscriptions::open_create_dialog(auth.clone(), modal, date)
-    });
-    ui::init_budget_creator({
-        let auth = creator_auth.clone();
-        move |date| {
-            crate::subscriptions::open_create_dialog_kind(auth.clone(), modal, date, "budget")
-        }
-    });
-    ui::init_transaction_creator({
-        let auth = creator_auth.clone();
-        move |date| crate::transactions::open_create_dialog(auth.clone(), modal, date)
-    });
-    ui::init_debt_creator({
-        let auth = creator_auth;
-        move |date| crate::debts::open_create_dialog(auth.clone(), modal, date)
-    });
-    let create_intent = signal(None::<Route>);
-    // A resize redraws every screen at the width the page now has, as a
-    // reload would — dialogs included. The page's resize listener presses the
-    // node below, so the update runs inside the reactive runtime.
-    let _ = ui::viewport_epoch().get();
-    let data_key = signal(0_u64);
-    effect(move || data_key.set(ui::data_revision()));
-    let page_scroll = element_ref();
-    let bar_hidden = signal(false);
-    ui::init_bar_hidden(bar_hidden);
-    let last_scroll = stored(0.0_f64);
-    effect(move || {
-        let _ = route.get();
-        page_scroll.scroll_to_offset(px(0.0), false);
-    });
-    view()
-        .relative()
-        .flex_1()
-        .on_layout(
-            move |bounds: &nsh_core::geometry::Bounds<nsh_core::geometry::Points>| {
-                // A resize lands here on the desktop and in the web host: the
-                // shell answers with the new width, and every screen redraws.
-                crate::ui::sync_viewport(bounds.size.width.0);
-            },
-        )
-        .bg(move || theme().background)
-        .font_family(theme::SANS)
-        .text_color(move || theme().foreground)
-        .child(
-            // Invisible: the page presses it when the window changes size.
-            view()
-                .test_id("nsh-viewport-sync")
-                .h(px(0.0))
-                .w(px(0.0))
-                .on_press(move || {
-                    if let Some(width) = ui::page_width() {
-                        ui::sync_viewport(width);
-                    }
-                }),
-        )
-        .child(ui::top_bar(route, auth_signal.get(), compact))
-        .child(ui::search_overlay(compact))
-        .child(update_banner::update_banner())
-        .child(
-            scroll()
-                .flex_1()
-                .pr(move || if compact.get() { px(0.0) } else { px(10.0) })
-                .element_ref(&page_scroll)
-                .on_scroll(move |event: &ScrollEvent| {
-                    // Away while the page goes down, back at the top, at the
-                    // bottom and as soon as the user scrolls up.
-                    let offset = event.offset.y.0 as f64;
-                    let max = (event.content_size.height.0 - event.size.height.0) as f64;
-                    let previous = last_scroll.get();
-                    last_scroll.replace(offset);
-                    if max <= crate::ui::BAR_EDGE
-                        || offset <= crate::ui::BAR_EDGE
-                        || offset >= max - crate::ui::BAR_EDGE
-                        || offset < previous - crate::ui::BAR_STEP
-                    {
-                        ui::set_bar_hidden(false);
-                    } else if offset > previous + crate::ui::BAR_STEP {
-                        ui::set_bar_hidden(true);
-                    }
-                })
-                .child(
-                    view().w_full().items_center().child(
-                        view()
-                            .w_full()
-                            .key(format!(
-                                "{}-{}-{}",
-                                if compact.get() { "compact" } else { "wide" },
-                                if ui::privacy_active() {
-                                    "private"
-                                } else {
-                                    "public"
-                                },
-                                data_key.get()
-                            ))
-                            .max_w(px(1242.0))
-                            .pl(move || {
-                                if compact.get() {
-                                    if route.get() == Route::Dashboard {
-                                        px(16.0)
-                                    } else {
-                                        px(24.0)
-                                    }
-                                } else if route.get() == Route::Dashboard {
-                                    px(13.0)
-                                } else {
-                                    px(5.0)
-                                }
-                            })
-                            .pr(move || {
-                                if compact.get() {
-                                    if route.get() == Route::Dashboard {
-                                        px(16.0)
-                                    } else {
-                                        px(24.0)
-                                    }
-                                } else if route.get() == Route::Dashboard {
-                                    px(13.0)
-                                } else {
-                                    px(5.0)
-                                }
-                            })
-                            .py(move || {
-                                if compact.get() {
-                                    px(16.0)
-                                } else if route.get() == Route::Dashboard {
-                                    px(31.0)
-                                } else if route.get() == Route::Settings {
-                                    px(24.0)
-                                } else {
-                                    px(29.0)
-                                }
-                            })
-                            .pb(move || {
-                                if compact.get() && route.get() != Route::Settings {
-                                    // Room for the floating row.
-                                    px(120.0)
-                                } else {
-                                    px(16.0)
-                                }
-                            })
-                            .child(
-                                when(
-                                    move || route.get() == Route::Dashboard,
-                                    move || {
-                                        dashboard::dashboard(
-                                            auth_signal.get(),
-                                            route,
-                                            create_intent,
-                                            compact,
-                                            modal,
-                                        )
-                                    },
-                                )
-                                .otherwise(move || {
-                                    when(
-                                        move || route.get() == Route::Money,
-                                        move || money::money(auth_signal.get(), modal, compact),
-                                    )
-                                    .otherwise(move || {
-                                        // Nothing navigates to these three:
-                                        // their screens live in Money. Their
-                                        // forms are still shared, so they stay
-                                        // wired.
-                                        when(
-                                            move || route.get() == Route::Subscriptions,
-                                            move || {
-                                                subscriptions::subscriptions(
-                                                    auth_signal.get(),
-                                                    modal,
-                                                    create_intent,
-                                                    compact,
-                                                )
-                                            },
-                                        )
-                                        .otherwise(
-                                            move || {
-                                                when(
-                                                    move || route.get() == Route::Transactions,
-                                                    move || {
-                                                        transactions::transactions(
-                                                            auth_signal.get(),
-                                                            modal,
-                                                            create_intent,
-                                                            compact,
-                                                        )
-                                                    },
-                                                )
-                                                .otherwise(move || {
-                                                    when(
-                                                        move || route.get() == Route::Debts,
-                                                        move || {
-                                                            debts::debts(
-                                                                auth_signal.get(),
-                                                                modal,
-                                                                create_intent,
-                                                                compact,
-                                                            )
-                                                        },
-                                                    )
-                                                    .otherwise(move || {
-                                                        when(
-                                                            move || route.get() == Route::Calendar,
-                                                            move || {
-                                                                calendar::calendar(
-                                                                    auth_signal.get(),
-                                                                    compact,
-                                                                )
-                                                            },
-                                                        )
-                                                        .otherwise(move || {
-                                                            when(
-                                                                move || {
-                                                                    route.get() == Route::Reports
-                                                                },
-                                                                move || {
-                                                                    reports::reports(
-                                                                        auth_signal.get(),
-                                                                        compact,
-                                                                    )
-                                                                },
-                                                            )
-                                                            .otherwise(move || {
-                                                                when(
-                                                                    move || {
-                                                                        route.get()
-                                                                            == Route::Settings
-                                                                    },
-                                                                    move || {
-                                                                        settings::settings(
-                                                                            auth_signal.get(),
-                                                                            session,
-                                                                        )
-                                                                    },
-                                                                )
-                                                                .otherwise(move || {
-                                                                    ui::pending_screen(
-                                                                        route.get().label(),
-                                                                    )
-                                                                })
-                                                            })
-                                                        })
-                                                    })
-                                                })
-                                            },
-                                        )
-                                    })
-                                }),
-                            )
-                            // The gesture bar owns the last strip of a phone:
-                            // every page ends above it.
-                            .child(view().w_full().h(move || px(safe_area().bottom.0))),
-                    ),
-                ),
-        )
-        .child(
-            when(move || modal.active(), move || ui::modal_overlay(modal))
-                .otherwise(|| view().h(px(0.0))),
-        )
-        .child(ui::bottom_bar_host(
-            route,
-            vec![
-                crate::components::fab_menu::FabAction::new(
-                    "Debt",
-                    crate::components::icons::Lucide::NotebookPen,
-                    move || ui::create_debt(None),
-                ),
-                crate::components::fab_menu::FabAction::new(
-                    "Budget",
-                    crate::components::icons::Lucide::Wallet,
-                    move || ui::create_budget(None),
-                ),
-                crate::components::fab_menu::FabAction::new(
-                    "One-off Payment",
-                    crate::components::icons::Lucide::Receipt,
-                    move || ui::create_transaction(None),
-                ),
-                crate::components::fab_menu::FabAction::new(
-                    "Subscription",
-                    crate::components::icons::Lucide::Repeat,
-                    move || ui::create_subscription(None),
-                ),
-            ],
-            vec![
-                crate::components::fab_menu::FabShortcut::new(
-                    "Search",
-                    crate::components::icons::Lucide::Search,
-                    ui::open_search,
-                ),
-                crate::components::fab_menu::FabShortcut::new(
-                    "AI Assistant",
-                    crate::components::icons::Lucide::Sparkles,
-                    move || ui::open_ai(route, auth_signal.get()),
-                ),
-            ],
-        ))
-        .child(
-            when(
-                move || ui::ai_chat_open(),
-                move || ai_chat::ai_chat(chat_auth.clone()),
-            )
-            .otherwise(|| view().h(px(0.0))),
-        )
-        .child(
-            when(
-                move || ui::notifications_open(),
-                move || {
-                    view()
-                        .absolute()
-                        .inset_0()
-                        .z_index(100)
-                        .items_center()
-                        .justify_center()
-                        .p(px(16.0))
-                        .bg(rgba(0x000000cc))
-                        .child(notifications::notifications_modal(
-                            notification_auth.clone(),
-                        ))
-                        .into_element()
-                },
-            )
-            .otherwise(|| view().h(px(0.0))),
-        )
-        .child(
-            when(
-                move || ui::logo_modal_active(),
-                move || {
-                    view()
-                        .absolute()
-                        .inset_0()
-                        .z_index(110)
-                        .child(ui::logo_modal_overlay())
-                        .into_element()
-                },
-            )
-            .otherwise(|| view().h(px(0.0))),
-        )
-        .child(ui::menu_overlay())
-        .child(crate::components::toast::toast_overlay())
-        .into_element()
+    }
+}
+
+#[cfg(test)]
+mod startup_session_tests {
+    #[test]
+    fn startup_hydrates_before_rendering_and_keeps_the_session() {
+        let source = include_str!("lib.rs")
+            .split("mod startup_session_tests")
+            .next()
+            .unwrap_or_default();
+        assert!(source.contains("use_hook"));
+        assert!(source.contains("hydrate_from_storage"));
+        assert!(!source.contains("AUTH.write().logout()"));
+        assert!(!source.contains("(token == \"offline\") != offline"));
+    }
 }
