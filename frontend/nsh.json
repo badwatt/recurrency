@@ -1,8 +1,8 @@
 {
   "name": "Recurrency",
   "id": "com.badwatt.recurrency",
-  "version": "26.12.2",
-  "build": 261202,
+  "version": "26.12.3",
+  "build": 261203,
   "rust": ".",
   "root": "App",
   "theme": "theme.json",
