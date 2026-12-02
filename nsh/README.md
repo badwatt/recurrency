@@ -35,10 +35,10 @@ from <https://nsh.dev/docs/installation>.
 
 ```sh
 nsh package nsh --target linux --out target/nsh-package \
-  --name Recurrency --id com.badwatt.recurrency --app-version 26.12.0
+  --name Recurrency --id com.badwatt.recurrency --app-version 26.12.1
 
 nsh package nsh --target web --out target/nsh-web \
-  --name Recurrency --id com.badwatt.recurrency --app-version 26.12.0 \
+  --name Recurrency --id com.badwatt.recurrency --app-version 26.12.1 \
   --icon frontend/assets/icons/clock-1024.png
 ```
 
@@ -54,7 +54,7 @@ A release is cut by the version in `Cargo.toml` (CalVer `YY.MM.PATCH`). The
   `nsh package --target web`.
 - `recurrency-native-<version>-aarch64.apk` — the signed Android build from
   `nix develop .#nsh-android -c nsh package --target android`, its `--build`
-  derived from the version (`26.12.0` → `261200`).
+  derived from the version (`26.12.1` → `261201`).
 
 The update banner prefers an asset whose name contains `native`, so it never
 offers the older app's APK by mistake.
@@ -79,7 +79,7 @@ Build Tools 35 (`sdkmanager "platforms;android-35" "build-tools;35.0.0"`).
 ```sh
 nix develop .#nsh-android -c nsh package nsh --target android --abi arm64-v8a \
   --out target/nsh-android --name Recurrency --id com.badwatt.recurrency \
-  --app-version 26.12.0 --build 261200 \
+  --app-version 26.12.1 --build 261201 \
   --icon frontend/assets/icons/clock-1024.png
 ```
 
@@ -88,7 +88,7 @@ For a store/release APK add the project keystore:
 ```sh
 nix develop .#nsh-android -c nsh package nsh --target android --abi arm64-v8a \
   --out target/nsh-android-release --name Recurrency \
-  --id com.badwatt.recurrency --app-version 26.12.0 --build 261200 \
+  --id com.badwatt.recurrency --app-version 26.12.1 --build 261201 \
   --icon frontend/assets/icons/clock-1024.png \
   --keystore recurrency-release.jks --key-alias recurrency \
   --keystore-password "$ANDROID_KEYSTORE_PASSWORD"
