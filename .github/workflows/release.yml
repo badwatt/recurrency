@@ -210,7 +210,7 @@ jobs:
       - name: Cache Cargo
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: nsh
+          workspaces: frontend
           cache-on-failure: true
           cache-all-crates: true
 
@@ -220,11 +220,11 @@ jobs:
           RUST_BACKTRACE: 1
         run: |
           set -euo pipefail
-          nsh package nsh --target web \
+          nsh package frontend --target web \
             --out target/nsh-web \
             --name Recurrency --id com.badwatt.recurrency \
             --app-version "$VERSION" \
-            --icon frontend/assets/icons/clock-1024.png
+            --icon dioxus/assets/icons/clock-1024.png
           (cd target/nsh-web/Recurrency && zip -qr "$GITHUB_WORKSPACE/recurrency-native-${VERSION}-web.zip" .)
 
       - name: Install Android NDK
@@ -261,12 +261,12 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          nsh package nsh --target android \
+          nsh package frontend --target android \
             --abi arm64-v8a \
             --out target/nsh-android-release \
             --name Recurrency --id com.badwatt.recurrency \
             --app-version "$VERSION" --build "$BUILD" \
-            --icon frontend/assets/icons/clock-1024.png \
+            --icon dioxus/assets/icons/clock-1024.png \
             --keystore recurrency-release.jks \
             --key-alias "${ANDROID_KEY_ALIAS:-recurrency}" \
             --keystore-password "$ANDROID_KEYSTORE_PASSWORD"

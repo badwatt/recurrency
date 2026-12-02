@@ -22,21 +22,21 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 COPY Cargo.toml Cargo.lock* ./
 COPY vendor/ ./vendor/
 COPY backend/Cargo.toml backend/Cargo.toml
-COPY frontend/Cargo.toml frontend/Cargo.toml
+COPY dioxus/Cargo.toml dioxus/Cargo.toml
 COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-RUN mkdir -p frontend/src && echo 'fn main() {}' > frontend/src/main.rs
+RUN mkdir -p dioxus/src && echo 'fn main() {}' > dioxus/src/main.rs
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
-RUN --mount=type=cache,target=/build/target cargo build -p recurrency_frontend --features web --release 2>/dev/null || true
+RUN --mount=type=cache,target=/build/target cargo build -p recurrency_dioxus --features web --release 2>/dev/null || true
 RUN cargo fetch
 
-COPY frontend/ ./frontend/
+COPY dioxus/ ./dioxus/
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-RUN cd frontend && npm install tailwindcss tailwindcss-animate && \
+RUN cd dioxus && npm install tailwindcss tailwindcss-animate && \
     npx tailwindcss -i assets/styles/tailwind.src.css -o assets/styles/tailwind.css --minify
-RUN cd frontend && dx bundle --platform web --release --offline
-RUN test -f /build/frontend/dist/public/index.html && \
-    test -n "$(find /build/frontend/dist/public/assets -name '*.js' -print -quit)"
+RUN cd dioxus && dx bundle --platform web --release --offline
+RUN test -f /build/dioxus/dist/public/index.html && \
+    test -n "$(find /build/dioxus/dist/public/assets -name '*.js' -print -quit)"
 
 # ── Application builder ──────────────────────────────────
 FROM rust:1-bookworm AS app-builder
@@ -52,19 +52,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY Cargo.toml Cargo.lock* ./
 COPY vendor/ ./vendor/
 COPY backend/Cargo.toml backend/Cargo.toml
-COPY frontend/Cargo.toml frontend/Cargo.toml
+COPY dioxus/Cargo.toml dioxus/Cargo.toml
 COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
-RUN mkdir -p frontend/src && echo '' > frontend/src/lib.rs
-RUN mkdir -p frontend/dist/public/assets && \
-    printf '<!doctype html><html></html>\n' > frontend/dist/public/index.html && \
-    printf 'cache\n' > frontend/dist/public/assets/placeholder.js
+RUN mkdir -p dioxus/src && echo '' > dioxus/src/lib.rs
+RUN mkdir -p dioxus/dist/public/assets && \
+    printf '<!doctype html><html></html>\n' > dioxus/dist/public/index.html && \
+    printf 'cache\n' > dioxus/dist/public/assets/placeholder.js
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
 RUN --mount=type=cache,target=/build/target cargo build --release -p recurrency_backend --features embedded-web -j 4 2>/dev/null || true
 
 COPY backend/ ./backend/
-RUN rm -rf /build/frontend/dist
-COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
+RUN rm -rf /build/dioxus/dist
+COPY --from=frontend-builder /build/dioxus/dist ./dioxus/dist
 RUN --mount=type=cache,target=/build/target touch backend/src/main.rs && \
     cargo build --release -p recurrency_backend --features embedded-web -j 4 && \
     cp /build/target/release/recurrency_backend /build/recurrency

@@ -20,8 +20,8 @@ kept side by side so screens can be compared against
 | Path | Purpose |
 |---|---|
 | `backend/` | unchanged Axum API |
-| `frontend/` | Dioxus reference implementation |
-| `nsh/` | Native Shell Rust app (independent Cargo workspace) |
+| `dioxus/` | Dioxus reference implementation |
+| `frontend/` | Native Shell Rust app (independent Cargo workspace) |
 | `design/native-shell/` | visual reference captures |
 
 ## Phases
@@ -59,7 +59,7 @@ whole pages. Each shared primitive is translated once and page code composes
 it; a page must not paint its own button, field, card, badge, empty state or
 toolbar.
 
-| Dioxus (`frontend/src/components`) | Native Shell (`nsh/src/components`) | Status |
+| Dioxus (`dioxus/src/components`) | Native Shell (`frontend/src/components`) | Status |
 | --- | --- | --- |
 | `button.rs` | `button.rs` (`ButtonProps`, variants, sizes, radius, icon) | Ported |
 | `badge.rs` | `badge.rs` | Ported |

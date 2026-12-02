@@ -1420,7 +1420,6 @@ fn tagged_account(accounts: &[crate::models::Account], id: Uuid) -> Tagged {
 }
 
 /// The category `id` names, as a card shows it.
-
 fn tagged_category(categories: &[crate::models::Category], id: Uuid) -> Tagged {
     categories
         .iter()
@@ -1433,7 +1432,6 @@ fn tagged_category(categories: &[crate::models::Category], id: Uuid) -> Tagged {
 }
 
 /// One account or category on a card: its icon and name in its own colour.
-
 fn tagged_chip(tagged: &Tagged) -> AnyElement {
     if tagged.name.trim().is_empty() {
         return view().h(px(0.0)).into_element();
@@ -1469,7 +1467,6 @@ fn tagged_chip(tagged: &Tagged) -> AnyElement {
 }
 
 /// A subscription still counts while it is active and has not reached its end.
-
 fn still_running(
     active: bool,
     end_date: Option<chrono::NaiveDate>,
@@ -1479,7 +1476,6 @@ fn still_running(
 }
 
 /// A one-off payment counts for the month it is paid in.
-
 fn in_current_month(date: chrono::NaiveDate, today: chrono::NaiveDate) -> bool {
     use chrono::Datelike;
     date.year() == today.year() && date.month() == today.month()
@@ -1487,7 +1483,6 @@ fn in_current_month(date: chrono::NaiveDate, today: chrono::NaiveDate) -> bool {
 
 /// The item a destructive dialog is about: its logo, its name, what it costs
 /// and when it would charge next.
-
 fn delete_summary(item: &Item, currency: &str, rates: &crate::models::Rates) -> AnyElement {
     card()
         .w_full()

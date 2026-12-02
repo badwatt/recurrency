@@ -5827,7 +5827,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "recurrency_frontend"
+name = "recurrency_dioxus"
 version = "26.12.1"
 dependencies = [
  "base64 0.22.1",

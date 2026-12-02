@@ -6,8 +6,8 @@ node_modules/
 # Build outputs
 backend/dist/
 backend/target/
-frontend/target/
-frontend/dist/
+dioxus/target/
+dioxus/dist/
 *.dll
 *.so
 *.dylib
@@ -78,8 +78,8 @@ keystore.properties
 PLAN.md
 
 # Frontend assets
-frontend/assets/tailwind.css
-frontend/public/tailwind.css
+dioxus/assets/tailwind.css
+dioxus/public/tailwind.css
 recurrency-release.jks
 
 # Skills

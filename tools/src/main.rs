@@ -13,7 +13,7 @@ use tokio::process::Command as TokioCommand;
 
 const MANIFEST: &str = env!("CARGO_MANIFEST_DIR");
 const BACKEND_LOG: &str = "/tmp/recurrency_backend.log";
-const FRONTEND_LOG: &str = "/tmp/recurrency_frontend.log";
+const FRONTEND_LOG: &str = "/tmp/recurrency_dioxus.log";
 const DEFAULT_DATABASE_URL: &str =
     "postgres://recurrency:recurrency_dev_password@localhost:5432/recurrency";
 const POSTGRESQL_VERSION: &str = "18.7.0";
@@ -37,7 +37,7 @@ fn main() -> ExitCode {
         "down" | "stop" => do_down(),
         "db" => do_db(),
         "backend" => do_backend(),
-        "frontend" => do_frontend(),
+        "dioxus" => do_frontend(),
         "css" => do_css(),
         "reset" => do_reset(),
         "coverage" => do_coverage(),
@@ -288,7 +288,7 @@ async fn up_async() -> i32 {
         return 1;
     }
 
-    let frontend_dir = root().join("frontend");
+    let frontend_dir = root().join("dioxus");
     let mut frontend = match service_command(
         &frontend_dir,
         "dx",
@@ -361,14 +361,14 @@ fn do_backend() -> i32 {
 
 fn do_frontend() -> i32 {
     run(
-        &root().join("frontend"),
+        &root().join("dioxus"),
         "dx",
         &["serve", "--platform", "web", "--port", "1420"],
     )
 }
 
 fn do_css() -> i32 {
-    let frontend = root().join("frontend");
+    let frontend = root().join("dioxus");
     if has_command("npx") {
         run_direct(
             &frontend,
@@ -416,7 +416,7 @@ fn do_coverage() -> i32 {
     if backend != 0 {
         return backend;
     }
-    run(&root().join("frontend"), "cargo", &["llvm-cov", "test"])
+    run(&root().join("dioxus"), "cargo", &["llvm-cov", "test"])
 }
 
 fn do_build() -> i32 {
@@ -425,7 +425,7 @@ fn do_build() -> i32 {
         return backend;
     }
     let web = run(
-        &root().join("frontend"),
+        &root().join("dioxus"),
         "dx",
         &["bundle", "--platform", "web", "--release"],
     );
@@ -433,7 +433,7 @@ fn do_build() -> i32 {
         return web;
     }
     let _ = run(
-        &root().join("frontend"),
+        &root().join("dioxus"),
         "dx",
         &[
             "bundle",
@@ -525,7 +525,7 @@ fn do_build_app() -> i32 {
     }
     clear_postgresql_build_cache();
     let web = run(
-        &root().join("frontend"),
+        &root().join("dioxus"),
         "dx",
         &["bundle", "--platform", "web", "--release"],
     );
@@ -566,12 +566,12 @@ fn do_build_api() -> i32 {
 
 fn do_build_web() -> i32 {
     let code = run(
-        &root().join("frontend"),
+        &root().join("dioxus"),
         "dx",
         &["bundle", "--platform", "web", "--release"],
     );
     if code == 0 {
-        println!("Built frontend/dist/.");
+        println!("Built dioxus/dist/.");
     }
     code
 }
@@ -654,7 +654,7 @@ fn do_build_desktop() -> i32 {
         "nsis"
     };
     let code = run_without_source_date_epoch(
-        &root().join("frontend"),
+        &root().join("dioxus"),
         "dx",
         &[
             "bundle",
@@ -681,7 +681,7 @@ fn desktop_artifact_name(name: &str) -> Option<String> {
     // Rename CI/desktop outputs to `<app>-<arch>.<type>` and keep versions
     // out of distributed filenames.
     name.strip_prefix("recurrency-frontend")
-        .or_else(|| name.strip_prefix("recurrency_frontend"))
+        .or_else(|| name.strip_prefix("recurrency_dioxus"))
         .or_else(|| name.strip_prefix("RecurrencyFrontend"))
         .or_else(|| name.strip_prefix("Recurrency"))?;
     let arch = if name.contains("aarch64") || name.contains("arm64") {
@@ -735,17 +735,17 @@ fn remove(path: PathBuf) {
 
 fn do_clear() -> i32 {
     remove(root().join("backend/target/release/recurrency_backend"));
-    remove(root().join("frontend/dist"));
+    remove(root().join("dioxus/dist"));
     remove(root().join("target/bin/android"));
     remove(root().join("target/bin/desktop"));
-    remove(root().join("frontend/target"));
+    remove(root().join("dioxus/target"));
     println!("Build artifacts cleared.");
     0
 }
 
 fn do_clear_app() -> i32 {
     remove(root().join("target/bin/recurrency"));
-    remove(root().join("frontend/dist"));
+    remove(root().join("dioxus/dist"));
     println!("API + web artifacts cleared.");
     0
 }
@@ -758,14 +758,14 @@ fn do_clear_api() -> i32 {
 }
 
 fn do_clear_web() -> i32 {
-    remove(root().join("frontend/dist"));
+    remove(root().join("dioxus/dist"));
     println!("Web artifacts cleared.");
     0
 }
 
 fn do_clear_android() -> i32 {
     remove(root().join("target/bin/android"));
-    remove(root().join("frontend/target/dx/recurrency_frontend/release/android"));
+    remove(root().join("dioxus/target/dx/recurrency_dioxus/release/android"));
     println!("Android build cleaned.");
     0
 }
@@ -830,7 +830,7 @@ mod desktop_artifact_tests {
             Some("recurrency-x64-setup.exe")
         );
         assert_eq!(
-            desktop_artifact_name("recurrency_frontend_0.48.0_x86_64.AppImage").as_deref(),
+            desktop_artifact_name("recurrency_dioxus_0.48.0_x86_64.AppImage").as_deref(),
             Some("recurrency-x86_64.AppImage")
         );
         assert_eq!(

@@ -1,84 +1,38 @@
 [package]
-name = "recurrency_frontend"
-version.workspace = true
-edition.workspace = true
-description = "Recurrency - Subscription tracker (Dioxus frontend)"
+name = "recurrency-nsh"
+version = "26.12.1"
+edition = "2024"
+publish = false
 
-[lib]
-name = "recurrency_frontend"
-crate-type = ["cdylib", "rlib"]
-path = "src/lib.rs"
+[workspace]
 
 [dependencies]
-dioxus = { version = "0.7.10", features = ["router"] }
-web-sys = { version = "0.3.107", optional = true, features = ["Window", "Document", "Element", "HtmlDialogElement", "HtmlElement", "MediaQueryList", "MediaQueryListEvent", "Storage", "Navigator"] }
-lucide-dioxus = { version = "3.63.0", default-features = false, features = [
-    "accessibility",
-    "account",
-    "arrows",
-    "buildings",
-    "charts",
-    "connectivity",
-    "development",
-    "devices",
-    "files",
-    "finance",
-    "food-beverage",
-    "gaming",
-    "home",
-    "mail",
-    "math",
-    "medical",
-    "multimedia",
-    "nature",
-    "navigation",
-    "notifications",
-    "people",
-    "photography",
-    "science",
-    "security",
-    "shopping",
-    "sustainability",
-    "text",
-    "time",
-    "transportation",
-    "travel",
-    "weather",
-] }
-serde.workspace = true
-serde_json.workspace = true
-base64 = "0.22"
-sha2 = "0.11"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
-chrono.workspace = true
+nsh-core = "0.7.2"
+nsh-base = { version = "0.7.2", default-features = false }
+env_logger = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
-rust_decimal.workspace = true
-uuid = { workspace = true, features = ["v4", "serde", "js"] }
-reqwest = { workspace = true, default-features = false, features = ["json", "rustls"] }
-log = "0.4.35"
-gloo-timers = { version = "0.4.0", features = ["futures"], optional = true }
+rust_decimal = { version = "1", features = ["serde"] }
+uuid = { version = "1", features = ["serde", "v4", "js"] }
+qrcode = { version = "0.14", default-features = false }
+base64 = "0.22"
+nsh-icon = "0.2.2"
+nsh-icon-lucide = "0.2.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
-[dev-dependencies]
-dioxus-ssr = "0.7.10"
-rust_decimal_macros = "1.40.0"
-serial_test = "4"
+[target.'cfg(target_os = "linux")'.dependencies]
+nsh-platform-linux = { version = "0.7.2", default-features = false, features = ["shader", "websocket", "updater", "svg", "net", "sound"] }
 
-[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))'.dependencies]
-rfd = { version = "0.17", default-features = false, optional = true }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"], optional = true }
-sherpa-onnx = { version = "2.0.1", default-features = false, optional = true }
-sysinfo = { version = "0.31.4", optional = true }
-futures-util = { version = "0.3", optional = true }
-cpal = { version = "0.18", optional = true }
+[target.'cfg(target_os = "macos")'.dependencies]
+nsh-platform-macos = { version = "0.7.2", default-features = false, features = ["shader", "websocket", "updater", "svg"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-ureq = { version = "3", default-features = false, features = ["json", "rustls", "gzip"] }
-dirs = "7.0.0"
-tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
+[target.'cfg(target_os = "windows")'.dependencies]
+nsh-platform-windows = { version = "0.7.2", default-features = false, features = ["shader", "websocket", "updater", "svg", "net"] }
 
-[features]
-default = ["web"]
-web = ["dioxus/web", "web-sys", "gloo-timers"]
-desktop = ["dioxus/desktop", "dep:rfd", "dep:image", "dep:sherpa-onnx", "dep:sysinfo", "dep:futures-util", "dep:cpal"]
-mobile = ["dioxus/mobile"]
-server = ["dioxus/server"]
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "CustomEvent", "console", "DataTransfer", "Document",  "DragEvent", "Element", "Event", "EventTarget", "File", "FileList", "FileReader", "HtmlAnchorElement", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Location", "NodeList", "PointerEvent", "PointerEventInit", "Storage", "Url", "Window"] }

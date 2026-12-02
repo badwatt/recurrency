@@ -94,7 +94,6 @@ pub fn ai_chat(auth: AuthSession) -> AnyElement {
     {
         let server = auth::stored_server();
         let token = auth.token.clone();
-        let configured = configured;
         spawn(async move {
             if let Ok(settings) = api::load_ai_settings(server, token).await {
                 configured.set(settings.enabled && settings.configured);

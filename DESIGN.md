@@ -66,7 +66,7 @@ The theme picker is available in two places:
 - **Settings → Appearance**: full grid, grouped into Dark and Light.
 - **Top-bar theme button**: compact popover for quick switching.
 
-Both use the catalogue in `frontend/src/theme/catalog.rs`; selecting a theme
+Both use the catalogue in `dioxus/src/theme/catalog.rs`; selecting a theme
 applies it immediately, saves it on this device and writes it to the server
 preferences. The shell polls the server theme on mount and every 60 seconds, so
 a change made on web appears on desktop/mobile and vice versa. Offline mode keeps
@@ -120,7 +120,7 @@ its own values in CSS):
 | Border | `#454759` | `#211E29` | `#DEDEDE` |
 
 Hex values are approximations of the HSL custom properties in
-`frontend/assets/styles/tailwind.src.css`. **The HSL variables are the source of
+`dioxus/assets/styles/tailwind.src.css`. **The HSL variables are the source of
 truth.** Components consume them through Tailwind (`bg-background`, `text-muted-foreground`,
 `border-border`, etc.), never through raw hex values.
 
@@ -197,7 +197,7 @@ Observed scale:
 | `text-5xl` | 48px | page header on desktop |
 | `text-6xl` | 60px | dashboard hero amount on desktop |
 
-Fonts are registered as Dioxus assets in `frontend/src/lib.rs`, not imported
+Fonts are registered as Dioxus assets in `dioxus/src/lib.rs`, not imported
 from a CDN. The loader waits for the critical faces before revealing the app.
 `font-display: block` avoids a late swap reflowing the interface after mount.
 
@@ -364,7 +364,7 @@ fixed right-aligned column with tabular numerals.
 ### Charts
 
 Reports use the shared SVG chart components in
-`frontend/src/components/chart.rs`:
+`dioxus/src/components/chart.rs`:
 
 - line chart for spending trends;
 - donut for category distribution;
@@ -497,25 +497,25 @@ except inside explicitly scrollable tab strips.
 
 | Concern | Source |
 | --- | --- |
-| Colour tokens, loader, privacy | `frontend/assets/styles/tailwind.src.css` |
-| Tailwind theme scale | `frontend/tailwind.config.js` |
-| Theme names/native colours | `frontend/src/theme/hooks.rs` |
-| Theme catalogue and labels | `frontend/src/theme/catalog.rs` |
-| Theme server sync | `frontend/src/layout/app_layout.rs`, `frontend/src/components/theme_picker.rs` |
+| Colour tokens, loader, privacy | `dioxus/assets/styles/tailwind.src.css` |
+| Tailwind theme scale | `dioxus/tailwind.config.js` |
+| Theme names/native colours | `dioxus/src/theme/hooks.rs` |
+| Theme catalogue and labels | `dioxus/src/theme/catalog.rs` |
+| Theme server sync | `dioxus/src/layout/app_layout.rs`, `dioxus/src/components/theme_picker.rs` |
 | Server preference payload | `backend/src/preferences/models.rs`, `backend/src/preferences/service.rs` |
-| Theme picker UI | `frontend/src/components/theme_picker.rs` |
-| Appearance settings card | `frontend/src/pages/settings_page/appearance_card.rs` |
-| Fonts and reveal sequence | `frontend/src/lib.rs` |
-| Desktop/mobile shell | `frontend/src/layout/app_layout.rs` |
-| Settings shell | `frontend/src/layout/settings_layout.rs` |
-| Shared page header | `frontend/src/components/page_header.rs` |
-| Shared dialog | `frontend/src/components/dialog.rs` |
-| Charts and palette | `frontend/src/components/chart.rs` |
-| Dashboard | `frontend/src/pages/dashboard.rs` |
-| Subscription cards | `frontend/src/pages/subscriptions_page/cards.rs` |
-| Reports | `frontend/src/pages/reports_page.rs` |
-| Calendar | `frontend/src/pages/calendar_page.rs` |
-| Auth | `frontend/src/auth/login.rs`, `register.rs`, `server_settings.rs` |
+| Theme picker UI | `dioxus/src/components/theme_picker.rs` |
+| Appearance settings card | `dioxus/src/pages/settings_page/appearance_card.rs` |
+| Fonts and reveal sequence | `dioxus/src/lib.rs` |
+| Desktop/mobile shell | `dioxus/src/layout/app_layout.rs` |
+| Settings shell | `dioxus/src/layout/settings_layout.rs` |
+| Shared page header | `dioxus/src/components/page_header.rs` |
+| Shared dialog | `dioxus/src/components/dialog.rs` |
+| Charts and palette | `dioxus/src/components/chart.rs` |
+| Dashboard | `dioxus/src/pages/dashboard.rs` |
+| Subscription cards | `dioxus/src/pages/subscriptions_page/cards.rs` |
+| Reports | `dioxus/src/pages/reports_page.rs` |
+| Calendar | `dioxus/src/pages/calendar_page.rs` |
+| Auth | `dioxus/src/auth/login.rs`, `register.rs`, `server_settings.rs` |
 | Current reference captures | `assets/dashboard.png`, `assets/subscriptions.png`, `assets/calendar.png`, `assets/reports.png` |
 
 ---

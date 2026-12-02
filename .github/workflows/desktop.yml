@@ -75,7 +75,7 @@ jobs:
       - name: Cache Cargo
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: frontend
+          workspaces: dioxus
           cache-on-failure: true
 
       - name: Refresh sherpa-onnx native libs
@@ -85,8 +85,8 @@ jobs:
         # libraries that are not present. Force the build script to fetch them.
         run: |
           cargo clean -p sherpa-onnx-sys || true
-          (cd frontend && cargo clean -p sherpa-onnx-sys) || true
-          rm -rf target/sherpa-onnx-prebuilt frontend/target/sherpa-onnx-prebuilt
+          (cd dioxus && cargo clean -p sherpa-onnx-sys) || true
+          rm -rf target/sherpa-onnx-prebuilt dioxus/target/sherpa-onnx-prebuilt
 
       - name: Build desktop bundle
         run: cargo build-desktop

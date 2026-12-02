@@ -81,6 +81,36 @@ jobs:
           cargo llvm-cov test --features integration-tests --lib --test integration_tests \
             --ignore-filename-regex '(^|/)main\.rs$' --fail-under-lines 85
 
+  # The Native Shell app: an independent workspace, so it gets its own job.
+  nsh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: frontend
+          cache-on-failure: true
+          cache-all-crates: true
+
+      - name: Clippy
+        # Warnings are reported, not fatal yet: the workspace has not been
+        # held to the -D warnings bar the Dioxus crate meets.
+        run: cd frontend && cargo clippy --lib
+
+      - name: Test
+        run: cd frontend && cargo test --lib
+
+      - name: WASM check
+        run: cd frontend && cargo check --lib --target wasm32-unknown-unknown
+
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -105,23 +135,23 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: dioxus/package-lock.json
 
       - name: Build Tailwind CSS
-        run: cd frontend && npm ci --silent && npm run build:css
+        run: cd dioxus && npm ci --silent && npm run build:css
 
       - name: Cache Cargo
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: frontend
+          workspaces: dioxus
           cache-on-failure: true
           cache-all-crates: true
 
       - name: Clippy
-        run: cd frontend && cargo clippy --lib --bins -- -D warnings -D clippy::unwrap_used -D clippy::expect_used
+        run: cd dioxus && cargo clippy --lib --bins -- -D warnings -D clippy::unwrap_used -D clippy::expect_used
 
       - name: Test
-        run: cd frontend && cargo test --lib
+        run: cd dioxus && cargo test --lib
 
       - name: Install coverage tooling
         uses: taiki-e/install-action@v2
@@ -131,8 +161,8 @@ jobs:
       - name: Coverage
         run: |
           rustup component add llvm-tools-preview
-          cd frontend
+          cd dioxus
           cargo llvm-cov test --lib --fail-under-lines 76
 
       - name: WASM check
-        run: cd frontend && cargo check --target wasm32-unknown-unknown --features web
+        run: cd dioxus && cargo check --target wasm32-unknown-unknown --features web

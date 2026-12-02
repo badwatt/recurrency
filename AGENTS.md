@@ -35,6 +35,10 @@ src/shared/                error.rs (AppError/AppResult) · config.rs (inyectada
 src/features/<feature>/    domain.rs · ports.rs (traits) · service.rs · adapters/ · tests/
 ```
 
+**Las dos interfaces**: `frontend/` es la app que se publica (Native Shell, Rust);
+`dioxus/` conserva la implementación anterior junto a ella hasta que haya
+paridad en todos los objetivos. El backend es uno y no sabe cuál le habla.
+
 ## 3. Reglas
 
 | ⛔ Nunca | ✅ En su lugar |

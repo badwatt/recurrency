@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/assets/icons/clock-1024.png" width="96" alt="Recurrency">
+  <img src="dioxus/assets/icons/clock-1024.png" width="96" alt="Recurrency">
 </p>
 
 <h1 align="center">Recurrency</h1>
@@ -266,7 +266,7 @@ backend/src/
 ├── reports/        trends, breakdowns and exports
 └── shared/         database, auth extractor, app state
 
-frontend/src/
+dioxus/src/
 ├── pages/          route pages
 ├── components/     reusable UI
 ├── api/            HTTP client
@@ -274,7 +274,18 @@ frontend/src/
 ├── layout/         app and settings shells
 ├── storage/        local/offline storage
 └── theme/          themes and palette tokens
+
+frontend/src/
+├── features/       one folder per screen (dashboard, money, calendar, …)
+├── components/     atoms, molecules and organisms, shared by every screen
+├── api.rs          HTTP client, cached per resource
+├── local.rs        device-local mode
+└── theme.rs        the theme catalogue and its tokens
 ```
+
+The interface that ships is the Native Shell one in `frontend/`;
+`dioxus/` keeps the previous Dioxus implementation beside it, still built and
+released, until every target is at parity.
 
 ### Tests
 

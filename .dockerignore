@@ -12,29 +12,29 @@
 Thumbs.db
 
 # Node
-frontend/node_modules
+dioxus/node_modules
 
 # Rust build outputs
 target
 backend/target
-frontend/target
+dioxus/target
 tools/target
 
 # Frontend build output (must be rebuilt inside the image)
-frontend/dist
+dioxus/dist
 backend/dist
 
 # Tauri
-frontend/src-tauri
+dioxus/src-tauri
 
 # Docker volumes
 postgres_data
 
 # Environment
 backend/.env
-frontend/.env
-frontend/.env.development
-frontend/.env.production
+dioxus/.env
+dioxus/.env.development
+dioxus/.env.production
 .envrc
 flake.nix
 flake.lock
