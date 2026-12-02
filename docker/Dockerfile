@@ -29,7 +29,8 @@ COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
 # The app is not compiled here, so its manifest is a stub: resolving the real
 # one would download the whole Native Shell stack for nothing.
-RUN mkdir -p frontend/src && printf '[package]\nname = "frontend"\nversion = "0.0.0"\nedition = "2021"\n' > frontend/Cargo.toml
+RUN mkdir -p frontend/src && printf '[package]\nname = "frontend"\nversion = "0.0.0"\nedition = "2021"\n' > frontend/Cargo.toml && \
+    echo 'pub fn App() {}' > frontend/src/lib.rs
 RUN mkdir -p dioxus/src && printf '[package]\nname = "recurrency-dioxus"\nversion = "0.0.0"\nedition = "2021"\n[lib]\npath = "src/lib.rs"\n' > dioxus/Cargo.toml && \
     echo 'pub fn launch() {}' > dioxus/src/lib.rs
 COPY frontend/dist/ ./frontend/dist/
