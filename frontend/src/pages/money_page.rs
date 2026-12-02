@@ -1,18 +1,25 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use lucide_dioxus::{Eye, EyeOff, Receipt, Repeat, Wallet};
+use lucide_dioxus::{Eye, EyeOff, Receipt, Repeat, Wallet, X};
 use rust_decimal::Decimal;
+use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::components::badge::{Badge, BadgeVariant};
+use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::card::Card;
+use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
 use crate::components::page_header::PageHeader;
 use crate::components::search_input::SearchInput;
+use crate::components::select_menu::{SelectMenu, SelectOption};
+use crate::state::accounts::ACCOUNTS;
+use crate::state::categories::CATEGORIES;
 use crate::state::debts::DEBTS;
 use crate::state::money_search::MONEY_SEARCH;
 use crate::state::subscriptions::SUBSCRIPTIONS;
 use crate::state::transactions::TRANSACTIONS;
+use crate::storage::provider::Storage;
 use crate::utils::dates::format_display_date;
 use crate::utils::format::format_currency;
 
@@ -101,11 +108,130 @@ fn items() -> Vec<MoneyItem> {
     items
 }
 
+/// Which picker the bulk bar has open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BulkField {
+    Account,
+    Category,
+}
+
+/// What a bulk press asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BulkAction {
+    Account,
+    Category,
+    Inactive,
+    Active,
+    Delete,
+}
+
+/// What the current filters show, as (id, kind).
+fn visible_kinds_for(kind: MoneyKind, needle: &str, inactive_only: bool) -> Vec<(Uuid, MoneyKind)> {
+    items()
+        .into_iter()
+        .filter(|item| kind.matches(item.kind))
+        .filter(|item| !inactive_only || !item.active)
+        .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(needle))
+        .map(|item| (item.id, item.kind))
+        .collect()
+}
+
+/// The selection as (id, kind), so each change knows which endpoint to call.
+fn chosen_items(selected: &HashSet<Uuid>, kinds: &[(Uuid, MoneyKind)]) -> Vec<(Uuid, MoneyKind)> {
+    kinds
+        .iter()
+        .filter(|(id, _)| selected.contains(id))
+        .copied()
+        .collect()
+}
+
+/// Runs one change over every selected item and reloads the three lists.
+async fn apply_to_selection(chosen: Vec<(Uuid, MoneyKind)>, field: BulkField, value: Uuid) {
+    for (id, kind) in chosen {
+        match kind {
+            MoneyKind::Subscription => {
+                let req = crate::models::subscription::UpdateSubscriptionRequest {
+                    account_id: (field == BulkField::Account).then_some(value),
+                    category_id: (field == BulkField::Category).then_some(value),
+                    ..Default::default()
+                };
+                let _ = Storage::update_subscription(&id, &req).await;
+            }
+            MoneyKind::OneOff => {
+                let req = crate::models::transaction::UpdateTransactionRequest {
+                    account_id: (field == BulkField::Account).then_some(value),
+                    category_id: (field == BulkField::Category).then_some(value),
+                    ..Default::default()
+                };
+                let _ = Storage::update_transaction(&id, &req).await;
+            }
+            MoneyKind::Debt | MoneyKind::All => {
+                let req = crate::models::debt::UpdateDebtRequest {
+                    account_id: (field == BulkField::Account).then_some(value),
+                    category_id: (field == BulkField::Category).then_some(value),
+                    ..Default::default()
+                };
+                let _ = Storage::update_debt(&id, &req).await;
+            }
+        }
+    }
+    reload_money().await;
+}
+
+/// Only a subscription carries a stopped flag; debts stop when nothing is owed.
+async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) {
+    for (id, kind) in chosen {
+        if kind == MoneyKind::Subscription {
+            let req = crate::models::subscription::UpdateSubscriptionRequest {
+                is_active: Some(active),
+                ..Default::default()
+            };
+            let _ = Storage::update_subscription(&id, &req).await;
+        }
+    }
+    reload_money().await;
+}
+
+async fn delete_selection(chosen: Vec<(Uuid, MoneyKind)>) {
+    for (id, kind) in chosen {
+        match kind {
+            MoneyKind::Subscription => {
+                let _ = Storage::delete_subscription(&id).await;
+            }
+            MoneyKind::OneOff => {
+                let _ = Storage::delete_transaction(&id).await;
+            }
+            MoneyKind::Debt | MoneyKind::All => {
+                let _ = Storage::delete_debt(&id).await;
+            }
+        }
+    }
+    reload_money().await;
+}
+
+async fn reload_money() {
+    if let Ok(data) = Storage::list_subscriptions().await {
+        SUBSCRIPTIONS.write().set_data(data);
+    }
+    if let Ok(data) = Storage::list_transactions().await {
+        TRANSACTIONS.write().set_data(data);
+    }
+    if let Ok(data) = Storage::list_debts().await {
+        DEBTS.write().set_data(data);
+    }
+}
+
 #[component]
 pub fn MoneyPage() -> Element {
     let mut filter = use_signal(|| MoneyKind::All);
 
     let mut inactive_only = use_signal(|| false);
+    let mut selecting = use_signal(|| false);
+    let mut selected = use_signal(HashSet::<Uuid>::new);
+    let mut bulk_field = use_signal(|| None::<BulkField>);
+    let mut bulk_value = use_signal(String::new);
+    let mut confirm_delete = use_signal(|| false);
+    let mut busy = use_signal(|| false);
     let needle = MONEY_SEARCH().trim().to_lowercase();
     let kind = filter();
     let all = items();
@@ -128,6 +254,13 @@ pub fn MoneyPage() -> Element {
         .filter(|item| !inactive_only() || !item.active)
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
+
+    // One copy of the needle per handler that needs it.
+    let needle_inactive = needle.clone();
+    let needle_active = needle.clone();
+    let needle_all = needle.clone();
+    let needle_dialog = needle.clone();
+    let needle_delete = needle.clone();
 
     rsx! {
         div { class: "space-y-6",
@@ -179,6 +312,103 @@ pub fn MoneyPage() -> Element {
                         Eye { size: 16 }
                     }
                 }
+                Button {
+                    variant: if selecting() { ButtonVariant::Primary } else { ButtonVariant::Ghost },
+                    size: ButtonSize::Sm,
+                    onclick: move |_| {
+                        selecting.toggle();
+                        if !selecting() {
+                            selected.write().clear();
+                        }
+                    },
+                    if selecting() { "Done" } else { "Select" }
+                }
+            }
+
+            if selecting() {
+                div {
+                    class: "sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-[14px] border border-primary/40 bg-card/95 px-3 py-2 shadow-lg backdrop-blur",
+                    role: "status",
+                    aria_live: "polite",
+                    span { class: "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums",
+                        {selected().len().to_string()}
+                    }
+                    button {
+                        r#type: "button",
+                        disabled: busy(),
+                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                        onclick: move |_| bulk_field.set(Some(BulkField::Account)),
+                        "Account"
+                    }
+                    button {
+                        r#type: "button",
+                        disabled: busy(),
+                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                        onclick: move |_| bulk_field.set(Some(BulkField::Category)),
+                        "Category"
+                    }
+                    button {
+                        r#type: "button",
+                        disabled: busy(),
+                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                        onclick: move |_| {
+                            let chosen = chosen_items(&selected(), &visible_kinds_for(filter(), &needle_inactive, inactive_only()));
+                            busy.set(true);
+                            spawn(async move {
+                                set_active_for_selection(chosen, false).await;
+                                busy.set(false);
+                            });
+                        },
+                        "Inactive"
+                    }
+                    button {
+                        r#type: "button",
+                        disabled: busy(),
+                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                        onclick: move |_| {
+                            let chosen = chosen_items(&selected(), &visible_kinds_for(filter(), &needle_active, inactive_only()));
+                            busy.set(true);
+                            spawn(async move {
+                                set_active_for_selection(chosen, true).await;
+                                busy.set(false);
+                            });
+                        },
+                        "Active"
+                    }
+                    button {
+                        r#type: "button",
+                        disabled: busy(),
+                        class: "inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-50",
+                        onclick: move |_| confirm_delete.set(true),
+                        "Delete"
+                    }
+                    button {
+                        r#type: "button",
+                        class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+                        onclick: move |_| {
+                            let ids: Vec<Uuid> = visible_kinds_for(filter(), &needle_dialog, inactive_only())
+                                .into_iter()
+                                .map(|(id, _)| id)
+                                .collect();
+                            let mut chosen = selected.write();
+                            if chosen.len() == ids.len() {
+                                chosen.clear();
+                            } else {
+                                chosen.clear();
+                                chosen.extend(ids);
+                            }
+                        },
+                        "Select all"
+                    }
+                    IconButton {
+                        label: "Clear selection".to_string(),
+                        variant: ButtonVariant::Ghost,
+                        size: ButtonSize::Icon,
+                        class: "ml-auto text-muted-foreground".to_string(),
+                        onclick: move |_| selected.write().clear(),
+                        X { size: 14 }
+                    }
+                }
             }
 
             if visible.is_empty() {
@@ -189,33 +419,150 @@ pub fn MoneyPage() -> Element {
             } else {
                 div { class: "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
                     for item in visible {
-                        Card { key: "{item.id}", class: "flex flex-col gap-3 p-5",
-                            div { class: "flex items-start justify-between gap-3",
-                                div { class: "flex items-center gap-2",
-                                    span { class: "text-muted-foreground",
-                                        match item.kind {
-                                            MoneyKind::Subscription => rsx! { Repeat { size: 16 } },
-                                            MoneyKind::Debt => rsx! { Wallet { size: 16 } },
-                                            _ => rsx! { Receipt { size: 16 } },
+                        Card {
+                            key: "{item.id}",
+                            class: if selected().contains(&item.id) {
+                                "p-5 ring-1 ring-primary/50"
+                            } else {
+                                "p-5"
+                            },
+                            div {
+                                class: if selecting() { "flex cursor-pointer flex-col gap-3" } else { "flex flex-col gap-3" },
+                                onclick: {
+                                    let id = item.id;
+                                    move |_| {
+                                        if !selecting() {
+                                            return;
+                                        }
+                                        let mut chosen = selected.write();
+                                        if !chosen.remove(&id) {
+                                            chosen.insert(id);
                                         }
                                     }
-                                    h2 { class: "truncate font-semibold", "{item.name}" }
+                                },
+                                div { class: "flex items-start justify-between gap-3",
+                                    div { class: "flex items-center gap-2",
+                                        span { class: "text-muted-foreground",
+                                            match item.kind {
+                                                MoneyKind::Subscription => rsx! { Repeat { size: 16 } },
+                                                MoneyKind::Debt => rsx! { Wallet { size: 16 } },
+                                                _ => rsx! { Receipt { size: 16 } },
+                                            }
+                                        }
+                                        h2 { class: "truncate font-semibold", "{item.name}" }
+                                    }
+                                    Badge {
+                                        variant: if item.active { BadgeVariant::Secondary } else { BadgeVariant::Muted },
+                                        {if item.active { item.kind.label() } else { "Inactive" }}
+                                    }
                                 }
-                                Badge {
-                                    variant: if item.active { BadgeVariant::Secondary } else { BadgeVariant::Muted },
-                                    {if item.active { item.kind.label() } else { "Inactive" }}
-                                }
-                            }
-                            div { class: "flex items-baseline justify-between gap-2",
-                                span { class: "text-xl font-bold tracking-tight",
-                                    {format_currency(item.amount, &item.currency)}
-                                }
-                                span { class: "text-xs text-muted-foreground",
-                                    {format_display_date(&item.date)}
+                                div { class: "flex items-baseline justify-between gap-2",
+                                    span { class: "text-xl font-bold tracking-tight",
+                                        {format_currency(item.amount, &item.currency)}
+                                    }
+                                    span { class: "text-xs text-muted-foreground",
+                                        {format_display_date(&item.date)}
+                                    }
                                 }
                             }
                         }
                     }
+                }
+            }
+
+            Dialog {
+                open: bulk_field().is_some(),
+                on_close: move |_| {
+                    bulk_field.set(None);
+                    bulk_value.set(String::new());
+                },
+                title: match bulk_field() {
+                    Some(BulkField::Account) => "Set account",
+                    Some(BulkField::Category) => "Set category",
+                    None => "Choose",
+                }
+                .to_string(),
+                SelectMenu {
+                    value: bulk_value(),
+                    options: match bulk_field() {
+                        Some(BulkField::Account) => ACCOUNTS()
+                            .accounts
+                            .iter()
+                            .map(|account| SelectOption::new(account.id.to_string(), account.name.clone()))
+                            .collect::<Vec<_>>(),
+                        _ => CATEGORIES()
+                            .categories
+                            .iter()
+                            .filter(|category| !category.is_system)
+                            .map(|category| {
+                                SelectOption::new(category.id.to_string(), category.name.clone())
+                            })
+                            .collect::<Vec<_>>(),
+                    },
+                    on_change: move |value: String| {
+                        let Ok(id) = Uuid::parse_str(&value) else {
+                            return;
+                        };
+                        let Some(field) = bulk_field() else {
+                            return;
+                        };
+                        let chosen = chosen_items(
+                            &selected(),
+                            &visible_kinds_for(filter(), &needle_delete, inactive_only()),
+                        );
+                        if chosen.is_empty() {
+                            return;
+                        }
+                        busy.set(true);
+                        spawn(async move {
+                            apply_to_selection(chosen, field, id).await;
+                            busy.set(false);
+                            bulk_field.set(None);
+                            bulk_value.set(String::new());
+                            selected.write().clear();
+                        });
+                    },
+                    searchable: true,
+                    placeholder: "Choose…",
+                    class: "w-full",
+                }
+            }
+
+            Dialog {
+                open: confirm_delete(),
+                on_close: move |_| confirm_delete.set(false),
+                title: "Delete the selection",
+                footer: Some(rsx! {
+                    div { class: "flex justify-end gap-2",
+                        Button {
+                            variant: ButtonVariant::Outline,
+                            size: ButtonSize::Sm,
+                            onclick: move |_| confirm_delete.set(false),
+                            "Cancel"
+                        }
+                        Button {
+                            variant: ButtonVariant::Destructive,
+                            size: ButtonSize::Sm,
+                            disabled: busy(),
+                            onclick: move |_| {
+                                let chosen = chosen_items(
+                                    &selected(),
+                                    &visible_kinds_for(filter(), &needle_all, inactive_only()),
+                                );
+                                busy.set(true);
+                                confirm_delete.set(false);
+                                spawn(async move {
+                                    delete_selection(chosen).await;
+                                    busy.set(false);
+                                    selected.write().clear();
+                                });
+                            },
+                            "Delete"
+                        }
+                    }
+                }),
+                p { class: "text-sm text-muted-foreground",
+                    "This removes the selected items and cannot be undone."
                 }
             }
         }
