@@ -10,6 +10,7 @@ use crate::components::empty_state::EmptyState;
 use crate::components::page_header::PageHeader;
 use crate::components::search_input::SearchInput;
 use crate::state::debts::DEBTS;
+use crate::state::money_search::MONEY_SEARCH;
 use crate::state::subscriptions::SUBSCRIPTIONS;
 use crate::state::transactions::TRANSACTIONS;
 use crate::utils::dates::format_display_date;
@@ -103,10 +104,9 @@ fn items() -> Vec<MoneyItem> {
 #[component]
 pub fn MoneyPage() -> Element {
     let mut filter = use_signal(|| MoneyKind::All);
-    let mut query = use_signal(String::new);
 
     let mut inactive_only = use_signal(|| false);
-    let needle = query().trim().to_lowercase();
+    let needle = MONEY_SEARCH().trim().to_lowercase();
     let kind = filter();
     let all = items();
     let counts = [MoneyKind::Subscription, MoneyKind::Debt, MoneyKind::OneOff].map(|wanted| {
@@ -136,8 +136,8 @@ pub fn MoneyPage() -> Element {
                 subtitle: "Subscriptions, debts and one-off payments, in one place".to_string(),
                 actions: rsx! {
                     SearchInput {
-                        value: query(),
-                        on_input: move |value: String| query.set(value),
+                        value: MONEY_SEARCH(),
+                        on_input: move |value: String| *MONEY_SEARCH.write() = value,
                         placeholder: "Search".to_string(),
                         aria_label: "Search money".to_string(),
                         class: "w-full sm:w-64",

@@ -5,6 +5,7 @@ pub mod auth;
 pub mod categories;
 pub mod create_intent;
 pub mod debts;
+pub mod money_search;
 pub mod notifications;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod persistence;

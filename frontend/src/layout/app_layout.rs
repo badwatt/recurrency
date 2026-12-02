@@ -1,5 +1,6 @@
 #![allow(clippy::suspicious_else_formatting)]
 use crate::components::ai_chat::{AI_CHAT_OPEN, AiChat};
+use crate::components::button::{ButtonSize, ButtonVariant, IconButton};
 use crate::components::privacy_toggle::PrivacyToggle;
 use crate::components::theme_picker::ThemeMenu;
 use crate::components::toast::{TOAST, ToastContainer};
@@ -12,6 +13,7 @@ use crate::theme::hooks::apply_theme_class;
 use crate::utils::scroll::scroll_to_top;
 #[cfg(all(target_os = "linux", feature = "desktop"))]
 use dioxus::desktop::use_muda_event_handler;
+use lucide_dioxus::Search;
 
 // Branded app loader (auth init, pre-WASM)
 #[allow(non_snake_case)]
@@ -29,6 +31,7 @@ pub fn AppLoader() -> Element {
 }
 use crate::state::auth::AUTH;
 use crate::state::create_intent::{CREATE_INTENT, CreateIntent};
+use crate::state::money_search::MONEY_SEARCH;
 use dioxus::prelude::*;
 
 /// Icon enum for nav and theme icons.
@@ -227,7 +230,34 @@ pub fn AppLayout() -> Element {
         let _ = dioxus::document::eval(js);
     });
 
+    // `/` and Ctrl/Cmd+K put the cursor in the bar's search.
+    use_effect(move || {
+        let js = r#"
+        (function() {
+            if (window.__recurrency_search_key) return;
+            window.__recurrency_search_key = true;
+            document.addEventListener('keydown', function(event) {
+                var field = document.getElementById('money-search');
+                if (!field) return;
+                var typing = document.activeElement && (
+                    document.activeElement.tagName === 'INPUT' ||
+                    document.activeElement.tagName === 'TEXTAREA' ||
+                    document.activeElement.isContentEditable
+                );
+                if (typing) return;
+                var isSlash = event.key === '/';
+                var isK = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
+                if (!isSlash && !isK) return;
+                event.preventDefault();
+                field.focus();
+            });
+        })()
+        "#;
+        let _ = dioxus::document::eval(js);
+    });
+
     let nav = navigator();
+    let money_search = MONEY_SEARCH();
     let fab_open = use_signal(|| false);
     let mut theme_menu_open = use_signal(|| false);
     let in_settings = matches!(
@@ -307,6 +337,52 @@ pub fn AppLayout() -> Element {
                             }
                         }
                     }
+                    // Search: the field sits between the nav and the actions.
+                    div { class: "hidden min-w-0 flex-1 justify-center md:flex",
+                        div { class: "relative w-[248px]",
+                            span { class: "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground",
+                                svg {
+                                    view_box: "0 0 24 24",
+                                    width: "14",
+                                    height: "14",
+                                    fill: "none",
+                                    stroke: "currentColor",
+                                    stroke_width: "2",
+                                    stroke_linecap: "round",
+                                    path { d: "M21 21l-4.3-4.3" }
+                                    circle { cx: "11", cy: "11", r: "7" }
+                                }
+                            }
+                            input {
+                                id: crate::state::money_search::MONEY_SEARCH_ID,
+                                r#type: "text",
+                                aria_label: "Search money",
+                                placeholder: "Search",
+                                autocomplete: "off",
+                                spellcheck: "false",
+                                value: "{money_search}",
+                                class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
+                                oninput: move |event| {
+                                    *MONEY_SEARCH.write() = event.value();
+                                    if !matches!(current_route, crate::Route::Money {}) {
+                                        nav.push(crate::Route::Money {});
+                                    }
+                                },
+                            }
+                        }
+                    }
+                    // On a phone the magnifier opens Money, which shows the field.
+                    IconButton {
+                        label: "Search".to_string(),
+                        variant: ButtonVariant::Outline,
+                        size: ButtonSize::Icon,
+                        class: "md:hidden".to_string(),
+                        onclick: move |_| {
+                            nav.push(crate::Route::Money {});
+                        },
+                        Search { size: 16 }
+                    }
+
                     // Right: AI + privacy + theme + profile and settings
                     div { class: "flex items-center gap-1",
                         AiTopButton {}
