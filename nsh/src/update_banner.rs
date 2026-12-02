@@ -14,10 +14,16 @@ fn preferred_asset<'a>(release: &'a crate::api::Release) -> Option<&'a crate::ap
     } else {
         [".appimage", ".deb", ".tar.gz"].as_slice()
     };
-    release.assets.iter().find(|asset| {
-        let name = asset.name.to_ascii_lowercase();
-        suffix.iter().any(|suffix| name.ends_with(suffix))
-    })
+    let matching = |native_only: bool| {
+        release.assets.iter().find(|asset| {
+            let name = asset.name.to_ascii_lowercase();
+            (!native_only || name.contains("native"))
+                && suffix.iter().any(|suffix| name.ends_with(suffix))
+        })
+    };
+    // The Native Shell build is named for it; the older app's asset is the
+    // fallback, so an update never lands on the wrong one.
+    matching(true).or_else(|| matching(false))
 }
 
 const SHOW_UPDATES_KEY: &str = "recurrency.show-updates";
@@ -250,6 +256,32 @@ mod tests {
 #[cfg(test)]
 mod preference_tests {
     use super::*;
+
+    #[test]
+    fn the_native_asset_wins_over_the_older_app() {
+        let release = crate::api::Release {
+            tag_name: "v26.12.0".to_string(),
+            html_url: String::new(),
+            body: String::new(),
+            assets: vec![
+                crate::api::ReleaseAsset {
+                    name: "recurrency-aarch64.apk".to_string(),
+                    browser_download_url: "old".to_string(),
+                },
+                crate::api::ReleaseAsset {
+                    name: "recurrency-native-26.12.0-aarch64.apk".to_string(),
+                    browser_download_url: "new".to_string(),
+                },
+            ],
+        };
+        let chosen = preferred_asset(&release);
+        if cfg!(target_os = "android") {
+            assert_eq!(
+                chosen.map(|asset| asset.browser_download_url.as_str()),
+                Some("new")
+            );
+        }
+    }
 
     #[test]
     fn newer_versions_are_detected_and_prereleases_do_not_regress() {

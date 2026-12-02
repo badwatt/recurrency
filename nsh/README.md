@@ -45,6 +45,20 @@ nsh package nsh --target web --out target/nsh-web \
 The `--icon` is what gives the web build its favicon and the manifest icons: 
 without it the browser asks for `/favicon.ico` and gets a 404.
 
+## Releases
+
+A release is cut by the version in `Cargo.toml` (CalVer `YY.MM.PATCH`). The
+`Release` workflow attaches, beside the older app's artifacts:
+
+- `recurrency-native-<version>-web.zip` — the static site from
+  `nsh package --target web`.
+- `recurrency-native-<version>-aarch64.apk` — the signed Android build from
+  `nix develop .#nsh-android -c nsh package --target android`, its `--build`
+  derived from the version (`26.12.0` → `261200`).
+
+The update banner prefers an asset whose name contains `native`, so it never
+offers the older app's APK by mistake.
+
 The web package is a static site; under a Content-Security-Policy it needs
 `script-src 'self' 'wasm-unsafe-eval'` and `img-src 'self' blob: data:`.
 
