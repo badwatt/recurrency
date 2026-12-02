@@ -36,6 +36,7 @@ use recurrency_backend::notifications::scheduler;
 use recurrency_backend::notifications::settings::{
     NotificationSettingsServiceTrait, SqlxNotificationSettingsService,
 };
+use recurrency_backend::one_off_payments::service::OneOffPaymentService;
 use recurrency_backend::preferences::models::UpdatePreferencesRequest;
 use recurrency_backend::preferences::service::SqlxPreferencesService;
 use recurrency_backend::reports::service::ReportService;
@@ -45,7 +46,6 @@ use recurrency_backend::subscriptions::models::{
     CreateSubscriptionRequest, UpdateSubscriptionRequest,
 };
 use recurrency_backend::subscriptions::service::SubscriptionService;
-use recurrency_backend::transactions::service::TransactionService;
 
 // ── Test Fixtures ─────────────────────────────────────────────────────────────
 
@@ -102,9 +102,9 @@ async fn create_subscription(
         account_id: Uuid::nil(),
         category_id: None,
         notes: None,
-        logo_url: None,
-
+        first_payment: None,
         kind: "subscription".to_string(),
+        logo_url: None,
     };
     SubscriptionService::create(pool, user_id, req)
         .await
@@ -133,9 +133,9 @@ async fn create_subscription_with_date(
         account_id: Uuid::nil(),
         category_id: None,
         notes: None,
-        logo_url: None,
-
+        first_payment: None,
         kind: "subscription".to_string(),
+        logo_url: None,
     };
     SubscriptionService::create(pool, user_id, req)
         .await
@@ -355,9 +355,9 @@ async fn cross_tenant_subscription_account_category_rejected(pool: PgPool) {
             account_id: account_b.id,
             category_id: Some(category_b.id),
             notes: None,
-            logo_url: None,
-
+            first_payment: None,
             kind: "subscription".to_string(),
+            logo_url: None,
         },
     )
     .await;
@@ -623,6 +623,8 @@ async fn subscription_update_name(pool: PgPool) {
         logo_url: None,
 
         kind: None,
+
+        ..Default::default()
     };
     let updated = SubscriptionService::update(&pool, user_id, sub.id, req)
         .await
@@ -654,6 +656,8 @@ async fn subscription_update_deactivate(pool: PgPool) {
         logo_url: None,
 
         kind: None,
+
+        ..Default::default()
     };
     let updated = SubscriptionService::update(&pool, user_id, sub.id, req)
         .await
@@ -728,6 +732,8 @@ async fn subscription_get_upcoming_excludes_inactive(pool: PgPool) {
         logo_url: None,
 
         kind: None,
+
+        ..Default::default()
     };
     SubscriptionService::update(&pool, user_id, inactive.id, req)
         .await
@@ -758,9 +764,9 @@ async fn subscription_schedule_and_end_date(pool: PgPool) {
         account_id: Uuid::nil(),
         category_id: None,
         notes: None,
-        logo_url: None,
-
+        first_payment: None,
         kind: "subscription".to_string(),
+        logo_url: None,
     };
     let sub = SubscriptionService::create(&pool, user_id, req)
         .await
@@ -855,9 +861,9 @@ async fn subscription_update_start_recalculates_next_billing(pool: PgPool) {
         account_id: Uuid::nil(),
         category_id: None,
         notes: None,
-        logo_url: None,
-
+        first_payment: None,
         kind: "subscription".to_string(),
+        logo_url: None,
     };
     let sub = SubscriptionService::create(&pool, user_id, req)
         .await
@@ -1127,9 +1133,9 @@ async fn account_delete_reassigns_subscriptions_to_default(pool: PgPool) {
             account_id: extra.id,
             category_id: None,
             notes: None,
-            logo_url: None,
-
+            first_payment: None,
             kind: "subscription".to_string(),
+            logo_url: None,
         },
     )
     .await
@@ -1163,6 +1169,9 @@ async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
             start_date: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
+            recurrence: None,
         },
     )
     .await
@@ -1197,6 +1206,9 @@ async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
             start_date: Some(NaiveDate::from_ymd_opt(2020, 1, 1).unwrap()),
             notes: None,
             logo_url: None,
+
+            first_payment: None,
+            recurrence: None,
         },
     )
     .await
@@ -1232,6 +1244,9 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
             start_date: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
+            recurrence: None,
         },
     )
     .await
@@ -1268,7 +1283,7 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
     );
     // The one-off payment it produced goes with it.
     assert!(
-        TransactionService::get_all(&pool, user_id)
+        OneOffPaymentService::get_all(&pool, user_id)
             .await
             .unwrap()
             .is_empty()
@@ -1293,6 +1308,9 @@ async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
             start_date: None,
             notes: None,
             logo_url: None,
+
+            first_payment: None,
+            recurrence: None,
         },
     )
     .await
@@ -1309,10 +1327,10 @@ async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
     )
     .await
     .unwrap();
-    let transactions = TransactionService::get_all(&pool, user_id).await.unwrap();
-    assert_eq!(transactions.len(), 1);
+    let one_off_payments = OneOffPaymentService::get_all(&pool, user_id).await.unwrap();
+    assert_eq!(one_off_payments.len(), 1);
 
-    TransactionService::delete(&pool, user_id, transactions[0].id)
+    OneOffPaymentService::delete(&pool, user_id, one_off_payments[0].id)
         .await
         .unwrap();
 
@@ -2001,6 +2019,9 @@ async fn debt_handlers_cover_the_full_api(pool: PgPool) {
         start_date: Some(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
         notes: None,
         logo_url: None,
+
+        first_payment: None,
+        recurrence: None,
     };
     let (status, Json(created)) = handlers::create(
         State(state.clone()),
@@ -2592,8 +2613,8 @@ async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
             .fetch_one(&pool)
             .await
             .unwrap();
-    let transactions: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM transactions WHERE user_id = $1")
+    let one_off_payments: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM one_off_payments WHERE user_id = $1")
             .bind(demo_id)
             .fetch_one(&pool)
             .await
@@ -2609,7 +2630,7 @@ async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(subscriptions, 5);
-    assert!(transactions > 0);
+    assert!(one_off_payments > 0);
     assert_eq!(accounts, 1);
     assert_eq!(categories, 1);
 
@@ -2640,6 +2661,9 @@ async fn debt_service_rejects_invalid_requests_and_missing_records(pool: PgPool)
         start_date: None,
         notes: None,
         logo_url: None,
+
+        first_payment: None,
+        recurrence: None,
     };
 
     let mut invalid = base.clone();
@@ -2833,24 +2857,24 @@ async fn category_handlers_cover_crud_and_defaults(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
-    use recurrency_backend::shared::OptionalQuery;
-    use recurrency_backend::transactions::{
-        handlers::DateRangeQuery, models::UpdateTransactionRequest,
+async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
+    use recurrency_backend::one_off_payments::{
+        handlers::DateRangeQuery, models::UpdateOneOffPaymentRequest,
     };
+    use recurrency_backend::shared::OptionalQuery;
 
     let (_, token) = create_test_user(&pool).await;
     let state = AppState::new(pool);
     let headers = auth_headers(&token);
     let date = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap();
 
-    let (status, Json(created)) = recurrency_backend::transactions::handlers::create(
+    let (status, Json(created)) = recurrency_backend::one_off_payments::handlers::create(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
         Json(
-            recurrency_backend::transactions::models::CreateTransactionRequest {
-                name: "Handler transaction".into(),
+            recurrency_backend::one_off_payments::models::CreateOneOffPaymentRequest {
+                name: "Handler one_off_payment".into(),
                 amount: Decimal::from(5),
                 currency: "EUR".into(),
                 date,
@@ -2865,7 +2889,7 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(status, axum::http::StatusCode::CREATED);
 
-    let Json(listed) = recurrency_backend::transactions::handlers::list(
+    let Json(listed) = recurrency_backend::one_off_payments::handlers::list(
         State(state.clone()),
         OptionalQuery(None),
         headers.clone(),
@@ -2874,7 +2898,7 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(listed.len(), 1);
 
-    let Json(found) = recurrency_backend::transactions::handlers::get(
+    let Json(found) = recurrency_backend::one_off_payments::handlers::get(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -2884,13 +2908,13 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(found.id, created.id);
 
-    let Json(updated) = recurrency_backend::transactions::handlers::update(
+    let Json(updated) = recurrency_backend::one_off_payments::handlers::update(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
         headers.clone(),
-        Json(UpdateTransactionRequest {
-            name: Some("Updated transaction".into()),
+        Json(UpdateOneOffPaymentRequest {
+            name: Some("Updated one_off_payment".into()),
             amount: None,
             currency: None,
             date: None,
@@ -2902,9 +2926,9 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
     )
     .await
     .unwrap();
-    assert_eq!(updated.name, "Updated transaction");
+    assert_eq!(updated.name, "Updated one_off_payment");
 
-    let Json(in_range) = recurrency_backend::transactions::handlers::by_date_range(
+    let Json(in_range) = recurrency_backend::one_off_payments::handlers::by_date_range(
         State(state.clone()),
         OptionalQuery(Some(DateRangeQuery {
             token: None,
@@ -2917,7 +2941,7 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(in_range.len(), 1);
 
-    let status = recurrency_backend::transactions::handlers::delete(
+    let status = recurrency_backend::one_off_payments::handlers::delete(
         State(state.clone()),
         OptionalQuery(None),
         axum::extract::Path(created.id),
@@ -2927,7 +2951,7 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert_eq!(status, axum::http::StatusCode::NO_CONTENT);
     assert!(
-        recurrency_backend::transactions::handlers::get(
+        recurrency_backend::one_off_payments::handlers::get(
             State(state.clone()),
             OptionalQuery(None),
             axum::extract::Path(created.id),
@@ -2937,7 +2961,7 @@ async fn transaction_handlers_cover_crud_and_date_range(pool: PgPool) {
         .is_err()
     );
     assert!(
-        recurrency_backend::transactions::handlers::list(
+        recurrency_backend::one_off_payments::handlers::list(
             State(state),
             OptionalQuery(None),
             HeaderMap::new(),
@@ -2977,9 +3001,9 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
             account_id: Uuid::nil(),
             category_id: None,
             notes: None,
-            logo_url: None,
-
+            first_payment: None,
             kind: "subscription".to_string(),
+            logo_url: None,
         }),
     )
     .await
@@ -3029,6 +3053,8 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
             logo_url: None,
 
             kind: None,
+
+            ..Default::default()
         }),
     )
     .await
@@ -3445,9 +3471,9 @@ async fn subscription_service_rejects_invalid_or_missing_records(pool: PgPool) {
         account_id: Uuid::nil(),
         category_id: None,
         notes: None,
-        logo_url: None,
-
+        first_payment: None,
         kind: "subscription".to_string(),
+        logo_url: None,
     };
     let mut invalid = base.clone();
     invalid.amount = Decimal::from(1);

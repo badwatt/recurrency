@@ -191,13 +191,13 @@ mod subscription_model_tests {
 }
 
 #[cfg(test)]
-mod transaction_model_tests {
-    use recurrency_backend::transactions::models::CreateTransactionRequest;
+mod one_off_payment_model_tests {
+    use recurrency_backend::one_off_payments::models::CreateOneOffPaymentRequest;
 
     #[test]
     fn create_transaction_request_full() {
         let json = r#"{"name":"Coffee","amount":"4.50","currency":"USD","date":"2024-06-15"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "Coffee");
         assert_eq!(req.amount.to_string(), "4.50");
         assert_eq!(req.date.to_string(), "2024-06-15");
@@ -206,7 +206,7 @@ mod transaction_model_tests {
     #[test]
     fn create_transaction_request_minimal() {
         let json = r#"{"name":"Snack","amount":"2.00","currency":"USD","date":"2024-06-01"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "Snack");
         assert!(req.notes.is_none());
     }
@@ -214,14 +214,14 @@ mod transaction_model_tests {
     #[test]
     fn create_transaction_request_with_notes() {
         let json = r#"{"name":"Lunch","amount":"15.00","currency":"USD","date":"2024-06-15","notes":"Business meeting"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.notes.is_some());
     }
 
     #[test]
     fn create_transaction_request_with_logo() {
         let json = r#"{"name":"Store","amount":"50.00","currency":"USD","date":"2024-06-15","logo_url":"https://store.com/logo.png"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert!(req.logo_url.is_some());
     }
 
@@ -233,7 +233,7 @@ mod transaction_model_tests {
                 r#"{{"name":"Test","amount":"10.00","currency":"{}","date":"2024-01-01"}}"#,
                 currency
             );
-            let req: CreateTransactionRequest = serde_json::from_str(&json).unwrap();
+            let req: CreateOneOffPaymentRequest = serde_json::from_str(&json).unwrap();
             assert_eq!(req.currency, currency);
         }
     }
@@ -241,7 +241,7 @@ mod transaction_model_tests {
     #[test]
     fn create_transaction_name_unicode() {
         let json = r#"{"name":"コーヒー","amount":"500","currency":"JPY","date":"2024-01-01"}"#;
-        let req: CreateTransactionRequest = serde_json::from_str(json).unwrap();
+        let req: CreateOneOffPaymentRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "コーヒー");
     }
 }
@@ -327,10 +327,10 @@ mod report_model_tests {
             year: 2024,
             month: 6,
             subscriptions_total: Decimal::new(50000, 2),
-            transactions_total: Decimal::new(20000, 2),
+            one_off_payments_total: Decimal::new(20000, 2),
             overall_total: Decimal::new(70000, 2),
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         let json = serde_json::to_string(&summary).unwrap();
         assert!(json.contains("2024"));
@@ -344,10 +344,10 @@ mod report_model_tests {
             year: 2024,
             month: 1,
             subscriptions_total: Decimal::ZERO,
-            transactions_total: Decimal::ZERO,
+            one_off_payments_total: Decimal::ZERO,
             overall_total: Decimal::ZERO,
             subscriptions_count: 0,
-            transactions_count: 0,
+            one_off_payments_count: 0,
         };
         assert_eq!(summary.overall_total, Decimal::ZERO);
     }

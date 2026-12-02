@@ -18,10 +18,12 @@ mod tests {
         is_active: bool,
         #[serde(rename = "categoryId")]
         category_id: Option<String>,
+        #[serde(default)]
+        kind: String,
     }
 
     #[derive(Debug, Serialize, Deserialize)]
-    struct Transaction {
+    struct OneOffPayment {
         id: Option<String>,
         name: String,
         amount: String,
@@ -60,7 +62,7 @@ mod tests {
 
         #[test]
         fn test_transaction_date_format() {
-            let tx = Transaction {
+            let tx = OneOffPayment {
                 id: None,
                 name: "Coffee".to_string(),
                 amount: "5.00".to_string(),
@@ -185,7 +187,7 @@ mod tests {
 
         #[test]
         fn test_transaction_serialization() {
-            let tx = Transaction {
+            let tx = OneOffPayment {
                 id: Some("456".to_string()),
                 name: "Coffee".to_string(),
                 amount: "5.00".to_string(),

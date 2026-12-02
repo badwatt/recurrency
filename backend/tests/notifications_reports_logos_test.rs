@@ -431,10 +431,10 @@ mod reports_tests {
         pub year: i32,
         pub month: u32,
         pub subscriptions_total: Decimal,
-        pub transactions_total: Decimal,
+        pub one_off_payments_total: Decimal,
         pub overall_total: Decimal,
         pub subscriptions_count: i64,
-        pub transactions_count: i64,
+        pub one_off_payments_count: i64,
     }
 
     #[derive(Debug, Serialize)]
@@ -548,10 +548,10 @@ mod reports_tests {
             year,
             month,
             subscriptions_total: dec("500.00"),
-            transactions_total: dec("200.00"),
+            one_off_payments_total: dec("200.00"),
             overall_total: dec("700.00"),
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         let breakdown = vec![
             CategoryBreakdown {
@@ -768,7 +768,8 @@ mod reports_tests {
         let report = mock_generate_report(user_id, 2024, 6);
         assert_eq!(
             report.monthly_summary.overall_total,
-            report.monthly_summary.subscriptions_total + report.monthly_summary.transactions_total
+            report.monthly_summary.subscriptions_total
+                + report.monthly_summary.one_off_payments_total
         );
     }
 
@@ -797,10 +798,10 @@ mod reports_tests {
             year: 2024,
             month: 6,
             subscriptions_total: dec("500.00"),
-            transactions_total: dec("200.00"),
+            one_off_payments_total: dec("200.00"),
             overall_total: dec("700.00"),
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         let json = serde_json::to_value(&summary).unwrap();
         assert_eq!(json["year"], 2024);
@@ -1109,10 +1110,10 @@ mod integration_tests {
         pub year: i32,
         pub month: u32,
         pub subscriptions_total: Decimal,
-        pub transactions_total: Decimal,
+        pub one_off_payments_total: Decimal,
         pub overall_total: Decimal,
         pub subscriptions_count: i64,
-        pub transactions_count: i64,
+        pub one_off_payments_count: i64,
     }
 
     #[derive(Debug, Serialize)]
@@ -1177,10 +1178,10 @@ mod integration_tests {
             year,
             month,
             subscriptions_total: Decimal::from_str("500.00").unwrap(),
-            transactions_total: Decimal::from_str("200.00").unwrap(),
+            one_off_payments_total: Decimal::from_str("200.00").unwrap(),
             overall_total: Decimal::from_str("700.00").unwrap(),
             subscriptions_count: 5,
-            transactions_count: 10,
+            one_off_payments_count: 10,
         };
         let breakdown = vec![CategoryBreakdown {
             category_id: Some("cat-1".to_string()),
@@ -1243,7 +1244,8 @@ mod integration_tests {
         assert!(json.get("monthly_summary").is_some());
         assert_eq!(
             report.monthly_summary.overall_total,
-            report.monthly_summary.subscriptions_total + report.monthly_summary.transactions_total
+            report.monthly_summary.subscriptions_total
+                + report.monthly_summary.one_off_payments_total
         );
     }
 
