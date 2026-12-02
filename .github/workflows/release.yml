@@ -343,7 +343,10 @@ jobs:
           echo "Version ${VERSION}, Android build ${BUILD}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
 
       - name: Build the web bundle
         env:
