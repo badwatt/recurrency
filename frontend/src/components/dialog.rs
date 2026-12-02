@@ -8,6 +8,9 @@ pub fn Dialog(
     on_close: EventHandler<()>,
     title: String,
     footer: Option<Element>,
+    /// Anchor to the bottom of a phone instead of filling it: for a choice.
+    #[props(default)]
+    sheet: bool,
     children: Element,
 ) -> Element {
     // The form inside can re-render while the user reads it: keep the scroll.
@@ -76,7 +79,11 @@ pub fn Dialog(
 
             // Dialog card
             div {
-                class: "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden",
+                class: if sheet {
+                    "dialog-card bg-card border border-border rounded-t-2xl sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 mt-auto h-auto max-h-[70vh] sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden"
+                } else {
+                    "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden"
+                },
                 onclick: move |e| e.stop_propagation(),
 
                 // Header

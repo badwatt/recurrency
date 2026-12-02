@@ -482,6 +482,7 @@ pub fn MoneyPage() -> Element {
                     None => "Choose",
                 }
                 .to_string(),
+                sheet: true,
                 SelectMenu {
                     value: bulk_value(),
                     options: match bulk_field() {
