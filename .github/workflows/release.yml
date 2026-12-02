@@ -162,174 +162,12 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ── Build Android APK ──────────────────────────────────────
-  android:
-    needs: [prepare, create-release]
-    if: ${{ needs.prepare.outputs.changed == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-          targets: aarch64-linux-android
-
-      - name: Install system deps (minimal)
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pkg-config libssl-dev imagemagick >/dev/null 2>&1
-
-      - name: Install Android NDK
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r27
-          add-to-path: true
-          local-cache: true
-
-      - name: Setup Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Install dx CLI
-        uses: taiki-e/install-action@v2
-        with:
-          tool: dioxus-cli@${{ env.DX_VERSION }}
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Build Tailwind CSS
-        run: cd frontend && npm ci --silent && npm run build:css
-
-      - name: Cache Cargo
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: frontend
-          cache-on-failure: true
-          cache-all-crates: true
-
-      - name: Build Android APK (aarch64)
-        env:
-          CARGO_BUILD_JOBS: 4
-          RUST_BACKTRACE: 1
-        run: cd frontend && dx bundle --platform android --target aarch64-linux-android --release
-
-      - name: Setup icons and patch Android build
-        # Uses the same Rust patcher as `cargo build-android`: replaces
-        # launcher icons, fixes app name in strings.xml, patches Gradle
-        # (extractNativeLibs, jvmTarget) and RustWebView.kt for FOUC.
-        run: |
-          set -e
-          ICON="$PWD/frontend/assets/icons/clock-1024.png" \
-            cargo run -p recurrency_tools -- patch-android
-
-      - name: Build APK
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -e
-          cd frontend
-
-          # gradlew sits at target/dx/.../release/android/app/ (single app)
-          # dx 0.7.9 writes build outputs under app/app/build/ (double app)
-          APP_DIR="target/dx/recurrency_frontend/release/android/app"
-          GRADLE_FILE=$(find "$APP_DIR" -maxdepth 2 -name build.gradle.kts -exec grep -l 'com.android.application' {} \; 2>/dev/null | head -1)
-          if [ -z "$GRADLE_FILE" ]; then
-            GRADLE_FILE="$APP_DIR/build.gradle.kts"
-          fi
-          echo "Using Gradle module: $GRADLE_FILE"
-
-          # dx bundle already ran Gradle on the unpatched res; drop its build
-          # outputs so the APK is repackaged from the patched resources.
-          rm -rf "$APP_DIR/build" "$APP_DIR/app/build"
-
-          KEYSTORE_OK=0
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$APP_DIR/release.jks" 2>/dev/null; then
-            KEYSTORE_OK=1
-            export ANDROID_KEYSTORE_PATH="$(cd "$APP_DIR" && pwd)/release.jks"
-            # Insert the signing config in the module's android block (once).
-            if ! grep -q 'signingConfigs' "$GRADLE_FILE"; then
-              sed -i '/android {/a\    signingConfigs {\n        create("release") {\n            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))\n            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n        }\n    }' "$GRADLE_FILE"
-            fi
-            # Attach it to the existing release build type (no duplicate block).
-            if ! grep -q 'signingConfig = signingConfigs.getByName("release")' "$GRADLE_FILE"; then
-              sed -i '/getByName("release") {/a\            signingConfig = signingConfigs.getByName("release")' "$GRADLE_FILE"
-            fi
-            (cd "$APP_DIR" && ./gradlew assembleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease)
-          else
-            echo "WARNING: no usable keystore; building debug APK"
-            (cd "$APP_DIR" && ./gradlew assembleDebug -x lintVitalAnalyzeDebug -x lintVitalDebug -x lintVitalReportDebug)
-          fi
-
-          # Guarantee the uploaded APK is signed (Android rejects unsigned APKs).
-          APK_REL=$(find "$APP_DIR" -path '*/build/outputs/apk/*' -name '*.apk' -type f 2>/dev/null | head -1)
-          if [ -n "$APK_REL" ] && [ "$KEYSTORE_OK" = "1" ]; then
-            SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-            APKSIGNER=$(command -v apksigner || find "$SDK" -name apksigner -type f 2>/dev/null | sort -V | tail -1)
-            ZIPALIGN=$(command -v zipalign || find "$SDK" -name zipalign -type f 2>/dev/null | sort -V | tail -1)
-            if [ -n "$APKSIGNER" ]; then
-              if [ -n "$ZIPALIGN" ]; then
-                "$ZIPALIGN" -p -f 4 "$APK_REL" "$APK_REL.aligned" && mv "$APK_REL.aligned" "$APK_REL"
-              fi
-              # Sign with v1+v2+v3 so old and new Android versions accept it.
-              "$APKSIGNER" sign --ks "$APP_DIR/release.jks" \
-                --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
-                --key-pass "pass:$ANDROID_KEY_PASSWORD" \
-                --ks-key-alias "$ANDROID_KEY_ALIAS" \
-                --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-                "$APK_REL"
-              "$APKSIGNER" verify --verbose "$APK_REL"
-            else
-              echo "WARNING: apksigner not found; cannot verify the APK signature"
-            fi
-          fi
-
-      - name: Prepare APK artifact
-        run: |
-          APK=$(find frontend/target/dx -name 'app-release.apk' -type f 2>/dev/null | head -1)
-          if [ -z "$APK" ]; then
-            APK=$(find frontend/target/dx . -name '*.apk' -type f 2>/dev/null | head -1)
-          fi
-          if [ -z "$APK" ]; then
-            echo "ERROR: No APK found"
-            exit 1
-          fi
-          mkdir -p target/bin/android
-          cp "$APK" target/bin/android/recurrency-aarch64.apk
-          ls -lh target/bin/android/recurrency-aarch64.apk
-
-      - name: Upload APK to release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: gh release upload "v${VERSION}" target/bin/android/recurrency-aarch64.apk --clobber
-
   # ── Native Shell: web bundle and signed Android APK ────────
   nsh:
     needs: [prepare, create-release]
     if: ${{ needs.prepare.outputs.changed == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    # TODO(ci): the job installs and runs NSH, but the dev shell's wrapped
-    # clang cannot build the wasm runtime on the runner (its flag list is too
-    # long for gcc, and trimming it breaks clang's wasm sysroot). Until the job
-    # builds with the runner's own toolchain, it must not fail a release: the
-    # artifacts it would upload are missing, not broken.
-    continue-on-error: true
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -348,8 +186,9 @@ jobs:
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "Version ${VERSION}, Android build ${BUILD}" >> "$GITHUB_STEP_SUMMARY"
 
-      # The CLI ships as a prebuilt distribution, not as the `nsh` crate on
-      # crates.io: the install script pins the release and puts it in ~/.nsh.
+      # The CLI ships as a prebuilt distribution; the crate with that name on
+      # crates.io is another program. The runner's own Rust builds the app, so
+      # the release never depends on Nix's wrapped compilers.
       - name: Install the nsh CLI
         env:
           NSH_VERSION: v0.7.2
@@ -358,23 +197,54 @@ jobs:
           curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v31
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
+          targets: wasm32-unknown-unknown, aarch64-linux-android
+
+      - name: Install wasm-bindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: nsh
+          cache-on-failure: true
+          cache-all-crates: true
 
       - name: Build the web bundle
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          RUST_BACKTRACE: 1
         run: |
           set -euo pipefail
-          nix develop . -c nsh package nsh --target web \
+          nsh package nsh --target web \
             --out target/nsh-web \
             --name Recurrency --id com.badwatt.recurrency \
             --app-version "$VERSION" \
             --icon frontend/assets/icons/clock-1024.png
           (cd target/nsh-web/Recurrency && zip -qr "$GITHUB_WORKSPACE/recurrency-native-${VERSION}-web.zip" .)
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27
+          add-to-path: true
+          local-cache: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # The signing tool lives in the SDK's build-tools, not in the NDK.
+      - name: Install the Android SDK tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;34.0.0 platform-tools'
 
       - name: Decode the signing keystore
         env:
@@ -391,7 +261,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          nix develop .#nsh-android -c nsh package nsh --target android \
+          nsh package nsh --target android \
             --abi arm64-v8a \
             --out target/nsh-android-release \
             --name Recurrency --id com.badwatt.recurrency \
@@ -400,8 +270,6 @@ jobs:
             --keystore recurrency-release.jks \
             --key-alias "${ANDROID_KEY_ALIAS:-recurrency}" \
             --keystore-password "$ANDROID_KEYSTORE_PASSWORD"
-          mv target/nsh-android-release/Recurrency.apk \
-            "recurrency-native-${VERSION}-aarch64.apk"
 
       - name: Upload the native artifacts
         env:
@@ -409,8 +277,11 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
+          # The same name the older app used: links, QR codes and the in-app
+          # updater keep pointing at the app that now ships.
+          cp target/nsh-android-release/Recurrency.apk recurrency-aarch64.apk
           gh release upload "v${VERSION}" \
-            "recurrency-native-${VERSION}-aarch64.apk" \
+            recurrency-aarch64.apk \
             "recurrency-native-${VERSION}-web.zip" \
             --clobber
 
