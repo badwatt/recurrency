@@ -3,17 +3,21 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::categories::service::CategoryService;
-use crate::shared::error::{AppError, AppResult};
 use crate::one_off_payments::models::{
     CreateOneOffPaymentRequest, OneOffPayment, UpdateOneOffPaymentRequest,
 };
+use crate::shared::error::{AppError, AppResult};
 
 pub struct OneOffPaymentService;
 
 /// OneOffPayment port, injected into `AppState` as `Arc<dyn OneOffPaymentServiceTrait>`.
 #[async_trait::async_trait]
 pub trait OneOffPaymentServiceTrait: Send + Sync {
-    async fn create(&self, user_id: Uuid, req: CreateOneOffPaymentRequest) -> AppResult<OneOffPayment>;
+    async fn create(
+        &self,
+        user_id: Uuid,
+        req: CreateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment>;
     async fn get_all(&self, user_id: Uuid) -> AppResult<Vec<OneOffPayment>>;
     async fn get_by_id(&self, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment>;
     async fn update(
@@ -44,7 +48,11 @@ impl SqlxOneOffPaymentService {
 
 #[async_trait::async_trait]
 impl OneOffPaymentServiceTrait for SqlxOneOffPaymentService {
-    async fn create(&self, user_id: Uuid, req: CreateOneOffPaymentRequest) -> AppResult<OneOffPayment> {
+    async fn create(
+        &self,
+        user_id: Uuid,
+        req: CreateOneOffPaymentRequest,
+    ) -> AppResult<OneOffPayment> {
         OneOffPaymentService::create(&self.pool, user_id, req).await
     }
 
@@ -232,9 +240,10 @@ impl OneOffPaymentService {
         // entry goes with the one-off payment, and the debt owes it again.
         // It is asked for before the row goes, or the foreign key would have
         // cleared the link that leads to it.
-        if let Err(error) =
-            crate::debts::service::DebtService::reverse_payment_for_transaction(pool, user_id, id)
-                .await
+        if let Err(error) = crate::debts::service::DebtService::reverse_payment_for_one_off_payment(
+            pool, user_id, id,
+        )
+        .await
         {
             tracing::warn!(%error, "could not reverse the debt payment of a deleted one_off_payment");
         }
@@ -285,7 +294,8 @@ mod tests {
         amount: rust_decimal::Decimal,
         date: NaiveDate,
         notes: Option<&str>,
-        logo_url: Option<&str>,) -> OneOffPayment {
+        logo_url: Option<&str>,
+    ) -> OneOffPayment {
         OneOffPayment {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -296,7 +306,8 @@ mod tests {
             currency: "USD".to_string(),
             date,
             notes: notes.map(String::from),
-            logo_url: logo_url.map(String::from),created_at: chrono::Utc::now(),
+            logo_url: logo_url.map(String::from),
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         }
     }
@@ -307,7 +318,8 @@ mod tests {
         currency: Option<&str>,
         date: Option<NaiveDate>,
         notes: Option<&str>,
-        logo_url: Option<&str>,) -> UpdateOneOffPaymentRequest {
+        logo_url: Option<&str>,
+    ) -> UpdateOneOffPaymentRequest {
         UpdateOneOffPaymentRequest {
             name: name.map(String::from),
             amount,
@@ -316,7 +328,8 @@ mod tests {
             account_id: None,
             category_id: None,
             notes: notes.map(String::from),
-            logo_url: logo_url.map(String::from),}
+            logo_url: logo_url.map(String::from),
+        }
     }
 
     // ── resolve_update_fields ──
@@ -401,7 +414,8 @@ mod tests {
             account_id: None,
             category_id: None,
             notes: None,
-            logo_url: None,};
+            logo_url: None,
+        };
         let (_, amount, currency, date, _, _, notes, logo_url) =
             resolve_update_fields(&existing, &req);
         assert_eq!(amount, rust_decimal::Decimal::from(30));
@@ -480,7 +494,8 @@ mod tests {
             currency: "USD".to_string(),
             date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             notes: None,
-            logo_url: None,created_at: chrono::Utc::now(),
+            logo_url: None,
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         let req = make_update(None, None, None, None, None, None);
@@ -505,7 +520,8 @@ mod tests {
             date: None,
             category_id: None,
             notes: None,
-            logo_url: None,};
+            logo_url: None,
+        };
         let (_, amount, _, _, _, _, _, _) = resolve_update_fields(&existing, &req);
         assert_eq!(amount, rust_decimal::Decimal::new(2999, 2));
         assert_eq!(existing.amount, rust_decimal::Decimal::new(1999, 2));
@@ -617,7 +633,8 @@ mod tests {
             currency: "USD".to_string(),
             date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             notes: None,
-            logo_url: None,created_at: chrono::Utc::now(),
+            logo_url: None,
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         let req = UpdateOneOffPaymentRequest {
@@ -628,7 +645,8 @@ mod tests {
             date: None,
             category_id: Some(cat_id),
             notes: None,
-            logo_url: None,};
+            logo_url: None,
+        };
         let (_, _, _, _, _, preserved_cat, _, _) = resolve_update_fields(&existing, &req);
         assert_eq!(preserved_cat, cat_id);
     }
@@ -664,7 +682,8 @@ mod tests {
             account_id: None,
             category_id: None,
             notes: None,
-            logo_url: None,};
+            logo_url: None,
+        };
         let (_, amount, _, _, _, _, _, _) = resolve_update_fields(&existing, &req);
         assert_eq!(amount, rust_decimal::Decimal::new(50, 3));
     }
@@ -805,7 +824,8 @@ mod tests {
             account_id: None,
             category_id: None,
             notes: None,
-            logo_url: None,};
+            logo_url: None,
+        };
         let (n, a, _, d, _, _, nt, l) = resolve_update_fields(&e, &r);
         assert_eq!(n, "K");
         assert_eq!(a, rust_decimal::Decimal::from(99));

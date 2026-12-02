@@ -1316,7 +1316,9 @@ async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
         .await
         .unwrap();
 
-    let after = DebtService::get_by_id(&pool, user_id, debt.id).await.unwrap();
+    let after = DebtService::get_by_id(&pool, user_id, debt.id)
+        .await
+        .unwrap();
     assert_eq!(after.remaining_amount, Decimal::from(100));
     assert!(
         DebtService::payments(&pool, user_id, debt.id)

@@ -22,6 +22,9 @@ use crate::categories::service::CategoryWithCounts;
 use crate::notifications::models::{
     Notification, NotificationPreferenceResponse, NotificationResponse, UpdatePreferenceRequest,
 };
+use crate::one_off_payments::models::{
+    CreateOneOffPaymentRequest, OneOffPayment, UpdateOneOffPaymentRequest,
+};
 use crate::preferences::models::{PreferencesResponse, UpdatePreferencesRequest};
 use crate::reports::models::{CategoryBreakdown, MonthlySummary, ReportResponse, SpendingTrend};
 use crate::shared::error::{AppError, AppResult};
@@ -29,9 +32,6 @@ use crate::subscriptions::models::{
     CreateSubscriptionRequest, Subscription, UpdateSubscriptionRequest,
 };
 use crate::subscriptions::service::CalendarItem;
-use crate::one_off_payments::models::{
-    CreateOneOffPaymentRequest, OneOffPayment, UpdateOneOffPaymentRequest,
-};
 
 /// Configuration for mock behavior
 #[derive(Clone, Debug)]
@@ -704,7 +704,8 @@ impl MockSubscriptionService {
             next_billing_date: Some(req.start_date),
             is_active: true,
             notes: req.notes,
-            logo_url: req.logo_url,created_at: Utc::now(),
+            logo_url: req.logo_url,
+            created_at: Utc::now(),
             updated_at: Utc::now(),
 
             kind: "subscription".to_string(),
@@ -835,7 +836,8 @@ impl MockSubscriptionService {
                 billing_date: NaiveDate::from_ymd_opt(year, month, 15)
                     .unwrap_or_else(|| NaiveDate::from_ymd_opt(year, 1, 1).unwrap()),
                 is_active: s.is_active,
-                logo_url: s.logo_url.clone(),})
+                logo_url: s.logo_url.clone(),
+            })
             .collect())
     }
 }
@@ -909,11 +911,15 @@ impl MockOneOffPaymentService {
             currency: req.currency,
             date: req.date,
             notes: req.notes,
-            logo_url: req.logo_url,created_at: Utc::now(),
+            logo_url: req.logo_url,
+            created_at: Utc::now(),
             updated_at: Utc::now(),
         };
 
-        self.one_off_payments.lock().unwrap().push(one_off_payment.clone());
+        self.one_off_payments
+            .lock()
+            .unwrap()
+            .push(one_off_payment.clone());
         Ok(one_off_payment)
     }
 
@@ -2213,7 +2219,8 @@ mod tests {
                 account_id: Uuid::new_v4(),
                 category_id: Some(Uuid::new_v4()),
                 notes: None,
-                logo_url: None,kind: "subscription".to_string(),
+                logo_url: None,
+                kind: "subscription".to_string(),
             }
         }
 
@@ -2336,7 +2343,8 @@ mod tests {
                 category_id: None,
                 is_active: Some(false),
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,
@@ -2368,7 +2376,8 @@ mod tests {
                 category_id: None,
                 is_active: None,
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,
@@ -2397,7 +2406,8 @@ mod tests {
                 category_id: None,
                 is_active: None,
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,
@@ -2512,7 +2522,8 @@ mod tests {
                 next_billing_date: None,
                 is_active: true,
                 notes: None,
-                logo_url: None,created_at: Utc::now(),
+                logo_url: None,
+                created_at: Utc::now(),
                 updated_at: Utc::now(),
 
                 kind: "subscription".to_string(),
@@ -2542,7 +2553,8 @@ mod tests {
                 next_billing_date: None,
                 is_active: true,
                 notes: None,
-                logo_url: None,created_at: Utc::now(),
+                logo_url: None,
+                created_at: Utc::now(),
                 updated_at: Utc::now(),
 
                 kind: "subscription".to_string(),
@@ -2567,7 +2579,8 @@ mod tests {
                 account_id: Uuid::new_v4(),
                 category_id: Some(Uuid::new_v4()),
                 notes: Some("Test one_off_payment".to_string()),
-                logo_url: None,}
+                logo_url: None,
+            }
         }
 
         #[tokio::test]
@@ -2687,7 +2700,8 @@ mod tests {
                 account_id: None,
                 category_id: None,
                 notes: None,
-                logo_url: None,};
+                logo_url: None,
+            };
             let result = mock.update(user_id, trans.id, req).await;
             assert!(result.is_ok());
             let updated = result.unwrap();
@@ -2705,7 +2719,8 @@ mod tests {
                 date: None,
                 category_id: None,
                 notes: None,
-                logo_url: None,};
+                logo_url: None,
+            };
             let result = mock.update(Uuid::new_v4(), Uuid::new_v4(), req).await;
             assert!(result.is_err());
         }
@@ -2721,7 +2736,8 @@ mod tests {
                 date: None,
                 category_id: None,
                 notes: None,
-                logo_url: None,};
+                logo_url: None,
+            };
             let result = mock.update(Uuid::new_v4(), Uuid::new_v4(), req).await;
             assert!(result.is_err());
         }
@@ -2767,7 +2783,8 @@ mod tests {
                 account_id: Uuid::new_v4(),
                 category_id: Some(Uuid::new_v4()),
                 notes: None,
-                logo_url: None,};
+                logo_url: None,
+            };
             let req2 = CreateOneOffPaymentRequest {
                 account_id: Uuid::new_v4(),
                 name: "July".to_string(),
@@ -2776,7 +2793,8 @@ mod tests {
                 date: NaiveDate::from_ymd_opt(2024, 7, 20).unwrap(),
                 category_id: Some(Uuid::new_v4()),
                 notes: None,
-                logo_url: None,};
+                logo_url: None,
+            };
             mock.create(user_id, req1).await.unwrap();
             mock.create(user_id, req2).await.unwrap();
 
@@ -2825,7 +2843,8 @@ mod tests {
                 currency: "USD".to_string(),
                 date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
                 notes: None,
-                logo_url: None,created_at: Utc::now(),
+                logo_url: None,
+                created_at: Utc::now(),
                 updated_at: Utc::now(),
             };
             mock.add_transaction(t);
@@ -2846,7 +2865,8 @@ mod tests {
                 currency: "USD".to_string(),
                 date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
                 notes: None,
-                logo_url: None,created_at: Utc::now(),
+                logo_url: None,
+                created_at: Utc::now(),
                 updated_at: Utc::now(),
             };
             let mock = MockOneOffPaymentService::with_transactions(vec![t]);
@@ -3411,8 +3431,8 @@ mod tests {
         use crate::auth::models::User;
         use crate::categories::models::Category;
         use crate::notifications::models::Notification;
-        use crate::subscriptions::models::Subscription;
         use crate::one_off_payments::models::OneOffPayment;
+        use crate::subscriptions::models::Subscription;
         use chrono::NaiveDate;
         use rust_decimal::Decimal;
         use sqlx::types::chrono::Utc;
@@ -3476,7 +3496,8 @@ mod tests {
                 next_billing_date: None,
                 is_active: true,
                 notes: None,
-                logo_url: None,created_at: Utc::now(),
+                logo_url: None,
+                created_at: Utc::now(),
                 updated_at: Utc::now(),
 
                 kind: "subscription".to_string(),
@@ -3499,7 +3520,8 @@ mod tests {
                 currency: "EUR".to_string(),
                 date: NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
                 notes: Some("Clone note".to_string()),
-                logo_url: None,created_at: Utc::now(),
+                logo_url: None,
+                created_at: Utc::now(),
                 updated_at: Utc::now(),
             };
             let cloned = trans.clone();
@@ -3651,7 +3673,8 @@ mod tests {
                         account_id: Uuid::new_v4(),
                         category_id: None,
                         notes: None,
-                        logo_url: None,first_payment: None,
+                        logo_url: None,
+                        first_payment: None,
 
                         kind: "subscription".to_string(),
                     },
@@ -3675,7 +3698,8 @@ mod tests {
                 category_id: None,
                 is_active: None,
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,
@@ -4029,7 +4053,8 @@ mod tests {
                         account_id: Uuid::new_v4(),
                         category_id: None,
                         notes: None,
-                        logo_url: None,first_payment: None,
+                        logo_url: None,
+                        first_payment: None,
 
                         kind: "subscription".to_string(),
                     },
@@ -4053,7 +4078,8 @@ mod tests {
                 category_id: None,
                 is_active: None,
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,
@@ -4085,7 +4111,8 @@ mod tests {
                         end_date: None,
                         category_id: None,
                         notes: None,
-                        logo_url: None,first_payment: None,
+                        logo_url: None,
+                        first_payment: None,
 
                         kind: "subscription".to_string(),
                     },
@@ -4109,7 +4136,8 @@ mod tests {
                 account_id: None,
                 category_id: None,
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,
@@ -4140,7 +4168,8 @@ mod tests {
                         end_date: None,
                         category_id: None,
                         notes: None,
-                        logo_url: None,first_payment: None,
+                        logo_url: None,
+                        first_payment: None,
 
                         kind: "subscription".to_string(),
                     },
@@ -4165,7 +4194,8 @@ mod tests {
                 category_id: None,
                 is_active: Some(false),
                 notes: None,
-                logo_url: None,first_payment: None,
+                logo_url: None,
+                first_payment: None,
                 clear_first_payment: false,
 
                 kind: None,

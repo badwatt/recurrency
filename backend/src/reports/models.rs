@@ -6,11 +6,11 @@ pub struct MonthlySummary {
     pub year: i32,
     pub month: u32,
     pub subscriptions_total: Decimal,
-    #[serde(rename = "transactions_total")]
+    #[serde(rename = "one_off_payments_total")]
     pub one_off_payments_total: Decimal,
     pub overall_total: Decimal,
     pub subscriptions_count: i64,
-    #[serde(rename = "transactions_count")]
+    #[serde(rename = "one_off_payments_count")]
     pub one_off_payments_count: i64,
 }
 

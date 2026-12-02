@@ -175,13 +175,12 @@ impl EntryForm {
             } else {
                 Some(self.notes.clone())
             },
+            first_payment: None,
             logo_url: if self.logo_url.is_empty() {
                 None
             } else {
                 Some(self.logo_url.clone())
             },
-
-            first_payment: None,
         })
     }
 
@@ -322,9 +321,13 @@ pub fn validate_entry_form(
         result.frequency_error = Some("Frequency is required".into());
     }
 
-    if matches!(entity, EntityType::Transaction) && start_date.is_empty() {
-        result.start_date_error = Some("Date is required".into());
-    } else if !start_date.is_empty() && start_date.parse::<chrono::NaiveDate>().is_err() {
+    if start_date.is_empty() {
+        let label = match entity {
+            EntityType::Subscription => "Start date",
+            EntityType::Transaction => "Date",
+        };
+        result.start_date_error = Some(format!("{} is required", label));
+    } else if start_date.parse::<chrono::NaiveDate>().is_err() {
         result.start_date_error = Some("Invalid date format".into());
     }
 
@@ -608,7 +611,7 @@ mod tests {
             "cat",
             EntityType::Subscription,
         );
-        assert!(result.start_date_error.is_none());
+        assert_eq!(result.start_date_error.unwrap(), "Start date is required");
     }
 
     #[test]

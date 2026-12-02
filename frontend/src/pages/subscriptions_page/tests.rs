@@ -1590,7 +1590,10 @@ fn sort_options_values() {
     #[test]
     fn validate_form_empty_start_date() {
         let r = validate_subscription_form("Netflix", "15.99", "EUR", "monthly", "", "cat-id-123");
-        assert!(r.start_date_error.is_none());
+        assert_eq!(
+            r.start_date_error.as_deref(),
+            Some("Start date is required")
+        );
     }
 
     #[test]

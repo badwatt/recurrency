@@ -68,7 +68,7 @@ impl From<Account> for AccountResponse {
 pub struct AccountWithCounts {
     pub account: AccountResponse,
     pub subscription_count: i64,
-    #[serde(rename = "transaction_count")]
+    #[serde(rename = "one_off_payment_count")]
     pub one_off_payment_count: i64,
 }
 
@@ -159,7 +159,7 @@ mod tests {
         let json = serde_json::to_value(&with_counts).unwrap();
         assert_eq!(json["subscription_count"], 3);
         // The wire name the Dioxus build reads stays.
-        assert_eq!(json["transaction_count"], 7);
+        assert_eq!(json["one_off_payment_count"], 7);
         assert_eq!(json["account"]["name"], "Main account");
     }
 

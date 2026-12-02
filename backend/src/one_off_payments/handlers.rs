@@ -1,15 +1,15 @@
 use axum::{
+    Json,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
-    Json,
 };
 use uuid::Uuid;
 
-use crate::shared::app_state::AppState;
-use crate::shared::error::{AppError, AppResult};
 use crate::one_off_payments::models::{
     CreateOneOffPaymentRequest, OneOffPaymentResponse, UpdateOneOffPaymentRequest,
 };
+use crate::shared::app_state::AppState;
+use crate::shared::error::{AppError, AppResult};
 
 use crate::shared::auth_extractor::extract_token_from_request;
 use crate::shared::{AuthQuery, OptionalQuery};
@@ -27,13 +27,18 @@ pub async fn create(
     headers: HeaderMap,
     Json(req): Json<CreateOneOffPaymentRequest>,
 ) -> AppResult<(StatusCode, Json<OneOffPaymentResponse>)> {
-    let claims = state.auth_service.verify_token(&extract_token_from_request(
-        query.as_ref().and_then(|q| q.token.as_ref()),
-        &headers,
-    )?)
-    .await?;
+    let claims = state
+        .auth_service
+        .verify_token(&extract_token_from_request(
+            query.as_ref().and_then(|q| q.token.as_ref()),
+            &headers,
+        )?)
+        .await?;
 
-    let one_off_payment = state.one_off_payment_service.create(claims.sub, req).await?;
+    let one_off_payment = state
+        .one_off_payment_service
+        .create(claims.sub, req)
+        .await?;
 
     Ok((StatusCode::CREATED, Json(one_off_payment.into())))
 }
@@ -43,11 +48,13 @@ pub async fn list(
     OptionalQuery(query): OptionalQuery<AuthQuery>,
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<OneOffPaymentResponse>>> {
-    let claims = state.auth_service.verify_token(&extract_token_from_request(
-        query.as_ref().and_then(|q| q.token.as_ref()),
-        &headers,
-    )?)
-    .await?;
+    let claims = state
+        .auth_service
+        .verify_token(&extract_token_from_request(
+            query.as_ref().and_then(|q| q.token.as_ref()),
+            &headers,
+        )?)
+        .await?;
 
     let one_off_payments = state.one_off_payment_service.get_all(claims.sub).await?;
 
@@ -60,13 +67,18 @@ pub async fn get(
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> AppResult<Json<OneOffPaymentResponse>> {
-    let claims = state.auth_service.verify_token(&extract_token_from_request(
-        query.as_ref().and_then(|q| q.token.as_ref()),
-        &headers,
-    )?)
-    .await?;
+    let claims = state
+        .auth_service
+        .verify_token(&extract_token_from_request(
+            query.as_ref().and_then(|q| q.token.as_ref()),
+            &headers,
+        )?)
+        .await?;
 
-    let one_off_payment = state.one_off_payment_service.get_by_id(claims.sub, id).await?;
+    let one_off_payment = state
+        .one_off_payment_service
+        .get_by_id(claims.sub, id)
+        .await?;
 
     Ok(Json(one_off_payment.into()))
 }
@@ -78,13 +90,18 @@ pub async fn update(
     headers: HeaderMap,
     Json(req): Json<UpdateOneOffPaymentRequest>,
 ) -> AppResult<Json<OneOffPaymentResponse>> {
-    let claims = state.auth_service.verify_token(&extract_token_from_request(
-        query.as_ref().and_then(|q| q.token.as_ref()),
-        &headers,
-    )?)
-    .await?;
+    let claims = state
+        .auth_service
+        .verify_token(&extract_token_from_request(
+            query.as_ref().and_then(|q| q.token.as_ref()),
+            &headers,
+        )?)
+        .await?;
 
-    let one_off_payment = state.one_off_payment_service.update(claims.sub, id, req).await?;
+    let one_off_payment = state
+        .one_off_payment_service
+        .update(claims.sub, id, req)
+        .await?;
 
     Ok(Json(one_off_payment.into()))
 }
@@ -95,11 +112,13 @@ pub async fn delete(
     Path(id): Path<Uuid>,
     headers: HeaderMap,
 ) -> AppResult<StatusCode> {
-    let claims = state.auth_service.verify_token(&extract_token_from_request(
-        query.as_ref().and_then(|q| q.token.as_ref()),
-        &headers,
-    )?)
-    .await?;
+    let claims = state
+        .auth_service
+        .verify_token(&extract_token_from_request(
+            query.as_ref().and_then(|q| q.token.as_ref()),
+            &headers,
+        )?)
+        .await?;
 
     state.one_off_payment_service.delete(claims.sub, id).await?;
 
@@ -111,11 +130,13 @@ pub async fn by_date_range(
     OptionalQuery(query): OptionalQuery<DateRangeQuery>,
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<OneOffPaymentResponse>>> {
-    let claims = state.auth_service.verify_token(&extract_token_from_request(
-        query.as_ref().and_then(|q| q.token.as_ref()),
-        &headers,
-    )?)
-    .await?;
+    let claims = state
+        .auth_service
+        .verify_token(&extract_token_from_request(
+            query.as_ref().and_then(|q| q.token.as_ref()),
+            &headers,
+        )?)
+        .await?;
 
     let from_date = match query.as_ref().and_then(|q| q.from_date.as_deref()) {
         Some(d) => chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
@@ -129,8 +150,10 @@ pub async fn by_date_range(
         None => chrono::Utc::now().date_naive(),
     };
 
-    let one_off_payments =
-        state.one_off_payment_service.get_by_date_range(claims.sub, from_date, to_date).await?;
+    let one_off_payments = state
+        .one_off_payment_service
+        .get_by_date_range(claims.sub, from_date, to_date)
+        .await?;
 
     Ok(Json(one_off_payments.into_iter().map(Into::into).collect()))
 }
@@ -348,7 +371,8 @@ mod tests {
             currency: "USD".to_string(),
             date: chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             notes: Some("Business lunch".to_string()),
-            logo_url: Some("https://logo.restaurant.com".to_string()),created_at: chrono::Utc::now(),
+            logo_url: Some("https://logo.restaurant.com".to_string()),
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         let json = serde_json::to_string(&resp).unwrap();
@@ -369,7 +393,8 @@ mod tests {
             currency: "EUR".to_string(),
             date: chrono::NaiveDate::from_ymd_opt(2024, 3, 10).unwrap(),
             notes: None,
-            logo_url: None,created_at: chrono::Utc::now(),
+            logo_url: None,
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         let json = serde_json::to_string(&resp).unwrap();
@@ -528,7 +553,8 @@ mod tests {
             currency: "USD".to_string(),
             date: chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             notes: None,
-            logo_url: None,created_at: chrono::Utc::now(),
+            logo_url: None,
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         let json = serde_json::to_string(&resp).unwrap();
@@ -547,7 +573,8 @@ mod tests {
             currency: "USD".to_string(),
             date: chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             notes: None,
-            logo_url: None,created_at: chrono::Utc::now(),
+            logo_url: None,
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         assert_eq!(resp.amount, rust_decimal::Decimal::ZERO);
@@ -566,7 +593,8 @@ mod tests {
             currency: "USD".to_string(),
             date: chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             notes: Some(long_notes.clone()),
-            logo_url: None,created_at: chrono::Utc::now(),
+            logo_url: None,
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         assert_eq!(resp.notes.unwrap().len(), 1000);
@@ -585,7 +613,8 @@ mod tests {
             currency: "USD".to_string(),
             date: chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             notes: None,
-            logo_url: Some(long_url.clone()),created_at: chrono::Utc::now(),
+            logo_url: Some(long_url.clone()),
+            created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         };
         assert_eq!(resp.logo_url.unwrap().len(), long_url.len());
@@ -645,7 +674,8 @@ fn one_off_payment_response_zero_amount() {
         currency: "USD".to_string(),
         date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         notes: None,
-        logo_url: None,created_at: chrono::Utc::now(),
+        logo_url: None,
+        created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
     };
     assert_eq!(resp.amount, rust_decimal::Decimal::ZERO);
@@ -664,7 +694,8 @@ fn one_off_payment_response_negative_amount() {
         currency: "USD".to_string(),
         date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         notes: None,
-        logo_url: None,created_at: chrono::Utc::now(),
+        logo_url: None,
+        created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
     };
     assert!(resp.amount < rust_decimal::Decimal::ZERO);

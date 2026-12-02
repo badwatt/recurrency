@@ -5,9 +5,9 @@ use crate::accounts::models::Account;
 use crate::backup::models::{BACKUP_FORMAT_VERSION, ImportResult, UserBackup};
 use crate::categories::models::Category;
 use crate::debts::models::{Debt, DebtPayment};
+use crate::one_off_payments::models::OneOffPayment;
 use crate::shared::error::{AppError, AppResult};
 use crate::subscriptions::models::Subscription;
-use crate::one_off_payments::models::OneOffPayment;
 
 const MAX_BACKUP_ROWS: usize = 100_000;
 

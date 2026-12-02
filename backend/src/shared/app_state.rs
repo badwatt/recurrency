@@ -10,10 +10,10 @@ use crate::notifications::service::{NotificationServiceTrait, SqlxNotificationSe
 use crate::notifications::settings::{
     NotificationSettingsServiceTrait, SqlxNotificationSettingsService,
 };
+use crate::one_off_payments::service::{OneOffPaymentServiceTrait, SqlxOneOffPaymentService};
 use crate::preferences::service::{PreferencesServiceTrait, SqlxPreferencesService};
 use crate::reports::service::{ReportServiceTrait, SqlxReportService};
 use crate::subscriptions::service::{SqlxSubscriptionService, SubscriptionServiceTrait};
-use crate::one_off_payments::service::{SqlxOneOffPaymentService, OneOffPaymentServiceTrait};
 use std::sync::Arc;
 
 /// Application state - holds the DB pool and every injectable service port.

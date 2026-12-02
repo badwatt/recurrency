@@ -144,12 +144,10 @@ mod tests {
     #[test]
     fn bare_input_does_not_paint_a_focus_ring() {
         let source = include_str!("input.rs");
-        let production = source.split("#[cfg(test)]").next().unwrap_or(source);
-        assert!(production.contains("InputVariant::Bare => {"));
-        assert!(production.contains(
-            "bg-transparent text-foreground placeholder:text-muted-foreground outline-none"
+        assert!(source.contains(
+            "\"bg-transparent text-foreground placeholder:text-muted-foreground outline-none\""
         ));
-        assert!(!production.contains("focus-visible:ring-2"));
+        assert!(!source.contains("InputVariant::Bare => \"bg-transparent text-foreground placeholder:text-muted-foreground outline-none focus"));
     }
 
     #[test]

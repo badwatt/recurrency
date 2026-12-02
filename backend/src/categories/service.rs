@@ -339,7 +339,7 @@ pub struct CategoryWithCounts {
     pub category: crate::categories::models::CategoryResponse,
     pub subscription_count: i64,
     // The wire keeps the name the Dioxus build reads.
-    #[serde(rename = "transaction_count")]
+    #[serde(rename = "one_off_payment_count")]
     pub one_off_payment_count: i64,
 }
 
@@ -644,7 +644,7 @@ mod tests {
         let json = serde_json::to_value(&with_counts).unwrap();
         assert_eq!(json["subscription_count"], 42);
         // The wire keeps the name the Dioxus build reads.
-        assert_eq!(json["transaction_count"], 7);
+        assert_eq!(json["one_off_payment_count"], 7);
         assert_eq!(json["category"]["name"], "SerializeRoundtrip");
         // Deserialize back: the field reads the same key.
         let rt: CategoryWithCounts = serde_json::from_value(json).unwrap();

@@ -4,7 +4,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
-    rust-overlay.url = "github:oxalica/rust-overlay";
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, flake-utils, rust-overlay }:
@@ -27,7 +30,12 @@
               })
             ];
           };
-        rustAndroid = pkgs.rust-bin.stable.latest.default.override {
+        rustToolchain = pkgs.rust-bin.stable."1.100.0".default.override {
+          extensions = [ "rust-src" "rust-analyzer" "clippy" "rustfmt" ];
+          # The web build of the native shell needs this one.
+          targets = [ "wasm32-unknown-unknown" ];
+        };
+        rustAndroid = pkgs.rust-bin.stable."1.100.0".default.override {
           targets = [
             "aarch64-linux-android"
             "armv7-linux-androideabi"
@@ -39,12 +47,9 @@
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             # Rust toolchain
-            cargo
-            rustc
-            rust-analyzer
-            clippy
-            rustfmt
+            rustToolchain
             cargo-llvm-cov
+            cargo-machete
             llvmPackages.llvm
             llvmPackages.lld
             # Wasm toolchain
@@ -152,7 +157,7 @@
 
         devShells.android = pkgs.mkShell {
           packages = with pkgs; [
-            cargo rustc rustfmt clippy
+            rustToolchain
             nodejs_22 bun
             gtk3 webkitgtk_4_1 librsvg glib libsoup_3 glib-networking
             pkg-config openssl cacert dbus libxml2 libxslt

@@ -16,11 +16,11 @@ use crate::categories::models::Category;
 use crate::debts::models::{CreateDebtRequest, UpdateDebtRequest};
 use crate::debts::service::{DebtServiceTrait, SqlxDebtService};
 use crate::notifications::crypto::{decrypt_with_secret, encrypt_with_secret};
+use crate::one_off_payments::models::{CreateOneOffPaymentRequest, UpdateOneOffPaymentRequest};
+use crate::one_off_payments::service::{OneOffPaymentServiceTrait, SqlxOneOffPaymentService};
 use crate::shared::error::{AppError, AppResult};
 use crate::subscriptions::models::{CreateSubscriptionRequest, UpdateSubscriptionRequest};
 use crate::subscriptions::service::{SqlxSubscriptionService, SubscriptionServiceTrait};
-use crate::one_off_payments::models::{CreateOneOffPaymentRequest, UpdateOneOffPaymentRequest};
-use crate::one_off_payments::service::{SqlxOneOffPaymentService, OneOffPaymentServiceTrait};
 
 const JWT_SECRET_KEY: &str = "jwt_secret";
 const API_KEY_FIELD: &str = "api_key";
@@ -343,9 +343,10 @@ impl SqlxAiService {
     async fn update_transaction(&self, user_id: Uuid, action: &AiAction) -> AppResult<String> {
         let id = action_uuid(action)?;
         let data = resolve_update_logo(&action.data).await;
-        let request: UpdateOneOffPaymentRequest = serde_json::from_value(data).map_err(|error| {
-            AppError::BadRequest(format!("Invalid one_off_payment update: {error}"))
-        })?;
+        let request: UpdateOneOffPaymentRequest =
+            serde_json::from_value(data).map_err(|error| {
+                AppError::BadRequest(format!("Invalid one_off_payment update: {error}"))
+            })?;
         let one_off_payment = SqlxOneOffPaymentService::new(self.pool.clone())
             .update(user_id, id, request)
             .await?;

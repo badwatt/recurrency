@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use crate::accounts::models::Account;
 use crate::categories::models::Category;
 use crate::debts::models::{Debt, DebtPayment};
-use crate::subscriptions::models::Subscription;
 use crate::one_off_payments::models::OneOffPayment;
+use crate::subscriptions::models::Subscription;
 
 pub const BACKUP_FORMAT_VERSION: u32 = 1;
 
@@ -18,7 +18,7 @@ pub struct UserBackup {
     pub categories: Vec<Category>,
     pub subscriptions: Vec<Subscription>,
     // The wire keeps the name the Dioxus build and the exports already use.
-    #[serde(rename = "transactions")]
+    #[serde(rename = "one_off_payments")]
     pub one_off_payments: Vec<OneOffPayment>,
     pub debts: Vec<Debt>,
     pub debt_payments: Vec<DebtPayment>,
@@ -29,7 +29,7 @@ pub struct ImportResult {
     pub accounts: usize,
     pub categories: usize,
     pub subscriptions: usize,
-    #[serde(rename = "transactions")]
+    #[serde(rename = "one_off_payments")]
     pub one_off_payments: usize,
     pub debts: usize,
     pub debt_payments: usize,

@@ -181,7 +181,7 @@ impl AdminServiceTrait for SqlxAdminService {
     }
 
     async fn full_backup(&self) -> AppResult<FullBackup> {
-        let mut one_off_payment = self.pool.begin().await?;
+        let mut tx = self.pool.begin().await?;
         let mut tables = BTreeMap::new();
         for table in BACKUP_TABLES {
             let (query, demo_filtered) = if table == "users" {
@@ -210,10 +210,10 @@ impl AdminServiceTrait for SqlxAdminService {
             if demo_filtered {
                 request = request.bind(DEMO_EMAIL);
             }
-            let rows: Value = request.fetch_one(&mut *one_off_payment).await?;
+            let rows: Value = request.fetch_one(&mut *tx).await?;
             tables.insert(table.to_string(), rows);
         }
-        one_off_payment.commit().await?;
+        tx.commit().await?;
         Ok(FullBackup {
             format_version: FULL_BACKUP_FORMAT_VERSION,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -242,11 +242,11 @@ impl AdminServiceTrait for SqlxAdminService {
             }
         }
 
-        let mut one_off_payment = self.pool.begin().await?;
+        let mut tx = self.pool.begin().await?;
         for table in RESTORE_DELETE_ORDER {
             let query = format!("DELETE FROM \"{table}\"");
             sqlx::query(sqlx::AssertSqlSafe(query))
-                .execute(&mut *one_off_payment)
+                .execute(&mut *tx)
                 .await?;
         }
         for table in RESTORE_INSERT_ORDER {
@@ -264,10 +264,10 @@ impl AdminServiceTrait for SqlxAdminService {
             );
             sqlx::query(sqlx::AssertSqlSafe(query))
                 .bind(Value::Array(rows))
-                .execute(&mut *one_off_payment)
+                .execute(&mut *tx)
                 .await?;
         }
-        one_off_payment.commit().await?;
+        tx.commit().await?;
         Ok(RestoreResult {
             restored_tables: RESTORE_INSERT_ORDER.len(),
         })
@@ -355,23 +355,20 @@ impl AdminServiceTrait for SqlxAdminService {
     }
 }
 
-pub(crate) async fn delete_user_data(
-    pool: &PgPool,
-    user_id: uuid::Uuid,
-) -> AppResult<()> {
-    let mut one_off_payment = pool.begin().await?;
+pub(crate) async fn delete_user_data(pool: &PgPool, user_id: uuid::Uuid) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
     for table in USER_DELETE_ORDER {
         let query = format!("DELETE FROM \"{table}\" WHERE user_id = $1");
         sqlx::query(sqlx::AssertSqlSafe(query))
             .bind(user_id)
-            .execute(&mut *one_off_payment)
+            .execute(&mut *tx)
             .await?;
     }
     sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(user_id)
-        .execute(&mut *one_off_payment)
+        .execute(&mut *tx)
         .await?;
-    one_off_payment.commit().await?;
+    tx.commit().await?;
     Ok(())
 }
 

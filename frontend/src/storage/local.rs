@@ -188,14 +188,12 @@ pub async fn create_subscription(
             req.schedule_month,
         )
     });
-    let next_billing_date = req.first_payment.or_else(|| {
-        crate::utils::recurrence::next_occurrence_on_or_after(
-            req.start_date,
-            &recurrence,
-            chrono::Utc::now().date_naive(),
-            req.end_date,
-        )
-    });
+    let next_billing_date = crate::utils::recurrence::next_occurrence_on_or_after(
+        req.start_date,
+        &recurrence,
+        chrono::Utc::now().date_naive(),
+        req.end_date,
+    );
     let sub = Subscription {
         account_id,
         id: Uuid::new_v4(),
@@ -291,13 +289,6 @@ pub async fn update_subscription(
         sub.next_billing_date = Some(next_billing_date);
     } else if let Some(first_payment) = req.first_payment {
         sub.next_billing_date = Some(first_payment);
-    } else if req.clear_first_payment {
-        sub.next_billing_date = crate::utils::recurrence::next_occurrence_on_or_after(
-            sub.start_date,
-            &sub.recurrence,
-            chrono::Utc::now().date_naive(),
-            sub.end_date,
-        );
     } else {
         sub.next_billing_date = crate::utils::recurrence::next_occurrence_on_or_after(
             sub.start_date,
@@ -847,18 +838,16 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
                     account_id,
                     category_id: Some(category_id),
                     notes: Some("Automatic debt payment".to_string()),
+                    first_payment: None,
                     logo_url: req.logo_url.clone(),
-                    first_payment: req.first_payment,
                 })
                 .await?;
-            let next = req.first_payment.or_else(|| {
-                crate::utils::recurrence::next_occurrence_on_or_after(
-                    start_date,
-                    &recurrence,
-                    Utc::now().date_naive(),
-                    None,
-                )
-            });
+            let next = crate::utils::recurrence::next_occurrence_on_or_after(
+                start_date,
+                &recurrence,
+                Utc::now().date_naive(),
+                None,
+            );
             (Some(monthly), next, Some(subscription.id))
         } else {
             (None, None, None)
@@ -986,9 +975,8 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
                     account_id,
                     category_id: Some(category_id),
                     notes: Some("Automatic debt payment".to_string()),
-                    logo_url: req.logo_url.clone().or_else(|| existing.logo_url.clone()),
-
                     first_payment: None,
+                    logo_url: req.logo_url.clone().or_else(|| existing.logo_url.clone()),
                 })
                 .await?;
             subscription_id = Some(subscription.id);
@@ -1573,9 +1561,8 @@ mod tests {
             account_id: Uuid::nil(),
             category_id: None,
             notes: Some("first".into()),
-            logo_url: None,
-
             first_payment: None,
+            logo_url: None,
         }
     }
 

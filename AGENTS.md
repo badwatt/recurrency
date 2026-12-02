@@ -192,3 +192,4 @@ Un release se dispara por el **cambio de `version` en `Cargo.toml`**, nunca por 
 **Commits**: `type(scope): description` (`feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `perf`), un cambio coherente con sus tests. **Preguntar siempre** antes de `git push` y antes de tocar `name`/`version`.
 
 **CalVer** `YY.MM.PATCH` — dos dígitos del año, dos del mes y un contador dentro del mes: `26.12.0`, luego `26.12.1`, y al cambiar de mes `27.1.0`. No hay `MAJOR`/`MINOR` que decidir ni compatibilidad que razonar: el mes manda y el contador solo sube. El `versionCode` de Android es `YYMM × 100 + PATCH` (`26.12.0` → `261200`), que crece solo y cabe en un entero.
+
