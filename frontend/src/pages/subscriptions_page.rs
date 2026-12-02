@@ -1,6 +1,8 @@
 use chrono::Datelike;
 use dioxus::prelude::*;
-use lucide_dioxus::{ArrowUpDown, Copy, CreditCard, FileText, Pause, Pencil, Play, Plus, Trash, X};
+use dioxus_icons::lucide::{
+    ArrowUpDown, Copy, CreditCard, FileText, Pause, Pencil, Play, Plus, Trash, X,
+};
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;

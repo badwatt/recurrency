@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{ShieldCheck, Trash};
+use dioxus_icons::lucide::{ShieldCheck, Trash};
 
 use crate::api::admin::{self, AdminSettings, AdminUser};
 use crate::components::backup_restore_card::BackupRestoreCard;

@@ -8,7 +8,7 @@ use crate::components::toast::TOAST;
 use crate::components::toggle::Toggle;
 use crate::models::notification::{NotificationChannel, UpdateNotificationChannelRequest};
 use dioxus::prelude::*;
-use lucide_dioxus::{
+use dioxus_icons::lucide::{
     Bell, BotMessageSquare, Gamepad2, Hash, Mail, Plus, Send, Server, Smartphone, Webhook,
 };
 use serde_json::{Value, json};

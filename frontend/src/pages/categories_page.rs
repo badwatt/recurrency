@@ -14,7 +14,7 @@ use crate::storage::Storage;
 use crate::utils::color::{DEFAULT_COLOR, FALLBACK_COLOR, is_valid_hex, with_alpha};
 use crate::utils::icons::{ICON_NAMES, icon_display};
 use dioxus::prelude::*;
-use lucide_dioxus::{Pencil, Plus, Tag, Trash};
+use dioxus_icons::lucide::{Pencil, Plus, Tag, Trash};
 use uuid::Uuid;
 
 #[component]

@@ -7,7 +7,7 @@
 use crate::utils::color::{DEFAULT_COLOR, normalize_hex, with_alpha};
 use crate::utils::icons::icon_display;
 use dioxus::prelude::*;
-use lucide_dioxus::ChevronRight;
+use dioxus_icons::lucide::ChevronRight;
 
 #[component]
 pub fn ColorField(

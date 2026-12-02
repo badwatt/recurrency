@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{Bot, Mic, Send, Sparkles};
+use dioxus_icons::lucide::{Bot, Mic, Send, Sparkles};
 
 use crate::api::ai::{self, AiChatResponse, AiMessage};
 use crate::components::button::{Button, ButtonSize, ButtonVariant};

@@ -1,6 +1,6 @@
 use chrono::Datelike;
 use dioxus::prelude::*;
-use lucide_dioxus::{ArrowUpDown, Plus, Trash, Wallet};
+use dioxus_icons::lucide::{ArrowUpDown, Plus, Trash, Wallet};
 use rust_decimal::Decimal;
 use std::str::FromStr;
 use uuid::Uuid;

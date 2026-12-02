@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "backend"
-version = "26.12.7"
+version = "26.12.9"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -2143,6 +2143,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "dioxus-icons"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ae929a4cdde2e51fca98ccb8a8fe2ea11640e5026c57486b15dbd5618ba7e56"
+dependencies = [
+ "dioxus",
+ "dioxus-signals",
+ "lazy-js-bundle",
 ]
 
 [[package]]
@@ -4968,15 +4979,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
-name = "lucide-dioxus"
-version = "3.63.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf4b48fed03f6cdedb7accb60b330177abe0a9402347a2aa7ddb18c90c82988a"
-dependencies = [
- "dioxus",
-]
-
-[[package]]
 name = "lzma-rust2"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7207,7 +7209,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency-nsh"
-version = "26.12.7"
+version = "26.12.9"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7234,20 +7236,20 @@ dependencies = [
 
 [[package]]
 name = "recurrency_frontend"
-version = "26.12.7"
+version = "26.12.9"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "cpal",
  "dioxus",
+ "dioxus-icons",
  "dioxus-ssr",
  "dirs 7.0.0",
  "futures-util",
  "gloo-timers 0.4.1",
  "image",
  "log",
- "lucide-dioxus",
  "qrcode",
  "reqwest 0.13.5",
  "rfd",
@@ -7267,7 +7269,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency_tools"
-version = "26.12.7"
+version = "26.12.9"
 dependencies = [
  "tokio",
 ]

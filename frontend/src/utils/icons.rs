@@ -1,11 +1,11 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{
+use dioxus_icons::lucide::{
     Activity, Baby, Banknote, Beer, Bell, Bike, Book, Box, Briefcase, Building, Bus, Cake, Camera,
     Car, Cloud, CloudRain, Coffee, Compass, Cookie, CreditCard, Crown, Database, DollarSign,
-    Droplet, EighthNotes, Film, Flame, Flower, Gamepad2, Gift, Globe, GraduationCap, Hand,
-    Headphones, Heart, House, Key, Landmark, Laptop, Leaf, Lightbulb, Lock, MapPin, Mic, Monitor,
-    Moon, Mountain, Package, Palette, Percent, Phone, PiggyBank, Pill, Pizza, Plane, Printer,
-    Rocket, Scissors, Server, Shield, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sparkles, Star,
+    Droplet, Film, Flame, Flower, Gamepad2, Gift, Globe, GraduationCap, Hand, Headphones, Heart,
+    House, Key, Landmark, Laptop, Leaf, Lightbulb, Lock, MapPin, Mic, Monitor, Moon, Mountain,
+    Music2, Package, Palette, Percent, Phone, PiggyBank, Pill, Pizza, Plane, Printer, Rocket,
+    Scissors, Server, Shield, Shirt, ShoppingBag, ShoppingCart, Smartphone, Sparkles, Star,
     Stethoscope, Sun, Tag, Thermometer, Ticket, TreePine, Trophy, Tv, Umbrella, Utensils, Video,
     Wallet, WavesHorizontal, Wifi, Wine, Wrench, Zap,
 };
@@ -109,7 +109,7 @@ pub fn icon_display(name: &str) -> Element {
         "Car" => rsx! { Car { size: 16 } },
         "Heart" => rsx! { Heart { size: 16 } },
         "Film" => rsx! { Film { size: 16 } },
-        "Music" => rsx! { EighthNotes { size: 16 } },
+        "Music" => rsx! { Music2 { size: 16 } },
         "Gamepad2" => rsx! { Gamepad2 { size: 16 } },
         "Briefcase" => rsx! { Briefcase { size: 16 } },
         "GraduationCap" => rsx! { GraduationCap { size: 16 } },

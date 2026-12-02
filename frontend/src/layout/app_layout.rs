@@ -13,7 +13,7 @@ use crate::theme::hooks::apply_theme_class;
 use crate::utils::scroll::scroll_to_top;
 #[cfg(all(target_os = "linux", feature = "desktop"))]
 use dioxus::desktop::use_muda_event_handler;
-use lucide_dioxus::Search;
+use dioxus_icons::lucide::Search;
 
 // Branded app loader (auth init, pre-WASM)
 #[allow(non_snake_case)]

@@ -19,7 +19,7 @@ use crate::utils::format::format_currency;
 use crate::utils::icons::icon_display;
 use chrono::Datelike;
 use dioxus::prelude::*;
-use lucide_dioxus::{FileText, Pencil, Plus, Receipt, Trash, X};
+use dioxus_icons::lucide::{FileText, Pencil, Plus, Receipt, Trash, X};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 

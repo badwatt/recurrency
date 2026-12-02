@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{Search, X};
+use dioxus_icons::lucide::{Search, X};
 
 #[component]
 pub fn SearchInput(

@@ -1,6 +1,6 @@
 use crate::components::button::{ButtonSize, ButtonVariant, IconButton};
 use dioxus::prelude::*;
-use lucide_dioxus::X;
+use dioxus_icons::lucide::X;
 
 /// The card the form dialogs draw: a screen on a phone, a panel above it.
 const DIALOG_CARD: &str = "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden";

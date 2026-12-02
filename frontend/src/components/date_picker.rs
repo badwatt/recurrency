@@ -4,7 +4,7 @@ use crate::components::button::{
 use crate::components::input::Input;
 use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
-use lucide_dioxus::{Calendar, ChevronLeft, ChevronRight};
+use dioxus_icons::lucide::{Calendar, ChevronLeft, ChevronRight};
 
 const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const MAX_MONTH_DAYS: u32 = 31;

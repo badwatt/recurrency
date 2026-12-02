@@ -21,7 +21,7 @@ use crate::utils::icons::icon_display;
 use crate::utils::pdf::build_report_pdf;
 use chrono::{Datelike, Utc};
 use dioxus::prelude::*;
-use lucide_dioxus::{
+use dioxus_icons::lucide::{
     ChevronDown, ChevronLeft, ChevronRight, CreditCard, Download, FileSpreadsheet, FileText,
     Receipt, TrendingUp, Wallet,
 };

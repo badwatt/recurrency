@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{Bot, KeyRound, Mic, ShieldCheck, Sparkles};
+use dioxus_icons::lucide::{Bot, KeyRound, Mic, ShieldCheck, Sparkles};
 
 use crate::pages::settings_page::{AiConnectionCard, AiVoiceCard};
 use crate::state::ai::AI_SETTINGS;

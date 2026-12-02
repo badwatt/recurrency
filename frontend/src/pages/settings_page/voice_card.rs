@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{
+use dioxus_icons::lucide::{
     Cloud, Cpu, Download, Globe, HardDrive, Mic, ShieldCheck, Smartphone, Sparkles, Trash,
 };
 

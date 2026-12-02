@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{Bot, CircleCheck, KeyRound, RefreshCw, Save, ShieldCheck, Sparkles};
+use dioxus_icons::lucide::{Bot, CircleCheck, KeyRound, RefreshCw, Save, ShieldCheck, Sparkles};
 
 use crate::api::ai::{self, AiSettings, UpdateAiSettingsRequest};
 use crate::components::badge::{Badge, BadgeVariant};

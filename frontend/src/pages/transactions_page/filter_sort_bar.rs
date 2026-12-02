@@ -7,7 +7,7 @@ use crate::components::popover::{Popover, PopoverAlign};
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::state::categories::CATEGORIES;
 use dioxus::prelude::*;
-use lucide_dioxus::ArrowUpDown;
+use dioxus_icons::lucide::ArrowUpDown;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 use uuid::Uuid;

@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use lucide_dioxus::{Eye, EyeOff, Receipt, Repeat, Wallet, X};
+use dioxus_icons::lucide::{Eye, EyeOff, Receipt, Repeat, Wallet, X};
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;

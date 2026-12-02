@@ -1,7 +1,7 @@
 use crate::components::button::{Button, ButtonAlign, ButtonRadius, ButtonSize, ButtonVariant};
 use crate::components::input::{Input, InputSize, InputVariant};
 use dioxus::prelude::*;
-use lucide_dioxus::{Check, ChevronDown};
+use dioxus_icons::lucide::{Check, ChevronDown};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectOption {

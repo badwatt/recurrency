@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use lucide_dioxus::{ChevronLeft, ChevronRight, Pencil, Receipt, Trash};
+use dioxus_icons::lucide::{ChevronLeft, ChevronRight, Pencil, Receipt, Trash};
 use uuid::Uuid;
 
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, IconButton};

@@ -4,7 +4,7 @@ use crate::components::button::{
 };
 use crate::components::input::{Input, InputSize, InputVariant};
 use dioxus::prelude::*;
-use lucide_dioxus::X;
+use dioxus_icons::lucide::X;
 use uuid::Uuid;
 
 use crate::models::account::CreateAccountRequest;
