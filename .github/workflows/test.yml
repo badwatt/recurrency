@@ -93,6 +93,15 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      # The Linux backend of the Native Shell links GTK 4 and WebKitGTK, so the
+      # host build needs their headers.
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libssl-dev \
+            libglib2.0-dev libgtk-4-dev libwebkitgtk-6.0-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
       - name: Cache Cargo
         uses: swatinem/rust-cache@v2
         with:
