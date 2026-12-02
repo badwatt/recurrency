@@ -55,7 +55,7 @@ pub fn LoginPage() -> Element {
     let mut error = use_signal(String::new);
     let mut loading = use_signal(|| false);
     let mut demo_loading = use_signal(|| false);
-    let mut demo_enabled = use_signal(|| false);
+    let mut demo_enabled = use_signal(|| true);
     let mut registration_enabled = use_signal(|| true);
     let _nav = navigator();
 
@@ -85,8 +85,9 @@ pub fn LoginPage() -> Element {
         match demo::get_status().await {
             Ok(status) => demo_enabled.set(status.enabled),
             Err(_) => {
-                eprintln!("[LoginPage] Failed to check demo status — server may not be ready");
-                demo_enabled.set(false);
+                // The server did not answer, which is not the same as "no demo":
+                // the button stays and says so if the server refuses.
+                eprintln!("[LoginPage] Could not ask for the demo status; keeping the button");
             }
         }
     });
