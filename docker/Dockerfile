@@ -12,8 +12,12 @@ ENV RUSTFLAGS="-C target-cpu=generic" \
 
 WORKDIR /build
 
+# Packaging builds the app's host helpers too, and those link the Linux
+# backend: GTK 4 and WebKitGTK headers are part of the job.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential curl ca-certificates unzip zip && \
+    build-essential curl ca-certificates unzip zip \
+    pkg-config libssl-dev libglib2.0-dev libgtk-4-dev libwebkitgtk-6.0-dev xz-utils binaryen \
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev && \
     rm -rf /var/lib/apt/lists/* && \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && \
     /root/.cargo/bin/rustup target add wasm32-unknown-unknown && \
@@ -53,7 +57,7 @@ COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
 RUN mkdir -p frontend/src && echo 'pub fn App() {}' > frontend/src/lib.rs && \
     echo 'fn main() {}' > frontend/src/main.rs
-RUN mkdir -p recurrency-dioxus/src && echo 'pub fn launch() {}' > dioxus/src/lib.rs
+RUN mkdir -p dioxus/src && echo 'pub fn launch() {}' > dioxus/src/lib.rs
 RUN mkdir -p frontend/dist/Recurrency && \
     printf '<!doctype html><html></html>\n' > frontend/dist/Recurrency/index.html
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
