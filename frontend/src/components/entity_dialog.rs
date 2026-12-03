@@ -8,6 +8,7 @@ use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;
 use crate::components::field::Field;
 use crate::components::input::Input;
+use crate::components::logo_search::LogoSearch;
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::components::textarea::Textarea;
 use crate::state::accounts::ACCOUNTS;
@@ -52,6 +53,7 @@ pub struct EditTarget {
     pub frequency: String,
     pub monthly_payment: String,
     pub debt_type: String,
+    pub logo_url: String,
 }
 
 /// One dialog for every kind of money: the same fields, the same endpoints.
@@ -67,6 +69,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut notes = use_signal(String::new);
     let mut frequency = use_signal(String::new);
     let mut monthly = use_signal(String::new);
+    let mut logo = use_signal(String::new);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
@@ -90,6 +93,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         notes.set(record.notes.clone());
         frequency.set(record.frequency.clone());
         monthly.set(record.monthly_payment.clone());
+        logo.set(record.logo_url.clone());
         error.set(String::new());
     });
 
@@ -134,6 +138,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         let notes = notes();
         let frequency = frequency();
         let monthly_value = monthly().trim().parse::<Decimal>().ok();
+        let logo_value = logo();
         saving.set(true);
 
         spawn(async move {
@@ -209,6 +214,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         end_date: end,
                         clear_end_date: end.is_none(),
                         notes: Some(notes),
+                        logo_url: Some(logo_value.clone()),
                         ..Default::default()
                     };
                     Storage::update_subscription(&id.unwrap_or_default(), &request)
@@ -420,6 +426,13 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                                 });
                             })),
                         }
+                    }
+                }
+                Field { label: "Logo",
+                    LogoSearch {
+                        selected_url: logo(),
+                        default_query: name(),
+                        on_select: move |url: String| logo.set(url),
                     }
                 }
                 Field { label: "Notes",

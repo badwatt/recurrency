@@ -74,9 +74,12 @@ fn dashboard_has_quick_add_section() {
 #[test]
 fn dashboard_quick_add_opens_each_form_directly() {
     let dashboard = include_str!("../../pages/dashboard.rs");
-    assert!(dashboard.contains("CreateIntent::Subscription"));
-    assert!(dashboard.contains("CreateIntent::Transaction"));
-    assert!(dashboard.contains("CreateIntent::Debt"));
+    // One Add, the same editor Money uses, with every kind in its menu.
+    assert!(dashboard.contains("blank_target"));
+    assert!(dashboard.contains("EditKind::Subscription"));
+    assert!(dashboard.contains("EditKind::Budget"));
+    assert!(dashboard.contains("EditKind::OneOff"));
+    assert!(dashboard.contains("EditKind::Debt"));
 }
 
 #[test]

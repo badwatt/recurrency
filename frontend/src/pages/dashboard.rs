@@ -622,32 +622,18 @@ fn WaveBar(progress: f64, over: bool) -> Element {
     }
 }
 
-/// The kinds of money the one Add button can start.
-const ADD_KINDS: [(
-    &str,
-    crate::state::create_intent::CreateIntent,
-    crate::Route,
-); 4] = [
+/// The kinds of money the one Add button can start, as the editor names them.
+const ADD_KINDS: [(&str, crate::components::entity_dialog::EditKind); 4] = [
     (
         "Subscription",
-        crate::state::create_intent::CreateIntent::Subscription,
-        crate::Route::Subscriptions {},
+        crate::components::entity_dialog::EditKind::Subscription,
     ),
+    ("Budget", crate::components::entity_dialog::EditKind::Budget),
     (
         "One-off payment",
-        crate::state::create_intent::CreateIntent::Transaction,
-        crate::Route::Transactions {},
+        crate::components::entity_dialog::EditKind::OneOff,
     ),
-    (
-        "Debt",
-        crate::state::create_intent::CreateIntent::Debt,
-        crate::Route::Debts {},
-    ),
-    (
-        "Budget",
-        crate::state::create_intent::CreateIntent::Subscription,
-        crate::Route::Subscriptions {},
-    ),
+    ("Debt", crate::components::entity_dialog::EditKind::Debt),
 ];
 
 const WAVE_WIDTH: i32 = 280;
@@ -785,15 +771,16 @@ pub fn Dashboard() -> Element {
                         div {
                             class: "absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
                             onclick: move |event| event.stop_propagation(),
-                            for (label, intent, route) in ADD_KINDS {
+                            for (label, kind) in ADD_KINDS {
                                 button {
                                     key: "{label}",
                                     r#type: "button",
                                     class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
                                     onclick: move |_| {
-                                        *crate::state::create_intent::CREATE_INTENT.write() = Some(intent);
+                                        edit_target.set(Some(
+                                            crate::pages::money_page::blank_target(kind),
+                                        ));
                                         add_open.set(false);
-                                        nav.push(route.clone());
                                     },
                                     {label}
                                 }
