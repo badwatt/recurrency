@@ -69,7 +69,7 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>) -> Element {
         }
         recurrence.set(current);
     };
-    let mut add_date = move |_| {
+    let add_date = move |_| {
         let day: u8 = annual_day().parse().unwrap_or(1);
         let month: u8 = annual_month().parse().unwrap_or(1);
         let mut current = recurrence();
