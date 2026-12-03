@@ -235,7 +235,6 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         account_id,
                         category_id,
                         notes: Some(notes),
-                        logo_url: Some(logo_value.clone()),
                         ..Default::default()
                     };
                     Storage::update_transaction(&id.unwrap_or_default(), &request)
