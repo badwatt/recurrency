@@ -451,6 +451,17 @@ pub fn MoneyPage() -> Element {
         if lists.iter().any(|(empty, loading)| *empty && !loading) {
             reload_money().await;
         }
+        // The editor names accounts and categories, so they have to be here.
+        if ACCOUNTS().accounts.is_empty()
+            && let Ok(data) = Storage::list_accounts().await
+        {
+            ACCOUNTS.write().set_data(data);
+        }
+        if CATEGORIES().categories.is_empty()
+            && let Ok(data) = Storage::list_categories().await
+        {
+            CATEGORIES.write().set_data(data);
+        }
     });
     let needle = MONEY_SEARCH().trim().to_lowercase();
     let kind = filter();
