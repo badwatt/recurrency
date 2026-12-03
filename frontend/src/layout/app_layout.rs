@@ -219,9 +219,9 @@ pub fn AppLayout() -> Element {
                 var current = window.scrollY || document.documentElement.scrollTop;
                 var atEnd = current + window.innerHeight >= document.documentElement.scrollHeight - 80;
                 if (current <= 0 || atEnd || current < lastScroll) {
-                    bar.classList.remove('translate-y-full');
+                    bar.setAttribute('data-hidden', 'false');
                 } else if (current > lastScroll && current > 60) {
-                    bar.classList.add('translate-y-full');
+                    bar.setAttribute('data-hidden', 'true');
                 }
                 lastScroll = Math.max(current, 0);
             }, {passive: true});
@@ -411,8 +411,9 @@ pub fn AppLayout() -> Element {
 
             // ── Floating bar: the tabs and the create button share a row ──
             nav {
-                class: "lg:hidden fixed bottom-3 left-3 right-3 z-30 transition-transform duration-300",
+                class: "lg:hidden fixed bottom-3 left-3 right-3 z-30 transition-all duration-300 data-[hidden=true]:pointer-events-none data-[hidden=true]:translate-y-[140%] data-[hidden=true]:opacity-0",
                 "data-mobile-bar": "true",
+                "data-hidden": "false",
                 div { class: "flex items-end gap-2",
                     div { class: "flex h-14 flex-1 items-center justify-around rounded-2xl border border-border/60 bg-card/95 shadow-xl backdrop-blur-xl",
                         MobileTab {
@@ -573,7 +574,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
                 r#type: "button",
                 aria_label: if open() { "Close create menu" } else { "Create subscription, one-off payment or debt" },
                 aria_expanded: if open() { "true" } else { "false" },
-                class: "flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
+                class: "flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
                 onpointerdown: start_press,
                 onpointerup: end_press,
                 onpointercancel: move |_| pressed.set(false),
@@ -640,7 +641,7 @@ fn AiFab() -> Element {
                 r#type: "button",
                 aria_label: "Open AI assistant",
                 title: "AI assistant",
-                class: "flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90 active:scale-95 transition-transform",
+                class: "flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl hover:bg-primary/90 active:scale-95 transition-transform",
                 onclick: move |_| *AI_CHAT_OPEN.write() = true,
                 {svg_icon(Icon::Ai, 24)}
             }

@@ -40,6 +40,9 @@ pub fn MonthPicker(
     #[props(default)] label: String,
     #[props(default)] class: String,
     #[props(default)] compact: bool,
+    /// Hang the panel from the right edge: for a control that sits on the right.
+    #[props(default)]
+    align_right: bool,
 ) -> Element {
     let mut open = use_signal(|| false);
     let mut picker_year = use_signal(|| year);
@@ -74,7 +77,11 @@ pub fn MonthPicker(
                     onclick: move |_| open.set(false),
                 }
                 div {
-                    class: "absolute left-0 top-[calc(100%+6px)] z-50 w-[268px] rounded-xl border border-border/60 bg-card p-2 shadow-xl",
+                    class: if align_right {
+                        "absolute right-0 top-[calc(100%+6px)] z-50 w-[268px] rounded-xl border border-border/60 bg-card p-2 shadow-xl"
+                    } else {
+                        "absolute left-0 top-[calc(100%+6px)] z-50 w-[268px] rounded-xl border border-border/60 bg-card p-2 shadow-xl"
+                    },
                     onclick: move |event| event.stop_propagation(),
                     div { class: "flex w-full items-center justify-between",
                         button {

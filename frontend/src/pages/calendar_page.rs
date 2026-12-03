@@ -38,29 +38,28 @@ fn CalendarNavigation(
     on_pick: EventHandler<(i32, u32)>,
 ) -> Element {
     rsx! {
-        div { class: "flex items-center justify-between gap-2",
-            // The arrows move a month; the picker says which one, on the right.
-            div { class: "flex items-center gap-2",
-                IconButton {
-                    label: "Previous month".to_string(),
-                    variant: ButtonVariant::Outline,
-                    size: ButtonSize::Icon,
-                    onclick: move |event| on_prev.call(event),
-                    ChevronLeft { size: 16 }
-                }
-                IconButton {
-                    label: "Next month".to_string(),
-                    variant: ButtonVariant::Outline,
-                    size: ButtonSize::Icon,
-                    onclick: move |event| on_next.call(event),
-                    ChevronRight { size: 16 }
-                }
+        // One control on the right: back, the month, forward.
+        div { class: "flex items-center justify-end gap-2",
+            IconButton {
+                label: "Previous month".to_string(),
+                variant: ButtonVariant::Outline,
+                size: ButtonSize::Icon,
+                onclick: move |event| on_prev.call(event),
+                ChevronLeft { size: 16 }
             }
             MonthPicker {
                 year: year,
                 month: month,
                 on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
                 class: "min-w-0",
+                align_right: true,
+            }
+            IconButton {
+                label: "Next month".to_string(),
+                variant: ButtonVariant::Outline,
+                size: ButtonSize::Icon,
+                onclick: move |event| on_next.call(event),
+                ChevronRight { size: 16 }
             }
         }
     }
