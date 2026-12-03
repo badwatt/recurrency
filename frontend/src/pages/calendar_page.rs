@@ -247,7 +247,7 @@ pub fn CalendarPage() -> Element {
         .iter()
         .map(|d| d.map(|d| calendar_day_cell_info(&entries, year, month, d, &currency)))
         .collect();
-    while day_cells.len() % 7 != 0 {
+    while !day_cells.len().is_multiple_of(7) {
         day_cells.push(None);
     }
 

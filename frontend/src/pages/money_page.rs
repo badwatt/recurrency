@@ -467,9 +467,9 @@ pub fn MoneyPage() -> Element {
         .collect();
     match sort() {
         MoneySort::Upcoming => {}
-        MoneySort::Amount => visible.sort_by(|a, b| b.amount.cmp(&a.amount)),
+        MoneySort::Amount => visible.sort_by_key(|item| std::cmp::Reverse(item.amount)),
         MoneySort::Name => {
-            visible.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            visible.sort_by_key(|item| item.name.to_lowercase());
         }
     }
 
