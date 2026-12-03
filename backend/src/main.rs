@@ -290,6 +290,29 @@ fn build_app(db_pool: sqlx::PgPool, enable_web: bool) -> Router {
             "/api/one_off_payments/{id}",
             delete(one_off_payments::handlers::delete),
         )
+        // The name before that: `/api/transactions`. A shipped build still
+        // calls it, and so do the older integrations.
+        .route(
+            "/api/transactions",
+            post(one_off_payments::handlers::create),
+        )
+        .route("/api/transactions", get(one_off_payments::handlers::list))
+        .route(
+            "/api/transactions/date-range",
+            get(one_off_payments::handlers::by_date_range),
+        )
+        .route(
+            "/api/transactions/{id}",
+            get(one_off_payments::handlers::get),
+        )
+        .route(
+            "/api/transactions/{id}",
+            put(one_off_payments::handlers::update),
+        )
+        .route(
+            "/api/transactions/{id}",
+            delete(one_off_payments::handlers::delete),
+        )
         .route("/api/accounts", post(accounts::handlers::create))
         .route("/api/accounts", get(accounts::handlers::list))
         .route(
