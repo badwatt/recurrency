@@ -1,6 +1,8 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Plus, Trash, X};
+use dioxus_icons::lucide::{
+    ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Plus, SquareCheck, SquareCheckBig, Trash, X,
+};
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -411,6 +413,7 @@ pub fn MoneyPage() -> Element {
     let mut bulk_field = use_signal(|| None::<BulkField>);
     let mut bulk_value = use_signal(String::new);
     let mut confirm_delete = use_signal(|| false);
+    let mut delete_one = use_signal(|| None::<(Uuid, MoneyKind)>);
     let mut busy = use_signal(|| false);
     let mut add_open = use_signal(|| false);
     let mut sort = use_signal(MoneySort::default);
@@ -586,6 +589,18 @@ pub fn MoneyPage() -> Element {
                         Eye { size: 16 }
                     }
                 }
+                IconButton {
+                    label: (if selecting() { "Done selecting" } else { "Select" }).to_string(),
+                    variant: if selecting() { ButtonVariant::Primary } else { ButtonVariant::Outline },
+                    size: ButtonSize::Icon,
+                    onclick: move |_| {
+                        selecting.toggle();
+                        if !selecting() {
+                            selected.write().clear();
+                        }
+                    },
+                    if selecting() { SquareCheckBig { size: 16 } } else { SquareCheck { size: 16 } }
+                }
                 div { class: "relative",
                     IconButton {
                         label: "Sort".to_string(),
@@ -641,17 +656,7 @@ pub fn MoneyPage() -> Element {
                         List { size: 15 }
                     }
                 }
-                Button {
-                    variant: if selecting() { ButtonVariant::Primary } else { ButtonVariant::Ghost },
-                    size: ButtonSize::Sm,
-                    onclick: move |_| {
-                        selecting.toggle();
-                        if !selecting() {
-                            selected.write().clear();
-                        }
-                    },
-                    if selecting() { "Done" } else { "Select" }
-                }
+
             }
 
             if selecting() {
@@ -734,7 +739,10 @@ pub fn MoneyPage() -> Element {
                         variant: ButtonVariant::Ghost,
                         size: ButtonSize::Icon,
                         class: "ml-auto text-muted-foreground".to_string(),
-                        onclick: move |_| selected.write().clear(),
+                        onclick: move |_| {
+                            selected.write().clear();
+                            selecting.set(false);
+                        },
                         X { size: 14 }
                     }
                 }
@@ -878,7 +886,11 @@ pub fn MoneyPage() -> Element {
                                             chosen.insert(id);
                                         }
                                     },
-                                    on_notes: move |_| {},
+                                    on_notes: move |_| {
+                                        if let Some(mut record) = edit_target_for(kind, id) {
+                                            edit_target.set(Some(record));
+                                        }
+                                    },
                                     on_toggle: move |_| {
                                         spawn(async move {
                                             set_active_for_selection(vec![(id, kind)], !toggle_active).await;
@@ -889,9 +901,8 @@ pub fn MoneyPage() -> Element {
                                         edit_target.set(record);
                                     },
                                     on_delete: move |_| {
-                                        spawn(async move {
-                                            delete_selection(vec![(id, kind)]).await;
-                                        });
+                                        delete_one.set(Some((id, kind)));
+                                        confirm_delete.set(true);
                                     },
                                 }
                             }
@@ -1108,10 +1119,13 @@ pub fn MoneyPage() -> Element {
                                     &selected(),
                                     &visible_kinds_for(filter(), &needle_all, inactive_only()),
                                 );
+                                let single = delete_one();
                                 busy.set(true);
                                 confirm_delete.set(false);
                                 spawn(async move {
-                                    delete_selection(chosen).await;
+                                    delete_selection(single.map(|one| vec![one]).unwrap_or(chosen))
+                                        .await;
+                                    delete_one.set(None);
                                     busy.set(false);
                                     selected.write().clear();
                                 });
