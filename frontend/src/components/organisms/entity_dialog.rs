@@ -396,9 +396,6 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                     }
                 }
                 if kind == EditKind::Subscription || kind == EditKind::Budget {
-                    Field { label: "Billing schedule",
-                        BillingSchedule { recurrence: recurrence }
-                    }
                 }
                 if kind == EditKind::OneOff || kind == EditKind::Debt {
                     Field { label: if kind == EditKind::OneOff { "Date" } else { "Start date" },
@@ -408,17 +405,48 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         }
                     }
                 } else {
-                    Field { label: "First payment", hint: "Leave empty to start from today.".to_string(),
-                        DatePicker {
-                            value: date(),
-                            on_input: move |value: String| date.set(value),
+                    div { class: "grid gap-3 sm:grid-cols-2",
+                        div { class: "space-y-2",
+                            if date().trim().is_empty() {
+                                Button {
+                                    variant: ButtonVariant::Outline,
+                                    size: ButtonSize::Sm,
+                                    class: "w-full border-primary/30 bg-primary/5 text-primary".to_string(),
+                                    onclick: move |_| date.set(chrono::Utc::now().date_naive().to_string()),
+                                    "Add first payment"
+                                }
+                            } else {
+                                Field { label: "First payment",
+                                    DatePicker {
+                                        value: date(),
+                                        on_input: move |value: String| date.set(value),
+                                    }
+                                }
+                            }
+                        }
+                        div { class: "space-y-2",
+                            if end_date().trim().is_empty() {
+                                Button {
+                                    variant: ButtonVariant::Outline,
+                                    size: ButtonSize::Sm,
+                                    class: "w-full border-primary/30 bg-primary/5 text-primary".to_string(),
+                                    onclick: move |_| end_date.set(chrono::Utc::now().date_naive().to_string()),
+                                    "Add end date"
+                                }
+                            } else {
+                                Field { label: "End date",
+                                    DatePicker {
+                                        value: end_date(),
+                                        on_input: move |value: String| end_date.set(value),
+                                    }
+                                }
+                            }
                         }
                     }
-                    Field { label: "End date", hint: "Last billing date (inclusive).".to_string(),
-                        DatePicker {
-                            value: end_date(),
-                            on_input: move |value: String| end_date.set(value),
-                        }
+                }
+                if kind == EditKind::Subscription || kind == EditKind::Budget {
+                    Field { label: "Billing schedule",
+                        BillingSchedule { recurrence: recurrence }
                     }
                 }
                 if kind == EditKind::Debt {
