@@ -668,7 +668,7 @@ pub fn MoneyPage() -> Element {
 
             if selecting() {
                 div {
-                    class: "sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-[14px] border border-primary/40 bg-card/95 px-3 py-2 shadow-lg backdrop-blur",
+                    class: "sticky top-[4.25rem] z-30 flex flex-wrap items-center gap-2 rounded-[14px] border border-primary/40 bg-card/95 px-3 py-2 shadow-lg backdrop-blur",
                     role: "status",
                     aria_live: "polite",
                     span { class: "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums",
