@@ -422,6 +422,7 @@ mod tests {
     fn create_request_with_category() {
         let req = CreateSubscriptionRequest {
             account_id: Uuid::nil(),
+            kind: "subscription".to_string(),
             name: "Hulu".into(),
             amount: dec!(12.99),
             currency: "USD".into(),
@@ -548,6 +549,7 @@ mod subscription_tests {
     fn subscription_from_request_defaults() {
         let cat = Uuid::new_v4();
         let req = CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Netflix".into(),
             amount: dec!(9.99),
@@ -573,6 +575,7 @@ mod subscription_tests {
     fn subscription_from_request_full() {
         let cat = Uuid::new_v4();
         let req = CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Spotify".into(),
             amount: dec!(5.99),

@@ -84,6 +84,7 @@ mod tests {
     #[test]
     fn create_subscription_request_fields() {
         let req = CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Netflix".into(),
             amount: dec!(15.99),
@@ -111,6 +112,7 @@ mod tests {
     #[test]
     fn create_subscription_request_with_notes() {
         let req = CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Spotify".into(),
             amount: dec!(9.99),
@@ -310,6 +312,7 @@ mod tests {
     #[test]
     fn create_request_serialization() {
         let req = CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Netflix".into(),
             amount: dec!(15.99),
@@ -395,6 +398,7 @@ mod tests {
 
     fn sample_request() -> CreateSubscriptionRequest {
         CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Netflix".into(),
             amount: dec!(10),

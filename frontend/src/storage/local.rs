@@ -1579,6 +1579,7 @@ mod tests {
 
     fn subscription_request(start: NaiveDate) -> CreateSubscriptionRequest {
         CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             name: "Streaming".into(),
             amount: dec!(9.99),
             currency: "EUR".into(),
