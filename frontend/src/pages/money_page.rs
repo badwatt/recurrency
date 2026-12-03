@@ -203,6 +203,7 @@ pub(crate) fn blank_target(kind: EditKind) -> EditTarget {
         monthly_payment: String::new(),
         debt_type: String::new(),
         logo_url: String::new(),
+        schedule_day: String::new(),
     }
 }
 
@@ -234,6 +235,10 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 monthly_payment: String::new(),
                 debt_type: String::new(),
                 logo_url: sub.logo_url.clone().unwrap_or_default(),
+                schedule_day: sub
+                    .schedule_day
+                    .map(|day| day.to_string())
+                    .unwrap_or_default(),
             })
         }
         MoneyKind::OneOff => {
@@ -254,6 +259,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 monthly_payment: String::new(),
                 debt_type: String::new(),
                 logo_url: txn.logo_url.clone().unwrap_or_default(),
+                schedule_day: String::new(),
             })
         }
         MoneyKind::Debt | MoneyKind::All => {
@@ -277,6 +283,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                     .unwrap_or_default(),
                 debt_type: debt.debt_type.clone(),
                 logo_url: debt.logo_url.clone().unwrap_or_default(),
+                schedule_day: String::new(),
             })
         }
     }

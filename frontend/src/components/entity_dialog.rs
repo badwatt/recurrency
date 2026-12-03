@@ -54,6 +54,7 @@ pub struct EditTarget {
     pub monthly_payment: String,
     pub debt_type: String,
     pub logo_url: String,
+    pub schedule_day: String,
 }
 
 /// One dialog for every kind of money: the same fields, the same endpoints.
@@ -70,6 +71,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut frequency = use_signal(String::new);
     let mut monthly = use_signal(String::new);
     let mut logo = use_signal(String::new);
+    let mut schedule_day = use_signal(String::new);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
@@ -94,6 +96,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         frequency.set(record.frequency.clone());
         monthly.set(record.monthly_payment.clone());
         logo.set(record.logo_url.clone());
+        schedule_day.set(record.schedule_day.clone());
         error.set(String::new());
     });
 
@@ -139,6 +142,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         let frequency = frequency();
         let monthly_value = monthly().trim().parse::<Decimal>().ok();
         let logo_value = logo();
+        let day_of_month = schedule_day().trim().parse::<i16>().ok();
         saving.set(true);
 
         spawn(async move {
@@ -158,7 +162,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         } else {
                             frequency.clone()
                         },
-                        schedule_day: None,
+                        schedule_day: day_of_month,
                         schedule_month: None,
                         recurrence: None,
                         is_active: Some(true),
@@ -216,6 +220,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             frequency
                         }),
                         start_date: Some(day),
+                        schedule_day: day_of_month,
                         end_date: end,
                         clear_end_date: end.is_none(),
                         notes: Some(notes),
@@ -376,6 +381,17 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             on_change: move |value: String| frequency.set(value),
                             searchable: false,
                             class: "w-full",
+                        }
+                    }
+                }
+                if kind == EditKind::Subscription || kind == EditKind::Budget {
+                    Field { label: "Day of the month",
+                        Input {
+                            value: schedule_day(),
+                            r#type: "text",
+                            inputmode: "numeric",
+                            placeholder: "Last day if empty".to_string(),
+                            on_input: move |value: String| schedule_day.set(value),
                         }
                     }
                 }
