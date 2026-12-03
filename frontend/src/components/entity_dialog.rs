@@ -346,7 +346,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                     }
                 }
                 div { class: "grid gap-3 sm:grid-cols-2",
-                    Field { label: if kind == EditKind::OneOff { "Date" } else { "Start date" },
+                    Field { label: if kind == EditKind::OneOff { "Date" } else { "First payment" },
                         DatePicker {
                             value: date(),
                             on_input: move |value: String| date.set(value),
