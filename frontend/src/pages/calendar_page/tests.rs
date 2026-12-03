@@ -924,8 +924,8 @@ fn calendar_page_uses_grid_for_days() {
     let src = include_str!("../calendar_page.rs");
     // Calendar must use a grid layout for days
     assert!(
-        src.contains("grid grid-cols-7"),
-        "Calendar should use grid-cols-7 for day layout"
+        src.contains("grid-cols-[repeat(7,minmax(0,1fr))]"),
+        "Calendar should use seven equal columns for the day layout"
     );
 }
 
