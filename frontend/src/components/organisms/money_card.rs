@@ -204,7 +204,7 @@ pub fn MoneyCard(
                             label: "Duplicate".to_string(),
                             size: ButtonSize::IconSm,
                             radius: ButtonRadius::Lg,
-                            class: "text-muted-foreground opacity-40 hover:bg-muted".to_string(),
+                            class: "hover:bg-muted".to_string(),
                             onclick: move |_| on_duplicate.call(()),
                             Copy { size: 14 }
                         }

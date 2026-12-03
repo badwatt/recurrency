@@ -949,7 +949,7 @@ pub fn MoneyPage() -> Element {
                                     notes: item.notes.clone(),
                                     selection_mode: selecting(),
                                     selected: selected().contains(&item.id),
-                                    can_toggle: is_subscription,
+                                    can_toggle: kind != MoneyKind::OneOff,
                                     progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
                                     can_pay: debt_progress(kind, &item)
                                         .map(|(_, _, can_pay)| can_pay)

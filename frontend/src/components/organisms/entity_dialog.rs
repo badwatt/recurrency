@@ -86,6 +86,20 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         let Some(record) = target() else {
             return;
         };
+        if CATEGORIES().categories.is_empty() {
+            spawn(async move {
+                if let Ok(data) = Storage::list_categories().await {
+                    CATEGORIES.write().set_data(data);
+                }
+            });
+        }
+        if ACCOUNTS().accounts.is_empty() {
+            spawn(async move {
+                if let Ok(data) = Storage::list_accounts().await {
+                    ACCOUNTS.write().set_data(data);
+                }
+            });
+        }
         name.set(record.name.clone());
         amount.set(record.amount.clone());
         date.set(record.date.to_string());
@@ -97,7 +111,18 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         );
         currency.set(record.currency.clone());
         account.set(record.account_id.to_string());
-        category.set(record.category_id.to_string());
+        let fallback = CATEGORIES()
+            .categories
+            .iter()
+            .find(|category| category.is_system || category.is_default)
+            .map(|category| category.id.to_string())
+            .unwrap_or_default();
+        let chosen = record.category_id.to_string();
+        category.set(if chosen.starts_with("00000000") {
+            fallback
+        } else {
+            chosen
+        });
         notes.set(record.notes.clone());
         frequency.set(record.frequency.clone());
         monthly.set(record.monthly_payment.clone());
