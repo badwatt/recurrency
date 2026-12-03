@@ -366,25 +366,19 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                     Field { label: "Billing schedule",
                         SelectMenu {
                             value: if frequency().is_empty() { "monthly".to_string() } else { frequency() },
-                            options: [
-                                ("weekly", "Every week"),
-                                ("biweekly", "Every two weeks"),
-                                ("monthly", "Every month"),
-                                ("bimonthly", "Every two months"),
-                                ("quarterly", "Every three months"),
-                                ("semiannual", "Twice a year"),
-                                ("yearly", "Every year"),
-                            ]
+                            options: crate::utils::constants::FREQUENCIES
                             .iter()
-                            .map(|(value, label)| SelectOption::new(*value, *label))
-                            .collect::<Vec<_>>(),
+                                .map(|(value, label)| SelectOption::new(*value, *label))
+                                .collect::<Vec<_>>(),
                             on_change: move |value: String| frequency.set(value),
                             searchable: false,
                             class: "w-full",
                         }
                     }
                 }
-                if kind == EditKind::Subscription || kind == EditKind::Budget {
+                if (kind == EditKind::Subscription || kind == EditKind::Budget)
+                    && matches!(frequency().as_str(), "monthly" | "yearly")
+                {
                     Field { label: "Day of the month",
                         Input {
                             value: schedule_day(),
