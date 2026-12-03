@@ -489,7 +489,7 @@ pub fn AppLayout() -> Element {
                     // The two shortcuts sit over the button they belong to.
                     div { class: "relative",
                         if fab_open() {
-                            div { class: "absolute -top-11 right-0 flex items-center gap-2",
+                            div { class: "absolute -top-11 right-0 z-40 flex items-center gap-2",
                                 button {
                                     r#type: "button",
                                     aria_label: "Search money",
@@ -581,7 +581,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
             // The menu floats above the button, so the bar keeps its width.
             if open() {
                 div {
-                    class: "absolute bottom-[4.75rem] right-0 flex w-52 flex-col items-stretch gap-2",
+                    class: "absolute bottom-[6.75rem] right-0 z-40 flex w-52 flex-col items-stretch gap-2",
                     for (label, intent, icon) in [
                         ("Debt", CreateIntent::Debt, Icon::Debts),
                         ("One-off payment", CreateIntent::Transaction, Icon::Transactions),
