@@ -31,8 +31,11 @@ pub fn MoneyCard(
     selection_mode: bool,
     selected: bool,
     can_toggle: bool,
-    /// Paid instalments against the total, for a debt.
-    progress: Option<(i64, i64)>,
+    /// How far a debt is paid: the filled part of the bar, 0 to 100.
+    progress: Option<i64>,
+    /// What the bar says, when it says anything.
+    progress_label: String,
+    can_pay: bool,
     on_pay: EventHandler<()>,
     on_select: EventHandler<()>,
     on_notes: EventHandler<()>,
@@ -117,16 +120,16 @@ pub fn MoneyCard(
                     ConvertedAmount { amount: amount, currency: currency.clone() }
                 }
 
-                if let Some((paid, total)) = progress.filter(|(_, total)| *total > 0) {
+                if let Some(percent) = progress {
                     div { class: "space-y-1",
                         div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
                             div {
                                 class: "h-full rounded-full bg-primary",
-                                style: "width: {paid.saturating_mul(100) / total}%",
+                                style: "width: {percent.clamp(0, 100)}%",
                             }
                         }
                         p { class: "text-[11px] font-medium text-muted-foreground",
-                            "Paid {paid} of {total}"
+                            {progress_label.clone()}
                         }
                     }
                 }
@@ -150,7 +153,7 @@ pub fn MoneyCard(
 
                 if !selection_mode {
                     div { class: "mt-auto flex items-center gap-0.5 pt-1",
-                        if progress.is_some() {
+                        if can_pay {
                             Button {
                                 variant: ButtonVariant::Outline,
                                 size: ButtonSize::Xs,

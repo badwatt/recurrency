@@ -200,15 +200,34 @@ const ADD_KINDS: [(
     ),
 ];
 
-/// How many of a debt's instalments are paid, out of how many.
-fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, i64)> {
+/// How far a debt is: instalments when the plan has them, the paid share of the
+/// amount otherwise. A debt always shows its bar.
+fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, String, bool)> {
     if kind != MoneyKind::Debt {
         return None;
     }
     let debts = DEBTS();
     let plan = debts.debts.iter().find(|debt| debt.id == item.id)?;
-    let (paid, total) = plan.installment()?;
-    Some((paid as i64, total as i64))
+    let can_pay = plan.remaining_amount > Decimal::ZERO;
+
+    if let Some((paid, total)) = plan.installment() {
+        let percent = if total == 0 {
+            0
+        } else {
+            i64::from(paid.saturating_sub(1)) * 100 / i64::from(total)
+        };
+        return Some((percent, format!("Payment {paid} of {total}"), can_pay));
+    }
+
+    let total: f64 = plan.total_amount.try_into().ok()?;
+    let remaining: f64 = plan.remaining_amount.try_into().ok()?;
+    if total <= 0.0 {
+        return None;
+    }
+    let paid = plan.paid_amount;
+    let paid_value: f64 = paid.try_into().unwrap_or(total - remaining);
+    let percent = ((paid_value / total) * 100.0).round().clamp(0.0, 100.0) as i64;
+    Some((percent, format!("Paid {percent}%"), can_pay))
 }
 
 /// What the current filters show, as (id, kind).
@@ -723,7 +742,13 @@ pub fn MoneyPage() -> Element {
                                     selection_mode: selecting(),
                                     selected: selected().contains(&item.id),
                                     can_toggle: is_subscription,
-                                    progress: debt_progress(kind, &item),
+                                    progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
+                                    progress_label: debt_progress(kind, &item)
+                                        .map(|(_, label, _)| label)
+                                        .unwrap_or_default(),
+                                    can_pay: debt_progress(kind, &item)
+                                        .map(|(_, _, can_pay)| can_pay)
+                                        .unwrap_or(false),
                                     on_pay: {
                                         let id = item.id;
                                         move |_| {
