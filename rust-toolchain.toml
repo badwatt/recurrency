@@ -1,0 +1,6 @@
+[toolchain]
+# The only place the version is written; flake.nix reads this file.
+channel = "1.100.1"
+components = ["rust-src", "rust-analyzer", "clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown", "aarch64-linux-android"]
+profile = "default"

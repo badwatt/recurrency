@@ -13,6 +13,7 @@
   outputs = { self, nixpkgs, flake-utils, rust-overlay }:
     flake-utils.lib.eachDefaultSystem (system:
       let
+        lib = nixpkgs.lib;
         pkgs = import nixpkgs {
             inherit system;
             overlays = [
@@ -30,17 +31,15 @@
               })
             ];
           };
-        rustToolchain = pkgs.rust-bin.stable."1.100.0".default.override {
-          extensions = [ "rust-src" "rust-analyzer" "clippy" "rustfmt" ];
-          # The web build of the native shell needs this one.
-          targets = [ "wasm32-unknown-unknown" ];
-        };
-        rustAndroid = pkgs.rust-bin.stable."1.100.0".default.override {
-          targets = [
-            "aarch64-linux-android"
-            "armv7-linux-androideabi"
-            "x86_64-linux-android"
-          ];
+        # The version, the components and the targets live in the toolchain
+        # files; this reads them instead of repeating them.
+        # The version, the components and the targets live in the toolchain
+        # files; this reads them instead of repeating them.
+        androidToolchain =
+          (builtins.fromTOML (builtins.readFile ./rust-toolchain-android.toml)).toolchain;
+        rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+        rustAndroid = pkgs.rust-bin.stable.${androidToolchain.channel}.default.override {
+          targets = androidToolchain.targets;
         };
       in
       {
