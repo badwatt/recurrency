@@ -36,6 +36,7 @@ pub use logo_image::logo_image_with_fallback;
 pub mod entity_dialog;
 pub mod entry_form;
 pub mod field;
+pub mod label_dialog;
 pub mod money_card;
 pub mod month_picker;
 pub mod page_header;

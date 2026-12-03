@@ -1,6 +1,7 @@
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::card::Card;
 use crate::components::entity_dialog::EntityDialog;
+use crate::components::label_dialog::LabelDialog;
 use crate::components::segmented::{SegmentOption, SegmentedControl};
 use chrono::{Datelike, Local, NaiveDate};
 use dioxus::prelude::*;
@@ -728,6 +729,7 @@ pub fn Dashboard() -> Element {
 
     let mut add_open = use_signal(|| false);
     let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
+    let mut label_target = use_signal(|| None::<crate::components::label_dialog::LabelTarget>);
     let mut hovered_account = use_signal(|| None::<Uuid>);
     let mut hovered_category = use_signal(|| None::<Uuid>);
     let mut ledger_view = use_signal(|| LedgerView::Accounts);
@@ -814,6 +816,26 @@ pub fn Dashboard() -> Element {
                 }
             }
 
+
+            LabelDialog {
+                target: label_target,
+                on_saved: move |_| {
+                    spawn(async move {
+                        if let Ok(data) = Storage::list_accounts().await {
+                            ACCOUNTS.write().set_data(data);
+                        }
+                        if let Ok(data) = Storage::list_categories().await {
+                            CATEGORIES.write().set_data(data);
+                        }
+                        if let Ok(data) = Storage::list_subscriptions().await {
+                            SUBSCRIPTIONS.write().set_data(data);
+                        }
+                        if let Ok(data) = Storage::list_transactions().await {
+                            TRANSACTIONS.write().set_data(data);
+                        }
+                    });
+                }
+            }
 
             EntityDialog {
                 target: edit_target,
@@ -1110,12 +1132,30 @@ pub fn Dashboard() -> Element {
                                     } else {
                                         "px-5 md:px-6 py-4 grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem] gap-x-4 gap-y-3 items-center hover:bg-muted/20 focus:bg-muted/20 focus:outline-none transition-colors"
                                     };
-                                    let nav_account = nav;
                                     rsx! {
                                         div {
                                             onclick: move |_| {
-                                                *crate::state::settings_tab::SETTINGS_CATEGORIES.write() = Some(false);
-                                                nav_account.push(crate::Route::SettingsMoney {});
+                                                if let Some(account) = ACCOUNTS()
+                                                    .accounts
+                                                    .iter()
+                                                    .find(|account| account.id == account_id)
+                                                {
+                                                    label_target.set(Some(
+                                                        crate::components::label_dialog::LabelTarget {
+                                                            kind: crate::components::label_dialog::LabelKind::Account,
+                                                            id: account.id,
+                                                            name: account.name.clone(),
+                                                            color: account
+                                                                .color
+                                                                .clone()
+                                                                .unwrap_or_else(|| "#6b7280".to_string()),
+                                                            icon: account
+                                                                .icon
+                                                                .clone()
+                                                                .unwrap_or_else(|| "Tag".to_string()),
+                                                        },
+                                                    ));
+                                                }
                                             },
                                             key: "{account.account_id}",
                                             class: row_class.to_string(),
