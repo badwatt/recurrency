@@ -217,12 +217,11 @@ pub fn AppLayout() -> Element {
             window.addEventListener('scroll', function() {
                 if (!bar && !findBar()) return;
                 var current = window.scrollY || document.documentElement.scrollTop;
-                if (current <= 0) {
+                var atEnd = current + window.innerHeight >= document.documentElement.scrollHeight - 80;
+                if (current <= 0 || atEnd || current < lastScroll) {
                     bar.classList.remove('translate-y-full');
                 } else if (current > lastScroll && current > 60) {
                     bar.classList.add('translate-y-full');
-                } else if (current < lastScroll) {
-                    bar.classList.remove('translate-y-full');
                 }
                 lastScroll = Math.max(current, 0);
             }, {passive: true});
@@ -450,25 +449,27 @@ pub fn AppLayout() -> Element {
 
                     // The two shortcuts sit over the button they belong to.
                     div { class: "relative",
-                        div { class: "absolute -top-14 right-0 flex items-center gap-2",
-                            button {
-                                r#type: "button",
-                                aria_label: "Search money",
-                                class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
-                                onclick: move |_| {
-                                    nav.push(crate::Route::Money {});
-                                    let _ = dioxus::document::eval(
-                                        "setTimeout(function(){var f=document.getElementById('money-search'); if(f) f.focus();}, 120);",
-                                    );
-                                },
-                                {svg_icon(Icon::SearchMini, 18)}
-                            }
-                            button {
-                                r#type: "button",
-                                aria_label: "Open AI assistant",
-                                class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
-                                onclick: move |_| *AI_CHAT_OPEN.write() = true,
-                                {svg_icon(Icon::Ai, 18)}
+                        if fab_open() {
+                            div { class: "absolute -top-14 right-0 flex items-center gap-2",
+                                button {
+                                    r#type: "button",
+                                    aria_label: "Search money",
+                                    class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
+                                    onclick: move |_| {
+                                        nav.push(crate::Route::Money {});
+                                        let _ = dioxus::document::eval(
+                                            "setTimeout(function(){var f=document.getElementById('money-search'); if(f) f.focus();}, 120);",
+                                        );
+                                    },
+                                    {svg_icon(Icon::SearchMini, 18)}
+                                }
+                                button {
+                                    r#type: "button",
+                                    aria_label: "Open AI assistant",
+                                    class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
+                                    onclick: move |_| *AI_CHAT_OPEN.write() = true,
+                                    {svg_icon(Icon::Ai, 18)}
+                                }
                             }
                         }
                         MobileCreateFab { open: fab_open }
