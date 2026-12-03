@@ -137,7 +137,7 @@ pub fn AiChat() -> Element {
                 *AI_CHAT_OPEN.write() = false;
             },
             title: "AI assistant".to_string(),
-            div { class: "flex min-h-0 flex-1 flex-col gap-3",
+            div { class: "flex h-[70vh] flex-col gap-3",
                 div { class: "min-h-0 flex-1 space-y-3 overflow-y-auto pr-1",
                     for (index, line) in messages().iter().enumerate() {
                         div {
@@ -162,7 +162,7 @@ pub fn AiChat() -> Element {
                         event.prevent_default();
                         send.call(());
                     },
-                    class: "flex items-end gap-2 border-t border-border/60 pt-3",
+                    class: "flex shrink-0 items-end gap-2 border-t border-border/60 pt-3",
                     Textarea {
                         value: input(),
                         on_input: move |value| input.set(value),
@@ -207,10 +207,6 @@ pub fn AiChat() -> Element {
                         class: "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50".to_string(),
                         Send { size: 17 }
                     }
-                }
-                p { class: "text-[11px] text-muted-foreground",
-                    Bot { size: 12 }
-                    "Actions are executed with your permissions after confirmation by the assistant."
                 }
             }
         }
