@@ -1,15 +1,15 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{Eye, EyeOff, PiggyBank, Plus, Receipt, Repeat, Trash, Wallet, X};
+use dioxus_icons::lucide::{ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Plus, Trash, X};
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::components::badge::{Badge, BadgeVariant};
 use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
-use crate::components::card::Card;
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
+use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_header::PageHeader;
 use crate::components::search_input::SearchInput;
@@ -61,6 +61,7 @@ impl MoneyKind {
 }
 
 /// One row of the money list, whatever it came from.
+#[derive(Clone)]
 struct MoneyItem {
     id: Uuid,
     kind: MoneyKind,
@@ -142,6 +143,27 @@ fn items() -> Vec<MoneyItem> {
 enum BulkField {
     Account,
     Category,
+}
+
+/// How the list is ordered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum MoneySort {
+    #[default]
+    Upcoming,
+    Amount,
+    Name,
+}
+
+impl MoneySort {
+    const ALL: [Self; 3] = [Self::Upcoming, Self::Amount, Self::Name];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Upcoming => "Upcoming",
+            Self::Amount => "Amount",
+            Self::Name => "Name",
+        }
+    }
 }
 
 /// What a bulk press asks for.
@@ -285,6 +307,9 @@ pub fn MoneyPage() -> Element {
     let mut confirm_delete = use_signal(|| false);
     let mut busy = use_signal(|| false);
     let mut add_open = use_signal(|| false);
+    let mut sort = use_signal(MoneySort::default);
+    let mut sort_open = use_signal(|| false);
+    let mut as_list = use_signal(|| false);
 
     // Opened straight from a URL, the lists are still empty: ask for them.
     use_future(move || async move {
@@ -325,12 +350,19 @@ pub fn MoneyPage() -> Element {
             .map(|(_, count)| *count)
             .unwrap_or_default()
     };
-    let visible: Vec<MoneyItem> = all
+    let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
         .filter(|item| !inactive_only() || !item.active)
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
+    match sort() {
+        MoneySort::Upcoming => {}
+        MoneySort::Amount => visible.sort_by(|a, b| b.amount.cmp(&a.amount)),
+        MoneySort::Name => {
+            visible.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        }
+    }
 
     // One copy of the needle per handler that needs it.
     let needle_inactive = needle.clone();
@@ -416,6 +448,61 @@ pub fn MoneyPage() -> Element {
                         EyeOff { size: 16 }
                     } else {
                         Eye { size: 16 }
+                    }
+                }
+                div { class: "relative",
+                    IconButton {
+                        label: "Sort".to_string(),
+                        variant: ButtonVariant::Outline,
+                        size: ButtonSize::Icon,
+                        onclick: move |_| sort_open.toggle(),
+                        ArrowDownUp { size: 16 }
+                    }
+                    if sort_open() {
+                        div {
+                            class: "absolute right-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
+                            onclick: move |event| event.stop_propagation(),
+                            for option in MoneySort::ALL {
+                                button {
+                                    key: "{option.label()}",
+                                    r#type: "button",
+                                    class: if sort() == option {
+                                        "block w-full bg-primary/10 px-3 py-2 text-left text-sm font-medium"
+                                    } else {
+                                        "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                                    },
+                                    onclick: move |_| {
+                                        sort.set(option);
+                                        sort_open.set(false);
+                                    },
+                                    {option.label()}
+                                }
+                            }
+                        }
+                    }
+                }
+                div { class: "flex items-center rounded-full border border-border/60 p-0.5",
+                    button {
+                        r#type: "button",
+                        aria_label: "Grid view".to_string(),
+                        class: if !as_list() {
+                            "inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-foreground"
+                        } else {
+                            "inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+                        },
+                        onclick: move |_| as_list.set(false),
+                        LayoutGrid { size: 15 }
+                    }
+                    button {
+                        r#type: "button",
+                        aria_label: "List view".to_string(),
+                        class: if as_list() {
+                            "inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-foreground"
+                        } else {
+                            "inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+                        },
+                        onclick: move |_| as_list.set(true),
+                        List { size: 15 }
                     }
                 }
                 Button {
@@ -523,6 +610,52 @@ pub fn MoneyPage() -> Element {
                     description: "Add a subscription, a debt or a one-off payment to see it here.".to_string(),
                 }
             } else {
+                if as_list() {
+                    div { class: "flex flex-col gap-2",
+                        for item in visible.clone() {
+                            div {
+                                key: "{item.id}",
+                                class: "flex items-center gap-3 rounded-xl border border-border/40 bg-card/80 px-4 py-3",
+                                div { class: "flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted",
+                                    {logo_image_with_fallback(
+                                        &format!("money-row-{}", item.id),
+                                        item.logo_url.as_deref(),
+                                        &item.name,
+                                        "h-9 w-9 object-contain",
+                                    )}
+                                }
+                                div { class: "min-w-0 flex-1",
+                                    p { class: "truncate text-sm font-semibold", {item.name.clone()} }
+                                    p { class: "text-xs text-muted-foreground",
+                                        {format!("Next: {}", format_display_date(&item.date))}
+                                    }
+                                }
+                                Badge { variant: BadgeVariant::Secondary,
+                                    {item.kind.label().trim_end_matches('s').to_string()}
+                                }
+                                span { class: "w-24 shrink-0 text-right text-sm font-bold tabular-nums",
+                                    {format_currency(item.amount, &item.currency)}
+                                }
+                                IconButton {
+                                    label: "Delete".to_string(),
+                                    variant: ButtonVariant::Ghost,
+                                    size: ButtonSize::Icon,
+                                    class: "text-red-500 hover:bg-red-500/10".to_string(),
+                                    onclick: {
+                                        let id = item.id;
+                                        let kind = item.kind;
+                                        move |_| {
+                                            spawn(async move {
+                                                delete_selection(vec![(id, kind)]).await;
+                                            });
+                                        }
+                                    },
+                                    Trash { size: 14 }
+                                }
+                            }
+                        }
+                    }
+                } else {
                 div { class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
                     for item in visible {
                         {
@@ -560,7 +693,7 @@ pub fn MoneyPage() -> Element {
                                     id: item.id.to_string(),
                                     name: name.clone(),
                                     logo_url: item.logo_url.clone(),
-                                    kind_label: if matches!(kind, MoneyKind::Subscription) { None } else { Some(kind.label().trim_end_matches('s').to_string()) },
+                                    kind_label: Some(kind.label().trim_end_matches('s').to_string()),
                                     status_label: if item.finished { "Finalized".to_string() } else if item.active { "Active".to_string() } else { "Inactive".to_string() },
                                     is_active: item.active,
                                     finalized: item.finished,
@@ -603,6 +736,7 @@ pub fn MoneyPage() -> Element {
                             }
                         }
                     }
+                }
                 }
             }
 

@@ -3,6 +3,7 @@ use crate::components::card::Card;
 use crate::components::segmented::{SegmentOption, SegmentedControl};
 use chrono::{Datelike, Local, NaiveDate};
 use dioxus::prelude::*;
+use dioxus_icons::lucide::Plus;
 use rust_decimal::Decimal;
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -617,6 +618,29 @@ fn WaveBar(progress: f64, over: bool) -> Element {
     }
 }
 
+/// The kinds of money the one Add button can start.
+const ADD_KINDS: [(
+    &str,
+    crate::state::create_intent::CreateIntent,
+    crate::Route,
+); 3] = [
+    (
+        "Subscription",
+        crate::state::create_intent::CreateIntent::Subscription,
+        crate::Route::Subscriptions {},
+    ),
+    (
+        "One-off payment",
+        crate::state::create_intent::CreateIntent::Transaction,
+        crate::Route::Transactions {},
+    ),
+    (
+        "Debt",
+        crate::state::create_intent::CreateIntent::Debt,
+        crate::Route::Debts {},
+    ),
+];
+
 const WAVE_WIDTH: i32 = 280;
 const WAVE_HEIGHT: i32 = 20;
 /// y = 10 + 8·sin(2πx/26), sampled every 2 px.
@@ -695,6 +719,7 @@ pub fn Dashboard() -> Element {
     let upcoming = upcoming_payments(&sub_state.subscriptions, &txns_state.transactions, today);
     let upcoming_top5: Vec<_> = upcoming.iter().take(5).collect();
 
+    let mut add_open = use_signal(|| false);
     let mut hovered_account = use_signal(|| None::<Uuid>);
     let mut hovered_category = use_signal(|| None::<Uuid>);
     let mut ledger_view = use_signal(|| LedgerView::Accounts);
@@ -751,84 +776,36 @@ pub fn Dashboard() -> Element {
                         "What to transfer into each account, and what is still left to pay."
                     }
                 }
-                div { class: "hidden md:flex flex-wrap gap-2",
-                    {
-                        let nav1 = nav;
-                        rsx! {
-                            a {
-                                href: "/subscriptions",
-                                class: "inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 active:scale-[0.97] transition-all duration-200",
-                                onclick: move |e| {
-                                    e.prevent_default();
-                                    *crate::state::create_intent::CREATE_INTENT.write() =
-                                        Some(crate::state::create_intent::CreateIntent::Subscription);
-                                    nav1.push(crate::Route::Subscriptions {});
-                                },
-                                svg {
-                                    view_box: "0 0 24 24",
-                                    fill: "none",
-                                    stroke: "currentColor",
-                                    stroke_width: "2",
-                                    class: "h-4 w-4",
-                                    line { x1: "12", y1: "5", x2: "12", y2: "19" }
-                                    line { x1: "5", y1: "12", x2: "19", y2: "12" }
-                                }
-                                "Add subscription"
-                            }
-                        }
+                div { class: "relative hidden md:block",
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        size: ButtonSize::Sm,
+                        onclick: move |_| add_open.toggle(),
+                        Plus { size: 14 }
+                        "Add"
                     }
-                    {
-                        let nav2 = nav;
-                        rsx! {
-                            a {
-                                href: "/transactions",
-                                class: "inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent active:scale-[0.97] transition-all duration-200",
-                                onclick: move |e| {
-                                    e.prevent_default();
-                                    *crate::state::create_intent::CREATE_INTENT.write() =
-                                        Some(crate::state::create_intent::CreateIntent::Transaction);
-                                    nav2.push(crate::Route::Transactions {});
-                                },
-                                svg {
-                                    view_box: "0 0 24 24",
-                                    fill: "none",
-                                    stroke: "currentColor",
-                                    stroke_width: "2",
-                                    class: "h-4 w-4",
-                                    line { x1: "12", y1: "1", x2: "12", y2: "23" }
-                                    path { d: "M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 1 1 0 7H6" }
+                    if add_open() {
+                        div {
+                            class: "absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
+                            onclick: move |event| event.stop_propagation(),
+                            for (label, intent, route) in ADD_KINDS {
+                                button {
+                                    key: "{label}",
+                                    r#type: "button",
+                                    class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+                                    onclick: move |_| {
+                                        *crate::state::create_intent::CREATE_INTENT.write() = Some(intent);
+                                        add_open.set(false);
+                                        nav.push(route.clone());
+                                    },
+                                    {label}
                                 }
-                                "Add one-off payment"
-                            }
-                        }
-                    }
-                    {
-                        let nav3 = nav;
-                        rsx! {
-                            a {
-                                href: "/debts",
-                                class: "inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent active:scale-[0.97] transition-all duration-200",
-                                onclick: move |e| {
-                                    e.prevent_default();
-                                    *crate::state::create_intent::CREATE_INTENT.write() =
-                                        Some(crate::state::create_intent::CreateIntent::Debt);
-                                    nav3.push(crate::Route::Debts {});
-                                },
-                                svg {
-                                    view_box: "0 0 24 24",
-                                    fill: "none",
-                                    stroke: "currentColor",
-                                    stroke_width: "2",
-                                    class: "h-4 w-4",
-                                    line { x1: "12", y1: "5", x2: "12", y2: "19" }
-                                    line { x1: "5", y1: "12", x2: "19", y2: "12" }
-                                }
-                                "Add debt"
                             }
                         }
                     }
                 }
             }
+
 
             // Hero: fixed budget + pending from today
             div { class: "rounded-2xl border border-border/60 bg-card overflow-hidden",
