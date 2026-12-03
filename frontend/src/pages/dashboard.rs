@@ -2,6 +2,7 @@ use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::card::Card;
 use crate::components::entity_dialog::EntityDialog;
 use crate::components::label_dialog::LabelDialog;
+use crate::components::page_layout::PageLayout;
 use crate::components::segmented::{SegmentOption, SegmentedControl};
 use chrono::{Datelike, Local, NaiveDate};
 use dioxus::prelude::*;
@@ -774,18 +775,10 @@ pub fn Dashboard() -> Element {
     let nav = navigator();
 
     rsx! {
-        div { class: "p-4 md:p-8 pb-24 lg:pb-8 flex flex-col gap-6 page-enter",
-            // Header
-            div { class: "flex flex-col md:flex-row md:items-end md:justify-between gap-4",
-                div {
-                    p { class: "text-sm text-muted-foreground font-medium", "Welcome back, {user_name}" }
-                    h1 { class: "text-3xl md:text-4xl font-bold tracking-tighter text-foreground mt-1",
-                        {month_label.clone()}
-                    }
-                    p { class: "text-sm text-muted-foreground mt-2",
-                        "What to transfer into each account, and what is still left to pay."
-                    }
-                }
+        PageLayout {
+            title: month_label.clone(),
+            subtitle: "What to transfer into each account, and what is still left to pay.".to_string(),
+            actions: rsx! {
                 div { class: "relative hidden md:block",
                     Button {
                         variant: ButtonVariant::Primary,
@@ -814,9 +807,7 @@ pub fn Dashboard() -> Element {
                         }
                     }
                 }
-            }
-
-
+            },
             LabelDialog {
                 target: label_target,
                 on_saved: move |_| {

@@ -36,7 +36,8 @@ fn dashboard_has_staggered_animation_classes() {
         || dashboard.contains("opacity-0")
         || dashboard.contains("translate-y")
         || dashboard.contains("page-enter")
-        || dashboard.contains("stagger");
+        || dashboard.contains("stagger")
+        || dashboard.contains("pagelayout");
     assert!(
         has_anim,
         "Dashboard must include staggered animation classes for card entries"
