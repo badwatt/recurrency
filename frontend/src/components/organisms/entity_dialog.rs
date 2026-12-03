@@ -11,6 +11,7 @@ use crate::components::dialog::Dialog;
 use crate::components::field::Field;
 use crate::components::input::Input;
 use crate::components::logo_search::LogoSearch;
+use crate::components::molecules::billing_schedule::BillingSchedule;
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::components::textarea::Textarea;
 use crate::state::accounts::ACCOUNTS;
@@ -57,6 +58,7 @@ pub struct EditTarget {
     pub debt_type: String,
     pub logo_url: String,
     pub schedule_day: String,
+    pub recurrence: crate::models::subscription::Recurrence,
 }
 
 /// One dialog for every kind of money: the same fields, the same endpoints.
@@ -75,6 +77,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut logo = use_signal(String::new);
     let mut schedule_day = use_signal(String::new);
     let mut show_end = use_signal(|| false);
+    let mut recurrence = use_signal(crate::models::subscription::Recurrence::default);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
@@ -100,6 +103,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         monthly.set(record.monthly_payment.clone());
         logo.set(record.logo_url.clone());
         schedule_day.set(record.schedule_day.clone());
+        recurrence.set(record.recurrence.clone());
         show_end.set(record.end_date.is_some());
         error.set(String::new());
     });
@@ -167,8 +171,8 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         },
                         schedule_day: day_of_month,
                         schedule_month: None,
-                        recurrence: None,
                         is_active: Some(true),
+                        recurrence: Some(recurrence()),
                         start_date: day,
                         first_payment: None,
                         end_date: end,
@@ -223,6 +227,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             frequency
                         }),
                         start_date: Some(day),
+                        recurrence: Some(recurrence()),
                         schedule_day: day_of_month,
                         end_date: end,
                         clear_end_date: end.is_none(),
@@ -367,29 +372,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                 }
                 if kind == EditKind::Subscription || kind == EditKind::Budget {
                     Field { label: "Billing schedule",
-                        SelectMenu {
-                            value: if frequency().is_empty() { "monthly".to_string() } else { frequency() },
-                            options: crate::utils::constants::FREQUENCIES
-                            .iter()
-                                .map(|(value, label)| SelectOption::new(*value, *label))
-                                .collect::<Vec<_>>(),
-                            on_change: move |value: String| frequency.set(value),
-                            searchable: false,
-                            class: "w-full",
-                        }
-                    }
-                }
-                if (kind == EditKind::Subscription || kind == EditKind::Budget)
-                    && matches!(frequency().as_str(), "monthly" | "yearly")
-                {
-                    Field { label: "Day of the month",
-                        Input {
-                            value: schedule_day(),
-                            r#type: "text",
-                            inputmode: "numeric",
-                            placeholder: "Last day if empty".to_string(),
-                            on_input: move |value: String| schedule_day.set(value),
-                        }
+                        BillingSchedule { recurrence: recurrence }
                     }
                 }
                 Field { label: if kind == EditKind::OneOff { "Date" } else { "First payment" },

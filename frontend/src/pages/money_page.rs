@@ -204,6 +204,7 @@ pub(crate) fn blank_target(kind: EditKind) -> EditTarget {
         debt_type: String::new(),
         logo_url: String::new(),
         schedule_day: String::new(),
+        recurrence: crate::models::subscription::Recurrence::default(),
     }
 }
 
@@ -217,6 +218,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 .iter()
                 .find(|sub| sub.id == id)?;
             Some(EditTarget {
+                recurrence: crate::models::subscription::Recurrence::default(),
                 kind: if kind == MoneyKind::Budget {
                     EditKind::Budget
                 } else {
@@ -260,6 +262,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 debt_type: String::new(),
                 logo_url: txn.logo_url.clone().unwrap_or_default(),
                 schedule_day: String::new(),
+                recurrence: crate::models::subscription::Recurrence::default(),
             })
         }
         MoneyKind::Debt | MoneyKind::All => {
@@ -284,6 +287,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 debt_type: debt.debt_type.clone(),
                 logo_url: debt.logo_url.clone().unwrap_or_default(),
                 schedule_day: String::new(),
+                recurrence: crate::models::subscription::Recurrence::default(),
             })
         }
     }

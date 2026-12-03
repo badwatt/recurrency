@@ -1,4 +1,5 @@
 pub mod account_fields;
+pub mod billing_schedule;
 pub mod date_picker;
 pub mod entry_form;
 pub mod label_combobox;
