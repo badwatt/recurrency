@@ -167,6 +167,8 @@ pub struct Subscription {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CreateSubscriptionRequest {
+    #[serde(default = "default_subscription_kind")]
+    pub kind: String,
     pub name: String,
     pub amount: Decimal,
     pub currency: String,
@@ -277,6 +279,7 @@ mod tests {
     #[test]
     fn create_request_serialization() {
         let req = CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: "Spotify".into(),
             amount: dec!(9.99),

@@ -145,6 +145,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             let saved = match (kind, id) {
                 (EditKind::Subscription | EditKind::Budget, None) => {
                     let request = crate::models::subscription::CreateSubscriptionRequest {
+                        kind: if kind == EditKind::Budget {
+                            "budget".to_string()
+                        } else {
+                            "subscription".to_string()
+                        },
                         name: name.clone(),
                         amount: value,
                         currency: currency.clone(),
@@ -163,7 +168,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         account_id: account_id.unwrap_or(Uuid::nil()),
                         category_id,
                         notes: Some(notes.clone()),
-                        logo_url: None,
+                        logo_url: Some(logo_value.clone()),
                     };
                     Storage::create_subscription(&request).await.map(|_| ())
                 }
@@ -176,7 +181,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         account_id: account_id.unwrap_or(Uuid::nil()),
                         category_id,
                         notes: Some(notes.clone()),
-                        logo_url: None,
+                        logo_url: Some(logo_value.clone()),
                     };
                     Storage::create_transaction(&request).await.map(|_| ())
                 }
@@ -194,7 +199,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         clear_first_payment: true,
                         start_date: Some(day),
                         notes: Some(notes.clone()),
-                        logo_url: None,
+                        logo_url: Some(logo_value.clone()),
                     };
                     Storage::create_debt(&request).await.map(|_| ())
                 }
@@ -230,6 +235,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         account_id,
                         category_id,
                         notes: Some(notes),
+                        logo_url: Some(logo_value.clone()),
                         ..Default::default()
                     };
                     Storage::update_transaction(&id.unwrap_or_default(), &request)
@@ -245,6 +251,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         category_id,
                         monthly_payment: monthly_value,
                         notes: Some(notes),
+                        logo_url: Some(logo_value.clone()),
                         ..Default::default()
                     };
                     Storage::update_debt(&id.unwrap_or_default(), &request)
@@ -347,6 +354,28 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             options: currency_options.clone(),
                             on_change: move |value: String| currency.set(value),
                             searchable: true,
+                            class: "w-full",
+                        }
+                    }
+                }
+                if kind == EditKind::Subscription || kind == EditKind::Budget {
+                    Field { label: "Billing schedule",
+                        SelectMenu {
+                            value: if frequency().is_empty() { "monthly".to_string() } else { frequency() },
+                            options: [
+                                ("weekly", "Every week"),
+                                ("biweekly", "Every two weeks"),
+                                ("monthly", "Every month"),
+                                ("bimonthly", "Every two months"),
+                                ("quarterly", "Every three months"),
+                                ("semiannual", "Twice a year"),
+                                ("yearly", "Every year"),
+                            ]
+                            .iter()
+                            .map(|(value, label)| SelectOption::new(*value, *label))
+                            .collect::<Vec<_>>(),
+                            on_change: move |value: String| frequency.set(value),
+                            searchable: false,
                             class: "w-full",
                         }
                     }

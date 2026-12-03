@@ -826,6 +826,7 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
             let recurrence = monthly_recurrence(&payment_days);
             let subscription =
                 create_subscription(&crate::models::subscription::CreateSubscriptionRequest {
+                    kind: "subscription".to_string(),
                     name: req.name.clone(),
                     amount: monthly,
                     currency: req.currency.clone(),
@@ -960,6 +961,7 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
         } else {
             let subscription =
                 create_subscription(&crate::models::subscription::CreateSubscriptionRequest {
+                    kind: "subscription".to_string(),
                     name: req.name.clone().unwrap_or_else(|| existing.name.clone()),
                     amount: monthly,
                     currency: req

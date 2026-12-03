@@ -156,6 +156,7 @@ impl EntryForm {
         let amount = self.parse_amount()?;
         let category = self.parse_category_id();
         Some(crate::models::subscription::CreateSubscriptionRequest {
+            kind: "subscription".to_string(),
             account_id: Uuid::nil(),
             name: self.name.clone(),
             amount,

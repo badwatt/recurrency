@@ -276,6 +276,7 @@ pub(crate) fn render_dialog(
                                 });
                             } else {
                                 let req = CreateSubscriptionRequest {
+                            kind: "subscription".to_string(),
                                     account_id: account.unwrap_or(Uuid::nil()),
                                     name: f.name,
                                     amount,
