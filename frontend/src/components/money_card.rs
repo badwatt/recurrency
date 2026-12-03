@@ -39,6 +39,7 @@ pub fn MoneyCard(
     can_history: bool,
     on_pay: EventHandler<()>,
     on_history: EventHandler<()>,
+    on_duplicate: EventHandler<()>,
     on_select: EventHandler<()>,
     on_notes: EventHandler<()>,
     on_toggle: EventHandler<()>,
@@ -204,7 +205,7 @@ pub fn MoneyCard(
                             size: ButtonSize::IconSm,
                             radius: ButtonRadius::Lg,
                             class: "text-muted-foreground opacity-40 hover:bg-muted".to_string(),
-                            onclick: move |_| {},
+                            onclick: move |_| on_duplicate.call(()),
                             Copy { size: 14 }
                         }
                         IconButton {

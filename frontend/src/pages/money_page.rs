@@ -938,6 +938,14 @@ pub fn MoneyPage() -> Element {
                                         .map(|(_, _, can_pay)| can_pay)
                                         .unwrap_or(false),
                                     can_history: kind == MoneyKind::Debt,
+                                    on_duplicate: move |_| {
+                                        if let Some(record) = edit_target_for(kind, id) {
+                                            let mut copy = record;
+                                            copy.id = None;
+                                            copy.name = format!("{} (copia)", copy.name);
+                                            edit_target.set(Some(copy));
+                                        }
+                                    },
                                     on_history: {
                                         let id = item.id;
                                         move |_| {
