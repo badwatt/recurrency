@@ -979,7 +979,7 @@ pub fn Dashboard() -> Element {
                                         rsx! {
                                             div {
                                                 key: "{payment.id}",
-                                                class: row_class.to_string(),
+                                                class: format!("{row_class} cursor-pointer"),
                                                 onclick: move |_| {
                                                     let kind = if payment.is_transaction {
                                                         crate::pages::money_page::MoneyKind::OneOff
@@ -1162,7 +1162,7 @@ pub fn Dashboard() -> Element {
                                                 }
                                             },
                                             key: "{account.account_id}",
-                                            class: row_class.to_string(),
+                                            class: format!("{row_class} cursor-pointer"),
                                             tabindex: "0",
                                             onmouseenter: move |_| hovered_account.set(Some(account_id)),
                                             onmouseleave: move |_| hovered_account.set(None),
@@ -1251,6 +1251,17 @@ pub fn Dashboard() -> Element {
                                         "text-sm font-semibold font-mono tabular-nums text-muted-foreground"
                                     };
                                     let category_id = category.category_id;
+                                    let category_is_system = CATEGORIES()
+                                        .categories
+                                        .iter()
+                                        .find(|entry| entry.id == category_id)
+                                        .map(|entry| entry.is_system)
+                                        .unwrap_or(false);
+                                    let category_cursor = if category_is_system {
+                                        "cursor-not-allowed"
+                                    } else {
+                                        "cursor-pointer"
+                                    };
                                     let linked = hovered_category() == Some(category_id);
                                     let row_class = if linked {
                                         "px-5 md:px-6 py-4 grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem] gap-x-4 gap-y-3 items-center bg-primary/5 ring-1 ring-inset ring-primary/20 transition-colors"
@@ -1260,8 +1271,34 @@ pub fn Dashboard() -> Element {
                                     rsx! {
                                         div {
                                             key: "{category.category_id}",
-                                            class: row_class.to_string(),
+                                            class: format!("{row_class} {category_cursor}"),
                                             tabindex: "0",
+                                            onclick: move |_| {
+                                                if category_is_system {
+                                                    return;
+                                                }
+                                                if let Some(entry) = CATEGORIES()
+                                                    .categories
+                                                    .iter()
+                                                    .find(|entry| entry.id == category_id)
+                                                {
+                                                    label_target.set(Some(
+                                                        crate::components::label_dialog::LabelTarget {
+                                                            kind: crate::components::label_dialog::LabelKind::Category,
+                                                            id: entry.id,
+                                                            name: entry.name.clone(),
+                                                            color: entry
+                                                                .color
+                                                                .clone()
+                                                                .unwrap_or_else(|| "#6b7280".to_string()),
+                                                            icon: entry
+                                                                .icon
+                                                                .clone()
+                                                                .unwrap_or_else(|| "Tag".to_string()),
+                                                        },
+                                                    ));
+                                                }
+                                            },
                                             onmouseenter: move |_| hovered_category.set(Some(category_id)),
                                             onmouseleave: move |_| hovered_category.set(None),
                                             onfocus: move |_| hovered_category.set(Some(category_id)),
