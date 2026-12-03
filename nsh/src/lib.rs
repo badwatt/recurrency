@@ -148,14 +148,18 @@ pub fn App() -> impl IntoElement {
     ui::init_route(route);
     effect(move || ui::persist_route(route.get()));
     // The app's own spinner while the session is checked: a stored token is
-    // not a session until the server agrees.
+    // not a session until the server agrees. Local mode needs no server, so
+    // its session is there on the first frame.
     let stored = auth::has_stored_session();
-    let session = signal(if stored {
+    let local = crate::local::enabled();
+    let session = signal(if stored && local {
+        Session::SignedIn(crate::local::session())
+    } else if stored {
         Session::Loading
     } else {
         Session::SignedOut
     });
-    if stored {
+    if stored && !local {
         spawn(async move {
             session.set(auth::restore_session().await);
             if let Session::SignedIn(auth) = session.get() {
@@ -169,9 +173,6 @@ pub fn App() -> impl IntoElement {
         });
     }
 
-    // Read here, in the shell's own scope: signing in must redraw the app, and
-    // a condition read only inside a child can leave it on the login screen
-    // until the page is reloaded.
     let current = session.get();
     // The bar lives at the root, after every screen: nothing the pages draw
     // can cover it.

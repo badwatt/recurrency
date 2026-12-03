@@ -13,7 +13,7 @@ use nsh_platform_windows as platform;
 fn main() -> impl std::process::Termination {
     env_logger::init();
     platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<frontend::App>()),
+        platform::AppSource::Rust(platform::Root::of::<recurrency_nsh::App>()),
         platform::AppOptions {
             title: "Recurrency".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]

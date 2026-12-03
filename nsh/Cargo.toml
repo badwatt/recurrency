@@ -17,8 +17,8 @@ rust_decimal = { version = "1", features = ["serde"] }
 uuid = { version = "1", features = ["serde", "v4", "js"] }
 qrcode = { version = "0.14", default-features = false }
 base64 = "0.22"
-nsh-icon = "0.2.2"
-nsh-icon-lucide = "0.2.2"
+nsh-icon = "=0.2.2"
+nsh-icon-lucide = "=0.2.2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
