@@ -533,7 +533,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
         div { class: "md:hidden relative z-40",
             if open() {
                 div {
-                    class: "fixed inset-0 z-30",
+                    class: "fixed inset-0 z-20",
                     onclick: move |event: MouseEvent| {
                         event.stop_propagation();
                         open.set(false);
@@ -565,7 +565,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
                 r#type: "button",
                 aria_label: if open() { "Close create menu" } else { "Create subscription, one-off payment or debt" },
                 aria_expanded: if open() { "true" } else { "false" },
-                class: "flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
+                class: "relative z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
                 onpointerdown: start_press,
                 onpointerup: end_press,
                 onpointercancel: move |_| pressed.set(false),
