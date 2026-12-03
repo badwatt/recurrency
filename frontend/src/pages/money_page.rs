@@ -9,6 +9,7 @@ use crate::components::badge::{Badge, BadgeVariant};
 use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
+use crate::components::input::Input;
 use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_header::PageHeader;
@@ -199,6 +200,17 @@ const ADD_KINDS: [(
     ),
 ];
 
+/// How many of a debt's instalments are paid, out of how many.
+fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, i64)> {
+    if kind != MoneyKind::Debt {
+        return None;
+    }
+    let debts = DEBTS();
+    let plan = debts.debts.iter().find(|debt| debt.id == item.id)?;
+    let (paid, total) = plan.installment()?;
+    Some((paid as i64, total as i64))
+}
+
 /// What the current filters show, as (id, kind).
 fn visible_kinds_for(kind: MoneyKind, needle: &str, inactive_only: bool) -> Vec<(Uuid, MoneyKind)> {
     items()
@@ -310,6 +322,9 @@ pub fn MoneyPage() -> Element {
     let mut sort = use_signal(MoneySort::default);
     let mut sort_open = use_signal(|| false);
     let mut as_list = use_signal(|| false);
+    let mut pay_for = use_signal(|| None::<Uuid>);
+    let mut pay_amount = use_signal(String::new);
+    let mut pay_error = use_signal(String::new);
 
     // Opened straight from a URL, the lists are still empty: ask for them.
     use_future(move || async move {
@@ -708,6 +723,15 @@ pub fn MoneyPage() -> Element {
                                     selection_mode: selecting(),
                                     selected: selected().contains(&item.id),
                                     can_toggle: is_subscription,
+                                    progress: debt_progress(kind, &item),
+                                    on_pay: {
+                                        let id = item.id;
+                                        move |_| {
+                                            pay_amount.set(String::new());
+                                            pay_error.set(String::new());
+                                            pay_for.set(Some(id));
+                                        }
+                                    },
                                     on_select: move |_| {
                                         let mut chosen = selected.write();
                                         if !chosen.remove(&id) {
@@ -796,6 +820,68 @@ pub fn MoneyPage() -> Element {
                     searchable: true,
                     placeholder: "Choose…",
                     class: "w-full",
+                }
+            }
+
+            Dialog {
+                open: pay_for().is_some(),
+                on_close: move |_| pay_for.set(None),
+                title: "Record a payment".to_string(),
+                footer: Some(rsx! {
+                    div { class: "flex justify-end gap-2",
+                        Button {
+                            variant: ButtonVariant::Outline,
+                            size: ButtonSize::Sm,
+                            onclick: move |_| pay_for.set(None),
+                            "Cancel"
+                        }
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            size: ButtonSize::Sm,
+                            disabled: busy(),
+                            onclick: move |_| {
+                                let Some(id) = pay_for() else { return; };
+                                let Ok(amount) = pay_amount().trim().parse::<Decimal>() else {
+                                    pay_error.set("Write an amount".to_string());
+                                    return;
+                                };
+                                if amount <= Decimal::ZERO {
+                                    pay_error.set("The amount has to be positive".to_string());
+                                    return;
+                                }
+                                busy.set(true);
+                                spawn(async move {
+                                    let request = crate::models::debt::RecordDebtPaymentRequest {
+                                        amount,
+                                        paid_on: chrono::Utc::now().date_naive(),
+                                        note: None,
+                                    };
+                                    match Storage::record_debt_payment(&id, &request).await {
+                                        Ok(_) => {
+                                            reload_money().await;
+                                            pay_for.set(None);
+                                        }
+                                        Err(error) => pay_error.set(error.to_string()),
+                                    }
+                                    busy.set(false);
+                                });
+                            },
+                            "Pay"
+                        }
+                    }
+                }),
+                div { class: "space-y-3",
+                    p { class: "text-sm text-muted-foreground", "How much of this debt was paid?" }
+                    Input {
+                        r#type: "text",
+                        inputmode: "decimal",
+                        placeholder: "0.00",
+                        value: pay_amount(),
+                        on_input: move |value: String| pay_amount.set(value),
+                    }
+                    if !pay_error().is_empty() {
+                        p { class: "text-sm text-red-500", {pay_error()} }
+                    }
                 }
             }
 

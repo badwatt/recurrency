@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 use dioxus_icons::lucide::{Copy, CreditCard, FileText, Pause, Pencil, Play, Trash};
 use rust_decimal::Decimal;
 
-use crate::components::button::{ButtonRadius, ButtonSize, IconButton};
+use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
 use crate::components::converted_amount::ConvertedAmount;
 use crate::components::logo_image_with_fallback;
 use crate::components::tooltip::Tooltip;
@@ -31,6 +31,9 @@ pub fn MoneyCard(
     selection_mode: bool,
     selected: bool,
     can_toggle: bool,
+    /// Paid instalments against the total, for a debt.
+    progress: Option<(i64, i64)>,
+    on_pay: EventHandler<()>,
     on_select: EventHandler<()>,
     on_notes: EventHandler<()>,
     on_toggle: EventHandler<()>,
@@ -114,6 +117,20 @@ pub fn MoneyCard(
                     ConvertedAmount { amount: amount, currency: currency.clone() }
                 }
 
+                if let Some((paid, total)) = progress.filter(|(_, total)| *total > 0) {
+                    div { class: "space-y-1",
+                        div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
+                            div {
+                                class: "h-full rounded-full bg-primary",
+                                style: "width: {paid.saturating_mul(100) / total}%",
+                            }
+                        }
+                        p { class: "text-[11px] font-medium text-muted-foreground",
+                            "Paid {paid} of {total}"
+                        }
+                    }
+                }
+
                 div { class: "flex flex-wrap items-center gap-1.5",
                     span {
                         class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
@@ -133,6 +150,15 @@ pub fn MoneyCard(
 
                 if !selection_mode {
                     div { class: "mt-auto flex items-center gap-0.5 pt-1",
+                        if progress.is_some() {
+                            Button {
+                                variant: ButtonVariant::Outline,
+                                size: ButtonSize::Xs,
+                                class: "mr-1".to_string(),
+                                onclick: move |_| on_pay.call(()),
+                                "Pay"
+                            }
+                        }
                         Tooltip { content: notes.clone(),
                             IconButton {
                                 label: "Notes".to_string(),
