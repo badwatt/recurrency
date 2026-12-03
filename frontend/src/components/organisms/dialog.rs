@@ -202,8 +202,8 @@ mod tests {
         // This test checks pages that render modal footer buttons.
         // Dialog component itself doesn't render buttons, so we check
         // subscription/transaction dialog code.
-        let sub_src = include_str!("../pages/subscriptions_page/dialog.rs");
-        let tx_src = include_str!("../pages/transactions_page/dialog.rs");
+        let sub_src = include_str!("../../pages/subscriptions_page/dialog.rs");
+        let tx_src = include_str!("../../pages/transactions_page/dialog.rs");
         // Both render_dialog functions must use flex-col sm:flex-row for footer
         let sub_footer = sub_src.contains("flex-col sm:flex-row")
             || sub_src.contains("flex-col-reverse sm:flex-row");
@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn subscription_edit_dialog_uses_dialog_component() {
-        let src = include_str!("../pages/subscriptions_page/dialog.rs");
+        let src = include_str!("../../pages/subscriptions_page/dialog.rs");
         assert!(
             src.contains("Dialog {"),
             "subscription edit dialog must use Dialog component"
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn transaction_edit_dialog_uses_dialog_component() {
-        let src = include_str!("../pages/transactions_page/dialog.rs");
+        let src = include_str!("../../pages/transactions_page/dialog.rs");
         assert!(
             src.contains("Dialog {"),
             "one-off payment edit dialog must use Dialog component"

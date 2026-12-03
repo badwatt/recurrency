@@ -15,7 +15,7 @@ const SETTINGS_SOURCES: &str = concat!(
     include_str!("../settings_page/delivery_card.rs"),
     include_str!("../settings_page/summary_card.rs"),
     include_str!("../../layout/settings_layout.rs"),
-    include_str!("../../components/server_url.rs"),
+    include_str!("../../components/organisms/server_url.rs"),
     include_str!("../subscriptions_page/cards.rs"),
 );
 
@@ -140,7 +140,7 @@ fn native_server_url_is_editable_before_login_and_in_settings() {
 #[test]
 fn web_never_exposes_server_url_editor() {
     let login = include_str!("../../auth/login.rs");
-    let editor = include_str!("../../components/server_url.rs");
+    let editor = include_str!("../../components/organisms/server_url.rs");
     assert!(login.contains(r#"if cfg!(not(target_arch = "wasm32"))"#));
     assert!(editor.contains("logout_on_change"));
     assert!(editor.contains("set_server"));
@@ -687,7 +687,7 @@ fn about_page_has_version_changelog_and_star_prompt() {
 
 #[test]
 fn settings_expose_backup_import_and_download() {
-    let backup = include_str!("../../components/backup_restore_card.rs");
+    let backup = include_str!("../../components/organisms/backup_restore_card.rs");
     assert!(backup.contains("Download backup"));
     assert!(backup.contains("ondrop"));
     assert!(backup.contains("Restore backup"));
@@ -708,7 +708,7 @@ fn backup_download_uses_native_download_bridge() {
 
 #[test]
 fn backup_download_button_is_right_on_desktop_and_centered_on_mobile() {
-    let src = include_str!("../../components/backup_restore_card.rs");
+    let src = include_str!("../../components/organisms/backup_restore_card.rs");
     assert!(src.contains("sm:flex-row"));
     assert!(src.contains("sm:justify-between"));
     assert!(src.contains("sm:text-left"));
@@ -735,7 +735,7 @@ fn summary_card_offers_last_day_of_month() {
 
 #[test]
 fn android_backup_picker_uses_the_native_bridge() {
-    let src = include_str!("../../components/backup_restore_card.rs");
+    let src = include_str!("../../components/organisms/backup_restore_card.rs");
     assert!(src.contains("RecurrencyFilePicker"));
     assert!(src.contains("__recurrencyBackupPicked"));
 }
@@ -754,7 +754,7 @@ fn local_sync_card_uses_android_folder_bridge() {
 
 #[test]
 fn backup_choose_file_has_a_pointer_cursor_on_desktop() {
-    let src = include_str!("../../components/backup_restore_card.rs");
+    let src = include_str!("../../components/organisms/backup_restore_card.rs");
     assert!(src.contains("cursor: pointer;"));
     assert!(src.contains("cursor-pointer"));
 }

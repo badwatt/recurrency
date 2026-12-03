@@ -528,7 +528,7 @@ fn calendar_sub_dialog_card_has_stop_propagation() {
     // backdrop/card interaction.
     let calendar = include_str!("../calendar_page/edit_dialog.rs");
     let shared = include_str!("../subscriptions_page/dialog.rs");
-    let dialog = include_str!("../../components/dialog.rs");
+    let dialog = include_str!("../../components/organisms/dialog.rs");
     assert!(calendar.contains("render_dialog"));
     assert!(dialog.contains("e.stop_propagation()"));
     assert!(shared.contains("dialog_open.set(false)"));

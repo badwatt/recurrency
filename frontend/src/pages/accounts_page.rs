@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn account_form_uses_the_picker_only() {
-        let source = include_str!("../components/account_fields.rs");
+        let source = include_str!("../components/molecules/account_fields.rs");
         assert!(source.contains("ColorField"));
         assert!(!source.contains("PALETTE"));
     }
@@ -725,7 +725,7 @@ mod color_picker_tests {
 
     #[test]
     fn account_form_delegates_to_the_color_picker() {
-        let source = include_str!("../components/account_fields.rs");
+        let source = include_str!("../components/molecules/account_fields.rs");
         assert!(source.contains("ColorField"));
         assert!(!source.contains("PALETTE"));
     }

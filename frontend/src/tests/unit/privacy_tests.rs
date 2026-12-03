@@ -2,7 +2,7 @@
 
 #[test]
 fn converted_amounts_are_marked_sensitive() {
-    let source = include_str!("../../components/converted_amount.rs");
+    let source = include_str!("../../components/atoms/converted_amount.rs");
     assert!(source.contains("amount-sensitive"));
 }
 
