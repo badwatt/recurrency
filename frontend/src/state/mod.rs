@@ -12,6 +12,7 @@ pub mod persistence;
 pub mod preferences;
 pub mod privacy;
 pub mod rates;
+pub mod settings_tab;
 pub mod subscriptions;
 pub mod transactions;
 pub mod window;

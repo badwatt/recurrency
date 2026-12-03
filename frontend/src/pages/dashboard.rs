@@ -1106,8 +1106,13 @@ pub fn Dashboard() -> Element {
                                     } else {
                                         "px-5 md:px-6 py-4 grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem] gap-x-4 gap-y-3 items-center hover:bg-muted/20 focus:bg-muted/20 focus:outline-none transition-colors"
                                     };
+                                    let nav_account = nav;
                                     rsx! {
                                         div {
+                                            onclick: move |_| {
+                                                *crate::state::settings_tab::SETTINGS_CATEGORIES.write() = Some(false);
+                                                nav_account.push(crate::Route::SettingsMoney {});
+                                            },
                                             key: "{account.account_id}",
                                             class: row_class.to_string(),
                                             tabindex: "0",

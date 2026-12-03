@@ -114,7 +114,24 @@ pub fn SettingsAppearancePage() -> Element {
 
 #[component]
 pub fn SettingsMoneyPage() -> Element {
-    let mut tab = use_signal(|| MoneyTab::Accounts);
+    let asked = crate::state::settings_tab::SETTINGS_CATEGORIES();
+    let mut tab = use_signal(|| {
+        if asked.unwrap_or(false) {
+            MoneyTab::Categories
+        } else {
+            MoneyTab::Accounts
+        }
+    });
+    use_effect(move || {
+        if let Some(categories) = crate::state::settings_tab::SETTINGS_CATEGORIES() {
+            tab.set(if categories {
+                MoneyTab::Categories
+            } else {
+                MoneyTab::Accounts
+            });
+            *crate::state::settings_tab::SETTINGS_CATEGORIES.write() = None;
+        }
+    });
     rsx! {
         div { class: "relative flex flex-col gap-6 page-enter",
             PageHeader { title: "Accounts & categories", subtitle: "Accounts and categories that organize your money" }
