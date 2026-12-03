@@ -3,8 +3,6 @@ use dioxus::prelude::*;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use dioxus_icons::lucide::{Plus, X};
-
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;

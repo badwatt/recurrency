@@ -928,7 +928,6 @@ pub fn MoneyPage() -> Element {
                             let kind = item.kind;
                             let name = item.name.clone();
                             let toggle_active = item.active;
-                            let is_subscription = matches!(kind, MoneyKind::Subscription | MoneyKind::Budget);
                             rsx! {
                                 MoneyCard {
                                     key: "{item.id}",
