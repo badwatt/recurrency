@@ -237,6 +237,18 @@ impl Storage {
         }
     }
 
+    /// Removes a payment from a debt's history.
+    pub async fn delete_debt_payment(
+        debt_id: &uuid::Uuid,
+        payment_id: &uuid::Uuid,
+    ) -> Result<(), ApiError> {
+        if crate::api::client::is_offline_mode() {
+            crate::storage::local::delete_debt_payment(debt_id, payment_id).await
+        } else {
+            crate::api::debts::delete_payment(debt_id, payment_id).await
+        }
+    }
+
     pub async fn list_debt_payments(
         id: &uuid::Uuid,
     ) -> Result<Vec<crate::models::debt::DebtPayment>, ApiError> {

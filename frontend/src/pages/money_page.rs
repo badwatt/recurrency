@@ -418,6 +418,8 @@ pub fn MoneyPage() -> Element {
     let mut as_list = use_signal(|| false);
     let mut pay_for = use_signal(|| None::<Uuid>);
     let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
+    let mut history_for = use_signal(|| None::<Uuid>);
+    let mut history_rows = use_signal(Vec::<crate::models::debt::DebtPayment>::new);
     let mut pay_amount = use_signal(String::new);
     let mut pay_error = use_signal(String::new);
 
@@ -849,6 +851,22 @@ pub fn MoneyPage() -> Element {
                                     can_pay: debt_progress(kind, &item)
                                         .map(|(_, _, can_pay)| can_pay)
                                         .unwrap_or(false),
+                                    can_history: kind == MoneyKind::Debt,
+                                    on_history: {
+                                        let id = item.id;
+                                        move |_| {
+                                            let mut rows = history_rows;
+                                            history_for.set(Some(id));
+                                            rows.set(Vec::new());
+                                            spawn(async move {
+                                                if let Ok(payments) =
+                                                    Storage::list_debt_payments(&id).await
+                                                {
+                                                    rows.set(payments);
+                                                }
+                                            });
+                                        }
+                                    },
                                     on_pay: {
                                         let id = item.id;
                                         move |_| {
@@ -942,6 +960,62 @@ pub fn MoneyPage() -> Element {
                     searchable: true,
                     placeholder: "Choose…",
                     class: "w-full",
+                }
+            }
+
+            Dialog {
+                open: history_for().is_some(),
+                on_close: move |_| history_for.set(None),
+                title: "Payments".to_string(),
+                div { class: "space-y-2",
+                    if history_rows().is_empty() {
+                        p { class: "text-sm text-muted-foreground", "No payments yet." }
+                    } else {
+                        for payment in history_rows() {
+                            {
+                                let currency = DEBTS()
+                                    .debts
+                                    .iter()
+                                    .find(|debt| debt.id == payment.debt_id)
+                                    .map(|debt| debt.currency.clone())
+                                    .unwrap_or_else(|| "EUR".to_string());
+                                let payment_id = payment.id;
+                                let amount = format_currency(payment.amount, &currency);
+                                let day = format_display_date(&payment.paid_on);
+                                rsx! {
+                                    div {
+                                        key: "{payment_id}",
+                                        class: "flex items-center justify-between gap-2 rounded-lg border border-border/40 px-3 py-2",
+                                        div { class: "min-w-0",
+                                            p { class: "text-sm font-semibold", {amount} }
+                                            p { class: "text-xs text-muted-foreground", {day} }
+                                        }
+                                        IconButton {
+                                            label: "Delete payment".to_string(),
+                                            variant: ButtonVariant::Ghost,
+                                            size: ButtonSize::Icon,
+                                            class: "text-red-500 hover:bg-red-500/10".to_string(),
+                                            onclick: move |_| {
+                                                let Some(debt_id) = history_for() else { return; };
+                                                spawn(async move {
+                                                    if Storage::delete_debt_payment(&debt_id, &payment_id)
+                                                        .await
+                                                        .is_ok()
+                                                        && let Ok(payments) =
+                                                            Storage::list_debt_payments(&debt_id).await
+                                                    {
+                                                        history_rows.set(payments);
+                                                    }
+                                                    reload_money().await;
+                                                });
+                                            },
+                                            Trash { size: 14 }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

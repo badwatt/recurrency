@@ -1146,6 +1146,34 @@ pub async fn record_debt_payment(
     Ok(existing)
 }
 
+/// Removes a payment from a debt's history and gives the money back.
+pub async fn delete_debt_payment(debt_id: &Uuid, payment_id: &Uuid) -> Result<(), ApiError> {
+    let mut cache = DEBT_PAYMENTS
+        .lock()
+        .map_err(|e| ApiError::Network(e.to_string()))?;
+    if cache.is_none() {
+        *cache = load_collection("debt_payments");
+    }
+    let payments = cache
+        .as_mut()
+        .ok_or_else(|| ApiError::Network("the payments store is not available".to_string()))?;
+    let removed = payments
+        .iter()
+        .position(|payment| payment.id == *payment_id && payment.debt_id == *debt_id)
+        .map(|index| payments.remove(index));
+    if let Some(payment) = removed {
+        save_collection("debt_payments", payments)?;
+        if let Some(mut debts) = load_collection::<Debt>("debts")
+            && let Some(debt) = debts.iter_mut().find(|debt| debt.id == *debt_id)
+        {
+            debt.remaining_amount += payment.amount;
+            debt.paid_amount -= payment.amount;
+            save_collection("debts", &debts)?;
+        }
+    }
+    Ok(())
+}
+
 pub async fn list_debt_payments(id: &Uuid) -> Result<Vec<DebtPayment>, ApiError> {
     let mut cache = DEBT_PAYMENTS
         .lock()

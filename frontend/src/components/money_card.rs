@@ -1,8 +1,10 @@
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{Copy, CreditCard, FileText, Pause, Pencil, Play, Trash};
+use dioxus_icons::lucide::{
+    Banknote, Copy, CreditCard, FileText, History, Pause, Pencil, Play, Trash,
+};
 use rust_decimal::Decimal;
 
-use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
+use crate::components::button::{ButtonRadius, ButtonSize, IconButton};
 use crate::components::converted_amount::ConvertedAmount;
 use crate::components::logo_image_with_fallback;
 use crate::components::tooltip::Tooltip;
@@ -34,7 +36,9 @@ pub fn MoneyCard(
     /// How far a debt is paid: the filled part of the bar, 0 to 100.
     progress: Option<i64>,
     can_pay: bool,
+    can_history: bool,
     on_pay: EventHandler<()>,
+    on_history: EventHandler<()>,
     on_select: EventHandler<()>,
     on_notes: EventHandler<()>,
     on_toggle: EventHandler<()>,
@@ -143,13 +147,24 @@ pub fn MoneyCard(
                             {label}
                         }
                     }
+                    if can_history {
+                        IconButton {
+                            label: "Payment history".to_string(),
+                            size: ButtonSize::IconSm,
+                            radius: ButtonRadius::Lg,
+                            class: "ml-auto text-muted-foreground hover:bg-muted".to_string(),
+                            onclick: move |_| on_history.call(()),
+                            History { size: 15 }
+                        }
+                    }
                     if can_pay {
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Xs,
-                            class: "ml-auto".to_string(),
+                        IconButton {
+                            label: "Pay".to_string(),
+                            size: ButtonSize::IconSm,
+                            radius: ButtonRadius::Lg,
+                            class: (if can_history { "text-primary hover:bg-primary/10" } else { "ml-auto text-primary hover:bg-primary/10" }).to_string(),
                             onclick: move |_| on_pay.call(()),
-                            "Pay"
+                            Banknote { size: 15 }
                         }
                     }
                 }

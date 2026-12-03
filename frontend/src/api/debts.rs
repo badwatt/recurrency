@@ -24,6 +24,10 @@ pub async fn record_payment(id: &Uuid, req: &RecordDebtPaymentRequest) -> Result
     api_post(&format!("/api/debts/{id}/payments"), req).await
 }
 
+pub async fn delete_payment(debt_id: &Uuid, payment_id: &Uuid) -> Result<(), ApiError> {
+    api_delete(&format!("/api/debts/{}/payments/{}", debt_id, payment_id)).await
+}
+
 pub async fn payments(id: &Uuid) -> Result<Vec<DebtPayment>, ApiError> {
     api_get(&format!("/api/debts/{id}/payments")).await
 }
