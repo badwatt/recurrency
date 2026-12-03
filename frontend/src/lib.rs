@@ -417,12 +417,14 @@ fn Money() -> Element {
 
 #[component]
 fn Subscriptions() -> Element {
-    crate::pages::subscriptions_page::SubscriptionsPage()
+    navigator().replace(crate::Route::Money {});
+    crate::pages::money_page::MoneyPage()
 }
 
 #[component]
 fn Transactions() -> Element {
-    rsx! { crate::pages::TransactionsPage {} }
+    navigator().replace(crate::Route::Money {});
+    crate::pages::money_page::MoneyPage()
 }
 
 #[component]
@@ -443,7 +445,8 @@ fn Categories() -> Element {
 
 #[component]
 fn Debts() -> Element {
-    rsx! { crate::pages::DebtsPage {} }
+    navigator().replace(crate::Route::Money {});
+    crate::pages::money_page::MoneyPage()
 }
 
 #[component]

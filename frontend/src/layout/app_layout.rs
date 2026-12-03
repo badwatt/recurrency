@@ -502,11 +502,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
     let choose = Callback::new(move |intent: CreateIntent| {
         *CREATE_INTENT.write() = Some(intent);
         open.set(false);
-        nav.push(match intent {
-            CreateIntent::Subscription => crate::Route::Subscriptions {},
-            CreateIntent::Transaction => crate::Route::Transactions {},
-            CreateIntent::Debt => crate::Route::Debts {},
-        });
+        nav.push(crate::Route::Money {});
     });
 
     let start_press = move |_| {
@@ -568,6 +564,13 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
                     onclick: move |_| choose.call(CreateIntent::Debt),
                     {svg_icon(Icon::Debts, 18)}
                     "Debt"
+                }
+                button {
+                    r#type: "button",
+                    class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
+                    onclick: move |_| choose.call(CreateIntent::Subscription),
+                    {svg_icon(Icon::Wallet, 18)}
+                    "Budget"
                 }
             }
             button {
