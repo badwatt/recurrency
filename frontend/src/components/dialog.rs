@@ -14,6 +14,9 @@ pub fn Dialog(
     on_close: EventHandler<()>,
     title: String,
     footer: Option<Element>,
+    /// A title that is more than words: a picker, for instance.
+    #[props(default)]
+    title_element: Option<Element>,
     /// Anchor to the bottom of a phone instead of filling it: for a choice.
     #[props(default)]
     sheet: bool,
@@ -92,7 +95,11 @@ pub fn Dialog(
 
                 // Header
                 div { class: "flex items-center justify-between p-4 sm:p-6 border-b border-border shrink-0",
-                    h2 { class: "text-lg font-semibold text-foreground", {title} }
+                    if let Some(element) = title_element {
+                        {element}
+                    } else {
+                        h2 { class: "text-lg font-semibold text-foreground", {title} }
+                    }
                     IconButton {
                         label: "Close dialog".to_string(),
                         variant: ButtonVariant::Ghost,

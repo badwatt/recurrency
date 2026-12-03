@@ -216,11 +216,43 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         }
     });
 
+    let title = rsx! {
+        div { class: "flex flex-wrap items-center gap-2",
+            span { class: "text-lg font-semibold text-foreground", "Edit" }
+            SelectMenu {
+                value: kind.label().to_string(),
+                options: [
+                    EditKind::Subscription,
+                    EditKind::Budget,
+                    EditKind::OneOff,
+                    EditKind::Debt,
+                ]
+                .iter()
+                .map(|option| SelectOption::new(option.label(), option.label()))
+                .collect::<Vec<_>>(),
+                on_change: move |label: String| {
+                    let next = match label.as_str() {
+                        "Budget" => EditKind::Budget,
+                        "One-off payment" => EditKind::OneOff,
+                        "Debt" => EditKind::Debt,
+                        _ => EditKind::Subscription,
+                    };
+                    let mut record = record.clone();
+                    record.kind = next;
+                    target.set(Some(record));
+                },
+                searchable: false,
+                class: "w-44",
+            }
+        }
+    };
+
     rsx! {
         Dialog {
             open: true,
             on_close: move |_| target.set(None),
             title: format!("Edit {}", kind.label()),
+            title_element: title,
             footer: footer,
             div { class: "space-y-4",
                 Field { label: "Name", required: true,
