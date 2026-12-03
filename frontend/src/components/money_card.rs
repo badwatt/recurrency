@@ -1,0 +1,182 @@
+use dioxus::prelude::*;
+use dioxus_icons::lucide::{Copy, FileText, Pause, Pencil, Play, Trash};
+use rust_decimal::Decimal;
+
+use crate::components::button::{ButtonRadius, ButtonSize, IconButton};
+use crate::components::converted_amount::ConvertedAmount;
+use crate::components::logo_image_with_fallback;
+use crate::components::tooltip::Tooltip;
+use crate::utils::icons::icon_display;
+
+/// The card Money draws for any kind of payment: the same surface, wash, badges
+/// and actions as a subscription's card.
+#[allow(clippy::too_many_arguments)]
+#[component]
+pub fn MoneyCard(
+    id: String,
+    name: String,
+    logo_url: Option<String>,
+    kind_label: Option<String>,
+    status_label: String,
+    is_active: bool,
+    finalized: bool,
+    next_text: String,
+    amount: Decimal,
+    currency: String,
+    account_color: String,
+    account_icon: String,
+    account_name: String,
+    category: Option<(String, String, String)>,
+    notes: String,
+    selection_mode: bool,
+    selected: bool,
+    can_toggle: bool,
+    on_select: EventHandler<()>,
+    on_notes: EventHandler<()>,
+    on_toggle: EventHandler<()>,
+    on_edit: EventHandler<()>,
+    on_delete: EventHandler<()>,
+) -> Element {
+    let has_notes = !notes.trim().is_empty();
+    let status_class = if is_active && !finalized {
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+    } else if finalized {
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"
+    } else {
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-muted text-muted-foreground border border-border/40"
+    };
+    let card_border = if finalized {
+        "border-amber-500/25"
+    } else {
+        "border-border/40"
+    };
+    let base_opacity = if !is_active && !selection_mode {
+        "opacity-60"
+    } else {
+        ""
+    };
+    let selection = crate::components::selection::selection_card_class(selection_mode, selected);
+
+    rsx! {
+        div {
+            class: "group relative overflow-hidden rounded-xl border {card_border} bg-card/80 hover:bg-card hover:scale-[1.02] transition-all duration-300 {base_opacity} {selection}",
+            onclick: move |_| {
+                if selection_mode {
+                    on_select.call(());
+                }
+            },
+
+            // The logo paints the card.
+            if let Some(url) = logo_url.as_deref() {
+                img {
+                    src: url.to_string(),
+                    alt: "",
+                    aria_hidden: "true",
+                    class: "pointer-events-none absolute inset-0 h-full w-full select-none object-cover",
+                    style: "opacity:0.28; filter:blur(52px) saturate(1.7); transform:scale(1.35);",
+                }
+                div {
+                    class: "pointer-events-none absolute inset-0",
+                    style: "background-color: var(--card); opacity: 0.75;",
+                }
+            }
+
+            div {
+                class: "absolute top-0 left-0 right-0 h-[3px]",
+                style: "background: {account_color};",
+            }
+
+            div { class: "relative z-10 flex flex-col p-5 pb-4 gap-3",
+                div { class: "flex items-start justify-between gap-2",
+                    div { class: "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl",
+                        {logo_image_with_fallback(&format!("money-card-{id}"), logo_url.as_deref(), &name, "h-12 w-12 object-contain")}
+                    }
+                    div { class: "flex items-center gap-1",
+                        if let Some(label) = kind_label.clone() {
+                            span {
+                                class: "inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
+                                {label}
+                            }
+                        }
+                        span { class: status_class, {status_label} }
+                    }
+                }
+
+                div { class: "min-w-0",
+                    p { class: "truncate text-sm font-semibold leading-tight", {name} }
+                    p { class: "mt-1 text-xs text-muted-foreground", {next_text} }
+                }
+
+                p { class: "text-2xl font-extrabold tracking-tight",
+                    ConvertedAmount { amount: amount, currency: currency.clone() }
+                }
+
+                div { class: "flex flex-wrap items-center gap-1.5",
+                    span {
+                        class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+                        style: "color: {account_color}; background-color: {account_color}15; border: 1px solid {account_color}25;",
+                        {icon_display(&account_icon)}
+                        {account_name}
+                    }
+                    if let Some((color, icon, label)) = category {
+                        span {
+                            class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+                            style: "color: {color}; background-color: {color}15; border: 1px solid {color}25;",
+                            {icon_display(&icon)}
+                            {label}
+                        }
+                    }
+                }
+
+                if !selection_mode {
+                    div { class: "mt-auto flex items-center gap-0.5 pt-1",
+                        Tooltip { content: notes.clone(),
+                            IconButton {
+                                label: "Notes".to_string(),
+                                size: ButtonSize::IconSm,
+                                radius: ButtonRadius::Lg,
+                                class: (if has_notes { "text-muted-foreground hover:bg-muted" } else { "text-muted-foreground opacity-40 hover:bg-muted" }).to_string(),
+                                onclick: move |_| on_notes.call(()),
+                                FileText { size: 16 }
+                            }
+                        }
+                        if can_toggle {
+                            IconButton {
+                                label: (if is_active { "Pause" } else { "Activate" }).to_string(),
+                                size: ButtonSize::IconSm,
+                                radius: ButtonRadius::Lg,
+                                class: "hover:bg-muted".to_string(),
+                                onclick: move |_| on_toggle.call(()),
+                                if is_active { Pause { size: 14 } } else { Play { size: 14 } }
+                            }
+                        }
+                        IconButton {
+                            label: "Open".to_string(),
+                            size: ButtonSize::IconSm,
+                            radius: ButtonRadius::Lg,
+                            class: "hover:bg-muted".to_string(),
+                            onclick: move |_| on_edit.call(()),
+                            Pencil { size: 14 }
+                        }
+                        IconButton {
+                            label: "Duplicate".to_string(),
+                            size: ButtonSize::IconSm,
+                            radius: ButtonRadius::Lg,
+                            class: "text-muted-foreground opacity-40 hover:bg-muted".to_string(),
+                            onclick: move |_| {},
+                            Copy { size: 14 }
+                        }
+                        IconButton {
+                            label: "Delete".to_string(),
+                            size: ButtonSize::IconSm,
+                            radius: ButtonRadius::Lg,
+                            class: "text-red-500 hover:bg-red-500/10".to_string(),
+                            onclick: move |_| on_delete.call(()),
+                            Trash { size: 14 }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

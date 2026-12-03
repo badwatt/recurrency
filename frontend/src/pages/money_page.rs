@@ -10,7 +10,7 @@ use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::card::Card;
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
-use crate::components::logo_image_with_fallback;
+use crate::components::money_card::MoneyCard;
 use crate::components::page_header::PageHeader;
 use crate::components::search_input::SearchInput;
 use crate::components::select_menu::{SelectMenu, SelectOption};
@@ -70,6 +70,10 @@ struct MoneyItem {
     date: NaiveDate,
     active: bool,
     logo_url: Option<String>,
+    account_id: Uuid,
+    category_id: Uuid,
+    notes: String,
+    finished: bool,
 }
 
 fn items() -> Vec<MoneyItem> {
@@ -90,9 +94,13 @@ fn items() -> Vec<MoneyItem> {
             name: sub.name.clone(),
             amount: sub.amount,
             currency: sub.currency.clone(),
-            date: sub.start_date,
+            date: sub.next_billing_date.unwrap_or(sub.start_date),
             active: sub.is_active,
             logo_url: sub.logo_url.clone(),
+            account_id: sub.account_id,
+            category_id: sub.category_id,
+            notes: sub.notes.clone().unwrap_or_default(),
+            finished: !sub.is_active,
         })
         .chain(debts.debts.iter().map(|debt| MoneyItem {
             id: debt.id,
@@ -103,6 +111,10 @@ fn items() -> Vec<MoneyItem> {
             date: debt.start_date,
             active: debt.remaining_amount > Decimal::ZERO,
             logo_url: debt.logo_url.clone(),
+            account_id: debt.account_id,
+            category_id: debt.category_id,
+            notes: debt.notes.clone().unwrap_or_default(),
+            finished: debt.remaining_amount <= Decimal::ZERO,
         }))
         .chain(txns.transactions.iter().map(|txn| MoneyItem {
             id: txn.id,
@@ -113,6 +125,10 @@ fn items() -> Vec<MoneyItem> {
             date: txn.date,
             active: true,
             logo_url: txn.logo_url.clone(),
+            account_id: txn.account_id,
+            category_id: txn.category_id,
+            notes: txn.notes.clone().unwrap_or_default(),
+            finished: false,
         }))
         .collect();
 
@@ -509,79 +525,80 @@ pub fn MoneyPage() -> Element {
             } else {
                 div { class: "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
                     for item in visible {
-                        Card {
-                            key: "{item.id}",
-                            class: if selected().contains(&item.id) {
-                                "p-4 ring-1 ring-primary/50"
-                            } else {
-                                "p-4 transition-colors hover:bg-muted/40"
-                            },
-                            div {
-                                class: if selecting() { "flex cursor-pointer flex-col gap-3" } else { "flex flex-col gap-3" },
-                                onclick: {
-                                    let id = item.id;
-                                    move |_| {
-                                        if !selecting() {
-                                            return;
-                                        }
+                        {
+                            let accounts = ACCOUNTS();
+                            let account = accounts.get_by_id(&item.account_id);
+                            let (account_color, account_icon, account_name) = account
+                                .map(|account| {
+                                    (
+                                        account.color.clone().unwrap_or_else(|| "#6b7280".to_string()),
+                                        account.icon.clone().unwrap_or_else(|| "Tag".to_string()),
+                                        account.name.clone(),
+                                    )
+                                })
+                                .unwrap_or_else(|| {
+                                    ("#6b7280".to_string(), "Tag".to_string(), "No account".to_string())
+                                });
+                            let category = CATEGORIES()
+                                .get_by_id(&item.category_id)
+                                .filter(|category| !category.is_system)
+                                .map(|category| {
+                                    (
+                                        category.color.clone().unwrap_or_else(|| "#6b7280".to_string()),
+                                        category.icon.clone().unwrap_or_else(|| "Tag".to_string()),
+                                        category.name.clone(),
+                                    )
+                                });
+                            let id = item.id;
+                            let kind = item.kind;
+                            let name = item.name.clone();
+                            let toggle_active = item.active;
+                            let is_subscription = matches!(kind, MoneyKind::Subscription | MoneyKind::Budget);
+                            rsx! {
+                                MoneyCard {
+                                    key: "{item.id}",
+                                    id: item.id.to_string(),
+                                    name: name.clone(),
+                                    logo_url: item.logo_url.clone(),
+                                    kind_label: if matches!(kind, MoneyKind::Subscription) { None } else { Some(kind.label().trim_end_matches('s').to_string()) },
+                                    status_label: if item.finished { "Finalized".to_string() } else if item.active { "Active".to_string() } else { "Inactive".to_string() },
+                                    is_active: item.active,
+                                    finalized: item.finished,
+                                    next_text: format!("Next: {}", format_display_date(&item.date)),
+                                    amount: item.amount,
+                                    currency: item.currency.clone(),
+                                    account_color: account_color,
+                                    account_icon: account_icon,
+                                    account_name: account_name,
+                                    category: category,
+                                    notes: item.notes.clone(),
+                                    selection_mode: selecting(),
+                                    selected: selected().contains(&item.id),
+                                    can_toggle: is_subscription,
+                                    on_select: move |_| {
                                         let mut chosen = selected.write();
                                         if !chosen.remove(&id) {
                                             chosen.insert(id);
                                         }
-                                    }
-                                },
-                                div { class: "flex items-start justify-between gap-2",
-                                    div { class: "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted",
-                                        {logo_image_with_fallback(
-                                            &format!("money-{}", item.id),
-                                            item.logo_url.as_deref(),
-                                            &item.name,
-                                            "h-10 w-10 object-contain p-1",
-                                        )}
-                                    }
-                                    div { class: "flex flex-wrap justify-end gap-1.5",
-                                        Badge { variant: BadgeVariant::Secondary, {item.kind.label()} }
-                                        Badge {
-                                            variant: if item.active { BadgeVariant::Success } else { BadgeVariant::Muted },
-                                            {if item.active { "Active" } else { "Inactive" }}
-                                        }
-                                    }
-                                }
-                                div {
-                                    div { class: "flex items-center gap-1.5",
-                                        span { class: "text-muted-foreground",
-                                            match item.kind {
-                                                MoneyKind::Subscription => rsx! { Repeat { size: 14 } },
-                                                MoneyKind::Budget => rsx! { PiggyBank { size: 14 } },
-                                                MoneyKind::Debt => rsx! { Wallet { size: 14 } },
-                                                _ => rsx! { Receipt { size: 14 } },
-                                            }
-                                        }
-                                        h2 { class: "truncate font-semibold", "{item.name}" }
-                                    }
-                                    p { class: "text-xs text-muted-foreground",
-                                        "Next: {format_display_date(&item.date)}"
-                                    }
-                                }
-                                div { class: "text-2xl font-bold tracking-tight",
-                                    {format_currency(item.amount, &item.currency)}
-                                }
-                                div { class: "flex items-center gap-1 text-muted-foreground",
-                                    button {
-                                        r#type: "button",
-                                        aria_label: "Delete",
-                                        class: "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-destructive",
-                                        onclick: {
-                                            let id = item.id;
-                                            let kind = item.kind;
-                                            move |_| {
-                                                spawn(async move {
-                                                    delete_selection(vec![(id, kind)]).await;
-                                                });
-                                            }
-                                        },
-                                        Trash { size: 14 }
-                                    }
+                                    },
+                                    on_notes: move |_| {},
+                                    on_toggle: move |_| {
+                                        spawn(async move {
+                                            set_active_for_selection(vec![(id, kind)], !toggle_active).await;
+                                        });
+                                    },
+                                    on_edit: move |_| {
+                                        navigator().push(match kind {
+                                            MoneyKind::Subscription | MoneyKind::Budget => crate::Route::Subscriptions {},
+                                            MoneyKind::Debt => crate::Route::Debts {},
+                                            _ => crate::Route::Transactions {},
+                                        });
+                                    },
+                                    on_delete: move |_| {
+                                        spawn(async move {
+                                            delete_selection(vec![(id, kind)]).await;
+                                        });
+                                    },
                                 }
                             }
                         }
