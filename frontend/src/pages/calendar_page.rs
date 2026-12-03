@@ -241,11 +241,15 @@ pub fn CalendarPage() -> Element {
         WEEKDAYS_MONDAY
     };
 
-    // Pre-compute day cells for desktop grid
-    let day_cells: Vec<Option<CalendarDayCellInfo>> = days
+    // Pre-compute day cells for desktop grid. The last week is padded with
+    // blanks: a grid that ends early leaves the month looking cut in half.
+    let mut day_cells: Vec<Option<CalendarDayCellInfo>> = days
         .iter()
         .map(|d| d.map(|d| calendar_day_cell_info(&entries, year, month, d, &currency)))
         .collect();
+    while day_cells.len() % 7 != 0 {
+        day_cells.push(None);
+    }
 
     // Split the mobile list so upcoming payments stay visible above the
     // already-processed payments from the same month.
@@ -490,11 +494,11 @@ pub fn CalendarPage() -> Element {
                         rsx! { SkeletonCalendar {} }
                     } else {
                         rsx! {
-                            div { class: "grid grid-cols-7 gap-px bg-border",
+                            div { class: "grid grid-cols-[repeat(7,minmax(0,1fr))] gap-px bg-border",
                                 // Weekday headers
                                 for day_name in weekday_headers {
                                     {rsx! {
-                                        div { class: "bg-muted p-2 text-center text-sm font-medium text-muted-foreground",
+                                        div { class: "min-w-0 bg-muted p-2 text-center text-sm font-medium text-muted-foreground",
                                             {day_name.to_string()}                                        }
                                     }}
                                 }
@@ -502,7 +506,7 @@ pub fn CalendarPage() -> Element {
                                 for (idx, cell) in day_cells.iter().enumerate() {
                                     {match cell {
                                         None => rsx! {
-                                            div { key: "{idx}", class: "min-h-[100px] bg-muted/30 cursor-default p-2" }
+                                            div { key: "{idx}", class: "min-h-[100px] min-w-0 overflow-hidden bg-muted/30 cursor-default p-2" }
                                         },
                                         Some(info) => {
                                             let d = info.day;
@@ -512,9 +516,9 @@ pub fn CalendarPage() -> Element {
                                                 "mb-1 flex h-7 w-7 items-center justify-center rounded-full text-sm"
                                             };
                                             let cell_cls = if info.is_today {
-                                                "relative group min-h-[100px] bg-card p-2 hover:bg-muted/50 cursor-pointer border border-primary"
+                                                "relative group min-h-[100px] min-w-0 overflow-hidden bg-card p-2 hover:bg-muted/50 cursor-pointer border border-primary"
                                             } else {
-                                                "relative group min-h-[100px] bg-card p-2 hover:bg-muted/50 cursor-pointer"
+                                                "relative group min-h-[100px] min-w-0 overflow-hidden bg-card p-2 hover:bg-muted/50 cursor-pointer"
                                             };
                                             // Format date for pre-filling the subscription form
                                             let formatted_date = format!("{:04}-{:02}-{:02}", year, month, d);
