@@ -118,7 +118,6 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let category_options = CATEGORIES()
         .categories
         .iter()
-        .filter(|category| !category.is_system)
         .map(|category| SelectOption::new(category.id.to_string(), category.name.clone()))
         .collect::<Vec<_>>();
 

@@ -505,7 +505,13 @@ pub fn MoneyPage() -> Element {
     let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
-        .filter(|item| !inactive_only() || !item.active)
+        .filter(|item| {
+            if inactive_only() {
+                item.finished
+            } else {
+                !item.finished
+            }
+        })
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
     match sort() {

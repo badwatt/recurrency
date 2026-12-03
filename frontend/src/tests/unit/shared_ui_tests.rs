@@ -8,7 +8,7 @@ use crate::components::checkbox::Checkbox;
 use crate::components::empty_state::EmptyState;
 use crate::components::field::Field;
 use crate::components::input::{Input, InputSize};
-use crate::components::list_toolbar::ListToolbar;
+use crate::components::molecules::list_toolbar::ListToolbar;
 use crate::components::page_header::PageHeader;
 use crate::components::popover::Popover;
 use crate::components::search_input::SearchInput;
