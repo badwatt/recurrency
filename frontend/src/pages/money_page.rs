@@ -1,7 +1,8 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Plus, SquareCheck, SquareCheckBig, Trash, X,
+    ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Plus, SquareCheck, SquareCheckBig, Tag, Trash,
+    Wallet, X,
 };
 use rust_decimal::Decimal;
 use std::collections::HashSet;
@@ -508,6 +509,7 @@ pub fn MoneyPage() -> Element {
     let needle_inactive = needle.clone();
     let needle_active = needle.clone();
     let needle_all = needle.clone();
+    let needle_all_for_all = needle.clone();
     let needle_dialog = needle.clone();
     let needle_delete = needle.clone();
 
@@ -672,14 +674,14 @@ pub fn MoneyPage() -> Element {
                         disabled: busy(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
                         onclick: move |_| bulk_field.set(Some(BulkField::Account)),
-                        "Account"
+                        Wallet { size: 15 }
                     }
                     button {
                         r#type: "button",
                         disabled: busy(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
                         onclick: move |_| bulk_field.set(Some(BulkField::Category)),
-                        "Category"
+                        Tag { size: 15 }
                     }
                     button {
                         r#type: "button",
@@ -693,7 +695,7 @@ pub fn MoneyPage() -> Element {
                                 busy.set(false);
                             });
                         },
-                        "Inactive"
+                        EyeOff { size: 15 }
                     }
                     button {
                         r#type: "button",
@@ -707,20 +709,38 @@ pub fn MoneyPage() -> Element {
                                 busy.set(false);
                             });
                         },
-                        "Active"
+                        Eye { size: 15 }
                     }
                     button {
                         r#type: "button",
                         disabled: busy(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-50",
                         onclick: move |_| confirm_delete.set(true),
-                        "Delete"
+                        Trash { size: 15 }
                     }
                     button {
                         r#type: "button",
                         class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
                         onclick: move |_| {
                             let ids: Vec<Uuid> = visible_kinds_for(filter(), &needle_dialog, inactive_only())
+                                .into_iter()
+                                .map(|(id, _)| id)
+                                .collect();
+                            let mut chosen = selected.write();
+                            if chosen.len() == ids.len() {
+                                chosen.clear();
+                            } else {
+                                chosen.clear();
+                                chosen.extend(ids);
+                            }
+                        },
+                        "Select all"
+                    }
+                    button {
+                        r#type: "button",
+                        class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+                        onclick: move |_| {
+                            let ids: Vec<Uuid> = visible_kinds_for(filter(), &needle_all_for_all.clone(), inactive_only())
                                 .into_iter()
                                 .map(|(id, _)| id)
                                 .collect();
@@ -1130,7 +1150,7 @@ pub fn MoneyPage() -> Element {
                                     selected.write().clear();
                                 });
                             },
-                            "Delete"
+                            Trash { size: 15 }
                         }
                     }
                 }),
