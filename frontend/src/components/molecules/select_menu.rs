@@ -165,6 +165,7 @@ pub fn SelectMenu(
                                             size: ButtonSize::Unstyled,
                                             radius: ButtonRadius::None,
                                             role: Some("option".to_string()),
+                                            aria_label: Some(label.clone()),
                                             aria_selected: Some((if selected { "true" } else { "false" }).to_string()),
                                             class: (if selected {
                                                 "relative flex w-full items-center justify-start gap-2 bg-accent px-3 py-2 text-left text-sm hover:bg-accent"

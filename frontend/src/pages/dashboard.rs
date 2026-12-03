@@ -80,7 +80,7 @@ fn advance_date(date: NaiveDate, frequency: &str) -> NaiveDate {
 /// Actual subscription charge dates that fall inside the given month.
 pub fn billing_dates_in_month(
     next_billing_date: Option<NaiveDate>,
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
     frequency: &str,
     year: i32,
     month: u32,
@@ -89,7 +89,7 @@ pub fn billing_dates_in_month(
     let month_end =
         NaiveDate::from_ymd_opt(year, month, days_in_month(year, month)).unwrap_or_default();
 
-    let mut date = next_billing_date.unwrap_or(start_date);
+    let mut date = next_billing_date.unwrap_or(payment_anchor);
     let mut guard = 0;
     while date < month_start && guard < 1000 {
         date = advance_date(date, frequency);
@@ -136,65 +136,68 @@ fn advance_scheduled(
 }
 
 fn first_scheduled_on_or_after(
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
     frequency: &str,
     schedule_day: Option<i16>,
     schedule_month: Option<i16>,
 ) -> NaiveDate {
     match frequency {
         "weekly" => {
-            let target = schedule_day.unwrap_or(start_date.weekday().number_from_monday() as i16);
-            let current = start_date.weekday().number_from_monday() as i16;
-            start_date + chrono::Duration::days((target - current).rem_euclid(7) as i64)
+            let target =
+                schedule_day.unwrap_or(payment_anchor.weekday().number_from_monday() as i16);
+            let current = payment_anchor.weekday().number_from_monday() as i16;
+            payment_anchor + chrono::Duration::days((target - current).rem_euclid(7) as i64)
         }
         "monthly" | "quarterly" => {
-            let day = schedule_day.unwrap_or(start_date.day() as i16);
+            let day = schedule_day.unwrap_or(payment_anchor.day() as i16);
             let candidate = NaiveDate::from_ymd_opt(
-                start_date.year(),
-                start_date.month(),
-                (day.max(1) as u32).min(days_in_month(start_date.year(), start_date.month())),
+                payment_anchor.year(),
+                payment_anchor.month(),
+                (day.max(1) as u32)
+                    .min(days_in_month(payment_anchor.year(), payment_anchor.month())),
             )
-            .unwrap_or(start_date);
-            if candidate < start_date {
+            .unwrap_or(payment_anchor);
+            if candidate < payment_anchor {
                 add_months_with_day(candidate, 1, day)
             } else {
                 candidate
             }
         }
         "yearly" => {
-            let day = schedule_day.unwrap_or(start_date.day() as i16);
-            let month = schedule_month.unwrap_or(start_date.month() as i16) as u32;
+            let day = schedule_day.unwrap_or(payment_anchor.day() as i16);
+            let month = schedule_month.unwrap_or(payment_anchor.month() as i16) as u32;
             let candidate = NaiveDate::from_ymd_opt(
-                start_date.year(),
+                payment_anchor.year(),
                 month,
-                (day.max(1) as u32).min(days_in_month(start_date.year(), month)),
+                (day.max(1) as u32).min(days_in_month(payment_anchor.year(), month)),
             )
-            .unwrap_or(start_date);
-            if candidate < start_date {
-                let next_year = start_date.year() + 1;
+            .unwrap_or(payment_anchor);
+            if candidate < payment_anchor {
+                let next_year = payment_anchor.year() + 1;
                 NaiveDate::from_ymd_opt(
                     next_year,
                     month,
                     (day.max(1) as u32).min(days_in_month(next_year, month)),
                 )
-                .unwrap_or(start_date)
+                .unwrap_or(payment_anchor)
             } else {
                 candidate
             }
         }
-        _ => start_date,
+        _ => payment_anchor,
     }
 }
 
 pub fn first_billing_starts_in_month(
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
     frequency: &str,
     schedule_day: Option<i16>,
     schedule_month: Option<i16>,
     year: i32,
     month: u32,
 ) -> bool {
-    let first = first_scheduled_on_or_after(start_date, frequency, schedule_day, schedule_month);
+    let first =
+        first_scheduled_on_or_after(payment_anchor, frequency, schedule_day, schedule_month);
     first.year() == year && first.month() == month
 }
 
@@ -315,7 +318,7 @@ pub fn build_month_budgets(
 
     for sub in subscriptions.iter().filter(|s| s.is_active) {
         let occurrences = crate::utils::recurrence::occurrences_in_month(
-            sub.start_date,
+            sub.payment_anchor,
             &sub.recurrence,
             sub.end_date,
             year,
@@ -452,7 +455,7 @@ pub fn build_category_budgets(
         .filter(|subscription| subscription.is_active)
     {
         let occurrences = crate::utils::recurrence::occurrences_in_month(
-            subscription.start_date,
+            subscription.payment_anchor,
             &subscription.recurrence,
             subscription.end_date,
             year,
@@ -1359,7 +1362,7 @@ mod tests {
         account_id: Uuid,
         amount: Decimal,
         frequency: &str,
-        start_date: NaiveDate,
+        payment_anchor: NaiveDate,
         next_billing_date: Option<NaiveDate>,
         is_active: bool,
     ) -> Subscription {
@@ -1374,8 +1377,8 @@ mod tests {
             frequency: frequency.into(),
             schedule_day: None,
             schedule_month: None,
-            recurrence: Recurrence::from_legacy(frequency, start_date, None, None),
-            start_date,
+            recurrence: Recurrence::from_legacy(frequency, payment_anchor, None, None),
+            payment_anchor,
             end_date: None,
             next_billing_date,
             kind: "subscription".to_string(),

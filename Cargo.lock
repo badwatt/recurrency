@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "backend"
-version = "26.12.10"
+version = "26.12.11"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -7209,7 +7209,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency-nsh"
-version = "26.12.10"
+version = "26.12.11"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7236,13 +7236,14 @@ dependencies = [
 
 [[package]]
 name = "recurrency_frontend"
-version = "26.12.10"
+version = "26.12.11"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "cpal",
  "dioxus",
+ "dioxus-html",
  "dioxus-icons",
  "dioxus-ssr",
  "dirs 7.0.0",
@@ -7269,7 +7270,7 @@ dependencies = [
 
 [[package]]
 name = "recurrency_tools"
-version = "26.12.10"
+version = "26.12.11"
 dependencies = [
  "tokio",
 ]

@@ -40,7 +40,7 @@ pub fn DebtsPage() -> Element {
     let mut debt_type = use_signal(|| crate::utils::constants::DEBT_TYPE_MANUAL.to_string());
     let mut monthly_payment = use_signal(String::new);
     let mut payment_days = use_signal(Vec::<u8>::new);
-    let mut start_date = use_signal(|| chrono::Utc::now().date_naive().to_string());
+    let mut first_payment = use_signal(|| chrono::Utc::now().date_naive().to_string());
     let mut notes = use_signal(String::new);
     let mut logo_url = use_signal(String::new);
     let mut account_id = use_signal(String::new);
@@ -116,7 +116,7 @@ pub fn DebtsPage() -> Element {
         debt_type.set(crate::utils::constants::DEBT_TYPE_MANUAL.into());
         monthly_payment.set(String::new());
         payment_days.set(vec![chrono::Utc::now().date_naive().day() as u8]);
-        start_date.set(String::new());
+        first_payment.set(String::new());
         notes.set(String::new());
         logo_url.set(String::new());
         error.set(String::new());
@@ -163,7 +163,7 @@ pub fn DebtsPage() -> Element {
                 .unwrap_or_default(),
         );
         payment_days.set(debt.payment_days.clone());
-        start_date.set(debt.start_date.to_string());
+        first_payment.set(debt.first_payment.to_string());
         account_id.set(debt.account_id.to_string());
         category_id.set(debt.category_id.to_string());
         notes.set(debt.notes.clone().unwrap_or_default());
@@ -192,7 +192,7 @@ pub fn DebtsPage() -> Element {
         } else {
             None
         };
-        let start = start_date().parse::<chrono::NaiveDate>().ok();
+        let start = first_payment().parse::<chrono::NaiveDate>().ok();
         let note_value = if notes().trim().is_empty() {
             None
         } else {
@@ -220,10 +220,10 @@ pub fn DebtsPage() -> Element {
                         payment_days: Some(payment_days()),
                         first_payment: start,
                         clear_first_payment: start.is_none(),
-                        start_date: start,
                         notes: note_value,
                         clear_notes: false,
                         logo_url: logo_value,
+                        ..Default::default()
                     },
                 )
                 .await
@@ -239,7 +239,6 @@ pub fn DebtsPage() -> Element {
                     payment_days: payment_days(),
                     first_payment: start,
                     clear_first_payment: start.is_none(),
-                    start_date: start,
                     notes: note_value,
                     logo_url: logo_value,
                 })
@@ -497,6 +496,7 @@ pub fn DebtsPage() -> Element {
                 actions: rsx! {
                     Button {
                         class: "hidden md:inline-flex",
+                        aria_label: Some("Add debt".to_string()),
                         onclick: move |_| open_create.call(()),
                         Plus { size: 16 }
                         "Add Debt"
@@ -600,6 +600,7 @@ pub fn DebtsPage() -> Element {
                     }
                     Button {
                         class: "hidden md:inline-flex",
+                        aria_label: Some("Add debt".to_string()),
                         onclick: move |_| open_create.call(()),
                         Plus { size: 16 }
                         "Add Debt"
@@ -656,6 +657,7 @@ pub fn DebtsPage() -> Element {
                             Input {
                                 r#type: "number",
                                 step: "0.01",
+                                placeholder: "1200".to_string(),
                                 value: total(),
                                 on_input: move |value| total.set(value),
                             }
@@ -680,7 +682,7 @@ pub fn DebtsPage() -> Element {
                                 if value == crate::utils::constants::DEBT_TYPE_AUTOMATIC
                                     && payment_days().is_empty()
                                 {
-                                    payment_days.set(vec![start_date()
+                                    payment_days.set(vec![first_payment()
                                         .parse::<chrono::NaiveDate>()
                                         .map(|date| chrono::Datelike::day(&date) as u8)
                                         .unwrap_or_else(|_| {
@@ -703,13 +705,13 @@ pub fn DebtsPage() -> Element {
                                     on_input: move |value| monthly_payment.set(value),
                                 }
                             }
-                            if start_date().is_empty() {
+                            if first_payment().is_empty() {
                                 Button {
                                     variant: ButtonVariant::Outline,
                                     size: ButtonSize::Sm,
                                     class: "h-10 w-full border-dashed text-muted-foreground",
                                     onclick: move |_| {
-                                        start_date.set(chrono::Utc::now().date_naive().to_string());
+                                        first_payment.set(chrono::Utc::now().date_naive().to_string());
                                     },
                                     "+ Add first payment"
                                 }
@@ -717,8 +719,8 @@ pub fn DebtsPage() -> Element {
                                 Field { label: "First payment", html_for: "debt-first-payment",
                                     DatePicker {
                                         id: "debt-first-payment",
-                                        value: start_date(),
-                                        on_input: move |value| start_date.set(value),
+                                        value: first_payment(),
+                                        on_input: move |value| first_payment.set(value),
                                     }
                                 }
                             }
@@ -815,11 +817,13 @@ pub fn DebtsPage() -> Element {
                     div { class: "flex justify-end gap-2 pt-2",
                         Button {
                             variant: ButtonVariant::Outline,
+                            aria_label: Some("Cancel the debt".to_string()),
                             onclick: move |_| dialog_open.set(false),
                             "Cancel"
                         }
                         Button {
                             disabled: saving(),
+                            aria_label: Some("Save debt".to_string()),
                             onclick: save,
                             if saving() { "Saving…" } else if editing_id().is_some() { "Save changes" } else { "Add Debt" }
                         }

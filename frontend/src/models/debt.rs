@@ -20,7 +20,8 @@ pub struct Debt {
     pub monthly_payment: Option<Decimal>,
     #[serde(default)]
     pub payment_days: Vec<u8>,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub first_payment: NaiveDate,
     pub next_payment_date: Option<NaiveDate>,
     pub subscription_id: Option<Uuid>,
     pub is_active: bool,
@@ -76,13 +77,14 @@ pub struct CreateDebtRequest {
     pub first_payment: Option<NaiveDate>,
     #[serde(default)]
     pub clear_first_payment: bool,
-    pub start_date: Option<NaiveDate>,
     pub notes: Option<String>,
     pub logo_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct UpdateDebtRequest {
+    /// Whether a debt with a remaining balance should be active.
+    pub is_active: Option<bool>,
     pub name: Option<String>,
     pub total_amount: Option<Decimal>,
     pub currency: Option<String>,
@@ -95,7 +97,6 @@ pub struct UpdateDebtRequest {
     pub first_payment: Option<NaiveDate>,
     #[serde(default)]
     pub clear_first_payment: bool,
-    pub start_date: Option<NaiveDate>,
     pub notes: Option<String>,
     #[serde(default)]
     pub clear_notes: bool,
@@ -138,7 +139,7 @@ mod tests {
             debt_type: "automatic".into(),
             monthly_payment: Some(Decimal::from(100)),
             payment_days: vec![1],
-            start_date: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            first_payment: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
             next_payment_date: None,
             subscription_id: Some(Uuid::new_v4()),
             is_active: remaining > Decimal::ZERO,

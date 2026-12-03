@@ -94,7 +94,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             category_id: Some(Uuid::new_v4()),
             notes: None,
@@ -122,7 +122,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             category_id: None,
             notes: Some("Family plan".into()),
@@ -145,7 +145,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             next_billing_date: None,
@@ -170,7 +170,7 @@ mod tests {
         assert!(req.amount.is_none());
         assert!(req.currency.is_none());
         assert!(req.frequency.is_none());
-        assert!(req.start_date.is_none());
+        assert!(req.payment_anchor.is_none());
         assert!(req.next_billing_date.is_none());
         assert!(req.is_active.is_none());
     }
@@ -189,7 +189,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2024, 6, 15).unwrap()),
             kind: "subscription".to_string(),
@@ -219,7 +219,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -294,7 +294,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -322,7 +322,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             category_id: None,
             notes: None,
@@ -346,7 +346,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             next_billing_date: None,
@@ -384,7 +384,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -408,7 +408,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: Some(true),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             category_id: None,
             notes: None,

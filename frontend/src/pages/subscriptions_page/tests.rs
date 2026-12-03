@@ -23,7 +23,7 @@ fn make_sub(
         schedule_day: None,
         schedule_month: None,
         recurrence: Recurrence::default(),
-        start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+        payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         end_date: None,
         next_billing_date: next_billing,
         kind: "subscription".to_string(),
@@ -330,7 +330,7 @@ fn sort_by_next_billing_date_none_goes_last() {
 }
 
 #[test]
-fn sort_by_start_date() {
+fn sort_by_payment_anchor() {
     let cat = Uuid::new_v4();
     let mut subs = vec![
         Subscription {
@@ -345,7 +345,7 @@ fn sort_by_start_date() {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 6, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 6, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -367,7 +367,7 @@ fn sort_by_start_date() {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -379,7 +379,7 @@ fn sort_by_start_date() {
         },
     ];
     let sort = SortConfig {
-        field: "start_date".into(),
+        field: "payment_anchor".into(),
         direction: "asc".into(),
     };
     sort_subscriptions(&mut subs, &sort);
@@ -448,7 +448,7 @@ fn dialog_form_default_all_empty() {
     assert!(form.amount.is_empty());
     assert!(form.currency.is_empty());
     assert!(form.frequency.is_empty());
-    assert!(form.start_date.is_empty());
+    assert!(form.payment_anchor.is_empty());
     assert!(form.category_id.is_empty());
     assert!(form.notes.is_empty());
     assert!(form.logo_url.is_empty());
@@ -553,30 +553,30 @@ fn validate_form_frequency_empty() {
 }
 
 #[test]
-fn validate_form_start_date_empty() {
+fn validate_form_payment_anchor_empty() {
     let form = DialogForm {
-        start_date: "".into(),
+        payment_anchor: "".into(),
         ..Default::default()
     };
-    assert!(form.start_date.is_empty());
+    assert!(form.payment_anchor.is_empty());
 }
 
 #[test]
-fn validate_form_start_date_valid() {
+fn validate_form_payment_anchor_valid() {
     let form = DialogForm {
-        start_date: "2024-06-15".into(),
+        payment_anchor: "2024-06-15".into(),
         ..Default::default()
     };
-    assert!(form.start_date.parse::<chrono::NaiveDate>().is_ok());
+    assert!(form.payment_anchor.parse::<chrono::NaiveDate>().is_ok());
 }
 
 #[test]
-fn validate_form_start_date_invalid() {
+fn validate_form_payment_anchor_invalid() {
     let form = DialogForm {
-        start_date: "not-a-date".into(),
+        payment_anchor: "not-a-date".into(),
         ..Default::default()
     };
-    assert!(form.start_date.parse::<chrono::NaiveDate>().is_err());
+    assert!(form.payment_anchor.parse::<chrono::NaiveDate>().is_err());
 }
 
 #[test]
@@ -850,7 +850,7 @@ fn sort_options_contain_expected() {
     assert!(keys.contains(&"amount"));
     assert!(keys.contains(&"name"));
     assert!(keys.contains(&"frequency"));
-    assert!(keys.contains(&"start_date"));
+    assert!(keys.contains(&"payment_anchor"));
     assert!(keys.contains(&"created_at"));
     assert!(keys.contains(&"updated_at"));
 }
@@ -1224,7 +1224,7 @@ fn sort_subscriptions_by_frequency() {
 }
 
 #[test]
-fn sort_subscriptions_by_start_date() {
+fn sort_subscriptions_by_payment_anchor() {
     let cat = Uuid::new_v4();
     let mut subs = vec![
         make_sub(
@@ -1245,7 +1245,7 @@ fn sort_subscriptions_by_start_date() {
         ),
     ];
     let sort = SortConfig {
-        field: "start_date".into(),
+        field: "payment_anchor".into(),
         direction: "asc".into(),
     };
     sort_subscriptions(&mut subs, &sort);
@@ -1591,16 +1591,16 @@ fn sort_options_values() {
     }
 
     #[test]
-    fn validate_form_empty_start_date() {
+    fn validate_form_empty_payment_anchor() {
         let r = validate_subscription_form("Netflix", "15.99", "EUR", "monthly", "", "cat-id-123");
         assert_eq!(
-            r.start_date_error.as_deref(),
-            Some("Start date is required")
+            r.payment_anchor_error.as_deref(),
+            Some("First payment is required")
         );
     }
 
     #[test]
-    fn validate_form_invalid_start_date() {
+    fn validate_form_invalid_payment_anchor() {
         let r = validate_subscription_form(
             "Netflix",
             "15.99",
@@ -1609,7 +1609,10 @@ fn sort_options_values() {
             "not-a-date",
             "cat-id-123",
         );
-        assert_eq!(r.start_date_error.as_deref(), Some("Invalid date format"));
+        assert_eq!(
+            r.payment_anchor_error.as_deref(),
+            Some("Invalid date format")
+        );
     }
 
     #[test]
@@ -1625,7 +1628,7 @@ fn sort_options_values() {
         assert!(r.amount_error.is_some());
         assert!(r.currency_error.is_some());
         assert!(r.frequency_error.is_some());
-        assert!(r.start_date_error.is_some());
+        assert!(r.payment_anchor_error.is_some());
         assert!(r.category_error.is_some());
     }
 
@@ -1654,7 +1657,7 @@ fn sort_options_values() {
                 "cat-id-123",
             );
             assert!(
-                r.start_date_error.is_none(),
+                r.payment_anchor_error.is_none(),
                 "date {} should be valid",
                 date
             );
@@ -1998,7 +2001,7 @@ fn subscription_dialog_wrapper() -> Element {
     let amount_error = use_signal(String::new);
     let currency_error = use_signal(String::new);
     let frequency_error = use_signal(String::new);
-    let start_date_error = use_signal(String::new);
+    let payment_anchor_error = use_signal(String::new);
     let end_date_error = use_signal(String::new);
     let account_error = use_signal(String::new);
     let category_error = use_signal(String::new);
@@ -2015,7 +2018,7 @@ fn subscription_dialog_wrapper() -> Element {
                 amount_error,
                 currency_error,
                 frequency_error,
-                start_date_error,
+                payment_anchor_error,
                 end_date_error,
                 account_error,
                 category_error,
@@ -2041,7 +2044,7 @@ fn subscription_dialog_edit_wrapper() -> Element {
         frequency: "monthly".into(),
         schedule_day: Some(1),
         schedule_month: None,
-        start_date: "2024-01-01".into(),
+        payment_anchor: "2024-01-01".into(),
         end_date: "2025-01-01".into(),
         category_id: Uuid::new_v4().to_string(),
         notes: "note".into(),
@@ -2055,7 +2058,7 @@ fn subscription_dialog_edit_wrapper() -> Element {
     let amount_error = use_signal(|| "Amount error".to_string());
     let currency_error = use_signal(|| "Currency error".to_string());
     let frequency_error = use_signal(|| "Frequency error".to_string());
-    let start_date_error = use_signal(|| "Start error".to_string());
+    let payment_anchor_error = use_signal(|| "Start error".to_string());
     let end_date_error = use_signal(|| "End error".to_string());
     let account_error = use_signal(|| "Account error".to_string());
     let category_error = use_signal(|| "Category error".to_string());
@@ -2072,7 +2075,7 @@ fn subscription_dialog_edit_wrapper() -> Element {
                 amount_error,
                 currency_error,
                 frequency_error,
-                start_date_error,
+                payment_anchor_error,
                 end_date_error,
                 account_error,
                 category_error,

@@ -184,11 +184,11 @@ mod tests {
         amount: &str,
         currency: &str,
         frequency: &str,
-        start_date: &str,
+        payment_anchor: &str,
     ) -> CreateSubscriptionRequest {
         let json = format!(
-            r#"{{"name":"{}","amount":"{}","currency":"{}","frequency":"{}","start_date":"{}"}}"#,
-            name, amount, currency, frequency, start_date
+            r#"{{"name":"{}","amount":"{}","currency":"{}","frequency":"{}","payment_anchor":"{}"}}"#,
+            name, amount, currency, frequency, payment_anchor
         );
         serde_json::from_str(&json).unwrap()
     }
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn create_subscription_request_invalid_frequency() {
-        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"invalid","start_date":"2024-01-01"}"#;
+        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"invalid","payment_anchor":"2024-01-01"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         // Frequency validation may allow any string or validate
         // We just verify it deserializes
@@ -301,7 +301,7 @@ mod tests {
     #[test]
     fn create_subscription_request_negative_amount() {
         // Negative amounts should be handled by validation
-        let json = r#"{"name":"Test","amount":"-10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01"}"#;
+        let json = r#"{"name":"Test","amount":"-10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         // Amount is parsed as-is
         assert!(req.amount.to_string().starts_with("-"));
@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn create_subscription_request_invalid_date() {
         // Invalid date format will fail validation
-        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"invalid-date"}"#;
+        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"invalid-date"}"#;
         let result: Result<CreateSubscriptionRequest, _> = serde_json::from_str(json);
         // Either parsing fails or validation fails
         assert!(result.is_err() || result.unwrap().validate().is_err());
@@ -320,7 +320,7 @@ mod tests {
     fn create_subscription_request_with_category() {
         let cat_id = Uuid::new_v4();
         let json = format!(
-            r#"{{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01","category_id":"{}"}}"#,
+            r#"{{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","category_id":"{}"}}"#,
             cat_id
         );
         let req: CreateSubscriptionRequest = serde_json::from_str(&json).unwrap();
@@ -329,14 +329,14 @@ mod tests {
 
     #[test]
     fn create_subscription_request_with_notes() {
-        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01","notes":"Monthly subscription"}"#;
+        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","notes":"Monthly subscription"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.notes.as_deref(), Some("Monthly subscription"));
     }
 
     #[test]
     fn create_subscription_request_with_logo_url() {
-        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01","logo_url":"https://logo.test.com"}"#;
+        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","logo_url":"https://logo.test.com"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.logo_url.as_deref(), Some("https://logo.test.com"));
     }
@@ -404,7 +404,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: crate::subscriptions::models::Recurrence::default(),
-            start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 2, 1).unwrap()),
             is_active: true,
@@ -514,7 +514,7 @@ mod tests {
                 schedule_day: None,
                 schedule_month: None,
                 recurrence: crate::subscriptions::models::Recurrence::default(),
-                start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+                payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
                 end_date: None,
                 next_billing_date: None,
                 is_active: true,
@@ -545,7 +545,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: crate::subscriptions::models::Recurrence::default(),
-            start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             is_active: true,
@@ -579,7 +579,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: crate::subscriptions::models::Recurrence::default(),
-            start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             is_active: true,
@@ -623,14 +623,14 @@ mod tests {
 
     #[test]
     fn create_subscription_request_with_emoji() {
-        let json = r#"{"name":"Netflix 🎬","amount":"15.99","currency":"USD","frequency":"monthly","start_date":"2024-01-01"}"#;
+        let json = r#"{"name":"Netflix 🎬","amount":"15.99","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert!(req.name.contains("🎬"));
     }
 
     #[test]
     fn create_subscription_large_amount() {
-        let json = r#"{"name":"Enterprise","amount":"999999.99","currency":"USD","frequency":"monthly","start_date":"2024-01-01"}"#;
+        let json = r#"{"name":"Enterprise","amount":"999999.99","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert!(req.amount > rust_decimal::Decimal::from(100000));
     }
@@ -724,23 +724,23 @@ fn calendar_item_billing_date_far_future() {
 }
 
 #[test]
-fn create_subscription_start_date_feb_29_leap_year() {
-    let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-02-29"}"#;
+fn create_subscription_payment_anchor_feb_29_leap_year() {
+    let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-02-29"}"#;
     let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
-    assert_eq!(req.start_date.month(), 2);
-    assert_eq!(req.start_date.day(), 29);
+    assert_eq!(req.payment_anchor.month(), 2);
+    assert_eq!(req.payment_anchor.day(), 29);
 }
 
 #[test]
 fn create_subscription_notes_with_newlines() {
-    let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01","notes":"Line1\nLine2\nLine3"}"#;
+    let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","notes":"Line1\nLine2\nLine3"}"#;
     let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
     assert!(req.notes.unwrap().contains('\n'));
 }
 
 #[test]
 fn create_subscription_logo_url_https() {
-    let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01","logo_url":"https://logo.example.com/foo.png"}"#;
+    let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","logo_url":"https://logo.example.com/foo.png"}"#;
     let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
     assert!(req.logo_url.unwrap().starts_with("https://"));
 }
@@ -799,7 +799,7 @@ fn resolve_subscription_name_unicode() {
         schedule_day: None,
         schedule_month: None,
         recurrence: sqlx::types::Json(crate::subscriptions::models::Recurrence::default()),
-        start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+        payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         end_date: None,
         next_billing_date: None,
         is_active: true,
@@ -819,7 +819,7 @@ fn resolve_subscription_name_unicode() {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: None,
+        payment_anchor: None,
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -853,7 +853,7 @@ fn resolve_subscription_all_none_preserves_existing() {
         schedule_day: None,
         schedule_month: None,
         recurrence: sqlx::types::Json(crate::subscriptions::models::Recurrence::default()),
-        start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+        payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         end_date: None,
         next_billing_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 4, 1).unwrap()),
         is_active: true,
@@ -872,7 +872,7 @@ fn resolve_subscription_all_none_preserves_existing() {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: None,
+        payment_anchor: None,
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -909,7 +909,7 @@ fn resolve_subscription_partial_update_amount_only() {
         schedule_day: None,
         schedule_month: None,
         recurrence: sqlx::types::Json(crate::subscriptions::models::Recurrence::default()),
-        start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+        payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         end_date: None,
         next_billing_date: None,
         is_active: true,
@@ -929,7 +929,7 @@ fn resolve_subscription_partial_update_amount_only() {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: None,
+        payment_anchor: None,
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -951,7 +951,7 @@ fn resolve_subscription_partial_update_amount_only() {
 }
 
 #[test]
-fn resolve_subscription_start_date_change() {
+fn resolve_subscription_payment_anchor_change() {
     use crate::subscriptions::models::Subscription;
     let existing = Subscription {
         id: Uuid::new_v4(),
@@ -965,7 +965,7 @@ fn resolve_subscription_start_date_change() {
         schedule_day: None,
         schedule_month: None,
         recurrence: sqlx::types::Json(crate::subscriptions::models::Recurrence::default()),
-        start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+        payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         end_date: None,
         next_billing_date: None,
         is_active: true,
@@ -985,7 +985,7 @@ fn resolve_subscription_start_date_change() {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: Some(chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap()),
+        payment_anchor: Some(chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap()),
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -999,10 +999,10 @@ fn resolve_subscription_start_date_change() {
         kind: None,
         clear_logo: false,
     };
-    // Inline: start_date overridden from req
-    let start_date = req.start_date.unwrap_or(existing.start_date);
+    // Inline: payment_anchor overridden from req
+    let payment_anchor = req.payment_anchor.unwrap_or(existing.payment_anchor);
     assert_eq!(
-        start_date,
+        payment_anchor,
         chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap()
     );
 }

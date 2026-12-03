@@ -151,7 +151,8 @@ pub struct Subscription {
     pub schedule_month: Option<i16>,
     #[serde(default)]
     pub recurrence: Recurrence,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: NaiveDate,
     #[serde(default)]
     pub end_date: Option<NaiveDate>,
     pub next_billing_date: Option<NaiveDate>,
@@ -179,7 +180,8 @@ pub struct CreateSubscriptionRequest {
     pub recurrence: Option<Recurrence>,
     #[serde(default)]
     pub is_active: Option<bool>,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: NaiveDate,
     #[serde(default)]
     pub first_payment: Option<NaiveDate>,
     pub end_date: Option<NaiveDate>,
@@ -200,7 +202,8 @@ pub struct UpdateSubscriptionRequest {
     pub schedule_month: Option<i16>,
     #[serde(default)]
     pub recurrence: Option<Recurrence>,
-    pub start_date: Option<NaiveDate>,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: Option<NaiveDate>,
     #[serde(default)]
     pub first_payment: Option<NaiveDate>,
     #[serde(default)]
@@ -246,7 +249,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2024, 2, 1).unwrap()),
             kind: "subscription".to_string(),
@@ -289,7 +292,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 3, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 3, 1).unwrap(),
             end_date: None,
             category_id: None,
             notes: Some("Music streaming".into()),
@@ -374,7 +377,7 @@ mod tests {
         assert!(req.amount.is_none());
         assert!(req.currency.is_none());
         assert!(req.frequency.is_none());
-        assert!(req.start_date.is_none());
+        assert!(req.payment_anchor.is_none());
         assert!(req.next_billing_date.is_none());
         assert!(req.category_id.is_none());
         assert!(req.is_active.is_none());
@@ -431,7 +434,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 6, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 6, 1).unwrap(),
             end_date: None,
             category_id: Some(Uuid::new_v4()),
             notes: None,
@@ -514,7 +517,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -559,7 +562,7 @@ mod subscription_tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             category_id: Some(cat),
             notes: None,
@@ -585,7 +588,7 @@ mod subscription_tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             end_date: None,
             category_id: Some(cat),
             notes: Some("Family plan".into()),
@@ -628,7 +631,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             category_id: None,
@@ -668,7 +671,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -720,7 +723,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -747,7 +750,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -775,7 +778,7 @@ mod subscription_tests {
                 schedule_day: None,
                 schedule_month: None,
                 recurrence: Recurrence::default(),
-                start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+                payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
                 end_date: None,
                 next_billing_date: None,
                 kind: "subscription".to_string(),
@@ -820,7 +823,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(next),
             kind: "subscription".to_string(),
@@ -863,7 +866,7 @@ mod subscription_tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: Some(NaiveDate::from_ymd_opt(2024, 3, 1).unwrap()),
+            payment_anchor: Some(NaiveDate::from_ymd_opt(2024, 3, 1).unwrap()),
             end_date: None,
             clear_end_date: false,
             category_id: Some(Uuid::new_v4()),

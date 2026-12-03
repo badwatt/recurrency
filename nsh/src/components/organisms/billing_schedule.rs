@@ -105,7 +105,7 @@ pub struct BillingScheduleProps {
     pub days: Signal<Vec<u8>>,
     pub weekdays: Signal<Vec<u8>>,
     pub annual_dates: Signal<Vec<AnnualDate>>,
-    pub start_date: Signal<String>,
+    pub payment_anchor: Signal<String>,
     pub mode: BillingMode,
 }
 
@@ -116,12 +116,12 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
         days,
         weekdays,
         annual_dates,
-        start_date,
+        payment_anchor,
         mode,
     } = props;
     effect(move || {
         if unit.get() == "week" && weekdays.get().is_empty() {
-            let start = NaiveDate::parse_from_str(start_date.get().trim(), "%Y-%m-%d")
+            let start = NaiveDate::parse_from_str(payment_anchor.get().trim(), "%Y-%m-%d")
                 .unwrap_or_else(|_| Local::now().date_naive());
             weekdays.set(vec![start.weekday().number_from_monday() as u8]);
         }
@@ -306,7 +306,7 @@ pub fn billing_schedule(props: BillingScheduleProps) -> impl IntoElement {
                             .child(
                                 text(move || {
                                     let explicit = NaiveDate::parse_from_str(
-                                        start_date.get().trim(),
+                                        payment_anchor.get().trim(),
                                         "%Y-%m-%d",
                                     )
                                     .ok();

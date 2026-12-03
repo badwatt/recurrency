@@ -250,7 +250,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         schedule_month: None,
                         is_active: Some(true),
                         recurrence: Some(recurrence()),
-                        start_date: day,
+                        payment_anchor: day,
                         first_payment: None,
                         end_date: end,
                         account_id: account_id.unwrap_or(Uuid::nil()),
@@ -287,9 +287,8 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         },
                         monthly_payment: monthly_value,
                         payment_days: recurrence().days.clone(),
-                        first_payment: (debt_type_value == "automatic").then_some(day),
+                        first_payment: Some(day),
                         clear_first_payment: false,
-                        start_date: Some(day),
                         notes: Some(notes.clone()),
                         logo_url: Some(logo_value.clone()),
                     };
@@ -307,7 +306,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         } else {
                             frequency
                         }),
-                        start_date: Some(day),
+                        payment_anchor: Some(day),
                         recurrence: Some(recurrence()),
                         schedule_day: day_of_month,
                         end_date: end,
@@ -346,7 +345,6 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         monthly_payment: monthly_value,
                         payment_days: Some(recurrence().days.clone()),
                         first_payment: Some(day),
-                        start_date: Some(day),
                         notes: Some(notes),
                         logo_url: Some(logo_value.clone()),
                         ..Default::default()
@@ -373,6 +371,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             Button {
                 variant: ButtonVariant::Outline,
                 size: ButtonSize::Sm,
+                aria_label: Some("Cancel editing".to_string()),
                 onclick: move |_| target.set(None),
                 "Cancel"
             }
@@ -380,6 +379,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                 variant: ButtonVariant::Primary,
                 size: ButtonSize::Sm,
                 disabled: saving_value,
+                aria_label: Some("Save item".to_string()),
                 onclick: save,
                 if saving_value { "Saving…" } else { "Save" }
             }
@@ -467,7 +467,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             "This also creates a monthly subscription for the payment."
                         }
                     } else {
-                        Field { label: "Start date",
+                        Field { label: "First payment",
                             DatePicker {
                                 value: date(),
                                 on_input: move |value: String| date.set(value),

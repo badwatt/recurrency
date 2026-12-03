@@ -281,14 +281,14 @@ pub(crate) async fn build_summary(
         _,
         (uuid::Uuid, rust_decimal::Decimal, String, String, Option<i16>, Option<i16>, sqlx::types::Json<crate::subscriptions::models::Recurrence>, chrono::NaiveDate, Option<chrono::NaiveDate>, Option<chrono::NaiveDate>, bool),
     >(
-        "SELECT account_id, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active FROM subscriptions WHERE user_id = $1",
+        "SELECT account_id, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active FROM subscriptions WHERE user_id = $1",
     )
     .bind(user_id)
     .fetch_all(pool)
     .await
     .map_err(|error| error.to_string())?
     .into_iter()
-    .map(|(account_id, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active)| {
+    .map(|(account_id, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active)| {
         SummarySubscription {
             account_id,
             amount,
@@ -297,7 +297,7 @@ pub(crate) async fn build_summary(
             schedule_day,
             schedule_month,
             recurrence: recurrence.0,
-            start_date,
+            payment_anchor,
             end_date,
             next_billing_date,
             is_active,

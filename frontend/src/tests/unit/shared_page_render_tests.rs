@@ -222,7 +222,7 @@ fn SubscriptionDialogHarness() -> Element {
     let amount_error = use_signal(String::new);
     let currency_error = use_signal(String::new);
     let frequency_error = use_signal(String::new);
-    let start_date_error = use_signal(String::new);
+    let payment_anchor_error = use_signal(String::new);
     let end_date_error = use_signal(String::new);
     let account_error = use_signal(String::new);
     let category_error = use_signal(String::new);
@@ -231,7 +231,7 @@ fn SubscriptionDialogHarness() -> Element {
         {crate::pages::subscriptions_page::dialog::render_dialog(
             form, recurrence, active, editing, dialog_open,
             name_error, amount_error, currency_error, frequency_error,
-            start_date_error, end_date_error, account_error, category_error,
+            payment_anchor_error, end_date_error, account_error, category_error,
             account_id, None,
         )}
     }
@@ -322,7 +322,7 @@ fn sample_subscription(
             Some(1),
             None,
         ),
-        start_date: start,
+        payment_anchor: start,
         kind: "subscription".to_string(),
         end_date: None,
         next_billing_date: Some(start),

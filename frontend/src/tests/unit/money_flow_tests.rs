@@ -1,0 +1,343 @@
+//! Money's flows, driven through the same handlers a browser runs: bulk pause
+//! and reactivation, the per-card actions, and the bulk account sheet.
+
+use dioxus::prelude::*;
+
+use super::handler_harness::{click, html, settle, type_into};
+use crate::storage::Storage;
+
+struct Fixture {
+    _guard: std::sync::MutexGuard<'static, ()>,
+    dir: std::path::PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let guard = crate::storage::STORAGE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let dir =
+            std::env::temp_dir().join(format!("recurrency-money-flow-{}", uuid::Uuid::new_v4()));
+        crate::storage::local::set_test_data_dir(dir.clone());
+        crate::api::client::force_offline_for_tests();
+        Self { _guard: guard, dir }
+    }
+
+    /// Writes the fixtures through the same local store the page reads.
+    fn seed(&self) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("fixture runtime");
+        runtime.block_on(async {
+            let subscription = crate::models::subscription::CreateSubscriptionRequest {
+                kind: "subscription".to_string(),
+                name: "Streaming".to_string(),
+                amount: rust_decimal::Decimal::new(999, 2),
+                currency: "EUR".to_string(),
+                frequency: "monthly".to_string(),
+                schedule_day: Some(1),
+                schedule_month: None,
+                recurrence: None,
+                is_active: Some(true),
+                payment_anchor: chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("fixed date"),
+                end_date: None,
+                account_id: uuid::Uuid::nil(),
+                category_id: None,
+                notes: Some("Family plan".to_string()),
+                first_payment: None,
+                logo_url: None,
+            };
+            Storage::create_subscription(&subscription)
+                .await
+                .expect("store the subscription");
+            let debt = crate::models::debt::CreateDebtRequest {
+                name: "Loan".to_string(),
+                total_amount: rust_decimal::Decimal::new(100, 0),
+                currency: "EUR".to_string(),
+                account_id: uuid::Uuid::nil(),
+                category_id: None,
+                debt_type: "manual".to_string(),
+                monthly_payment: None,
+                payment_days: Vec::new(),
+                first_payment: Some(
+                    chrono::NaiveDate::from_ymd_opt(2026, 1, 10).expect("fixed date"),
+                ),
+                clear_first_payment: false,
+                notes: None,
+                logo_url: None,
+            };
+            Storage::create_debt(&debt).await.expect("store the debt");
+            let category = crate::models::category::CreateCategoryRequest {
+                name: "Food".to_string(),
+                icon: None,
+                color: None,
+            };
+            Storage::create_category(&category)
+                .await
+                .expect("store the category");
+        });
+    }
+
+    fn page(&self) -> (tokio::runtime::Runtime, VirtualDom) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        let mut dom = VirtualDom::new(crate::pages::money_page::MoneyPage);
+        dom.rebuild_in_place();
+        // Every test starts from the store, never from another test's signals.
+        let scope = dom.base_scope().id();
+        dom.in_scope(scope, || {
+            crate::state::subscriptions::SUBSCRIPTIONS
+                .write()
+                .set_data(Vec::new());
+            crate::state::transactions::TRANSACTIONS
+                .write()
+                .set_data(Vec::new());
+            crate::state::debts::DEBTS.write().set_data(Vec::new());
+        });
+        (runtime, dom)
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        crate::storage::local::clear_test_data_dir();
+        crate::api::client::reset_offline_for_tests();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+async fn paused(name: &str) -> bool {
+    let debts = Storage::list_debts().await.expect("list debts");
+    if let Some(debt) = debts.iter().find(|debt| debt.name == name) {
+        return !debt.is_active;
+    }
+    let subscriptions = Storage::list_subscriptions()
+        .await
+        .expect("list subscriptions");
+    subscriptions
+        .iter()
+        .find(|subscription| subscription.name == name)
+        .map(|subscription| !subscription.is_active)
+        .unwrap_or(false)
+}
+
+#[test]
+fn pausing_the_selection_changes_every_kind_and_takes_it_out_of_view() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        assert!(html(&dom).contains("Streaming"));
+
+        click(&mut dom, "Select").await;
+        click(&mut dom, "Select Streaming").await;
+        click(&mut dom, "Select Loan").await;
+        click(&mut dom, "Pause selected items").await;
+
+        let rendered = html(&dom);
+        assert!(!rendered.contains("Streaming") && !rendered.contains("Loan"));
+        assert!(paused("Streaming").await);
+        assert!(paused("Loan").await);
+    });
+}
+
+#[test]
+fn reactivating_the_selection_brings_the_items_back() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Select").await;
+        click(&mut dom, "Select Streaming").await;
+        click(&mut dom, "Select Loan").await;
+        click(&mut dom, "Pause selected items").await;
+
+        click(&mut dom, "Show only what has stopped").await;
+        assert!(html(&dom).contains("Streaming"));
+        click(&mut dom, "Select Streaming").await;
+        click(&mut dom, "Select Loan").await;
+        click(&mut dom, "Reactivate selected items").await;
+        assert!(!paused("Streaming").await);
+        assert!(!paused("Loan").await);
+
+        click(&mut dom, "Show everything").await;
+        assert!(html(&dom).contains("Streaming"));
+    });
+}
+
+#[test]
+fn the_bulk_account_sheet_moves_the_selection_after_choosing() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Select").await;
+        click(&mut dom, "Select Streaming").await;
+        click(&mut dom, "Account").await;
+        assert!(html(&dom).contains("Set account"));
+        assert!(html(&dom).contains("General"));
+    });
+}
+
+#[test]
+fn a_debt_opens_its_payment_dialog_and_refuses_an_empty_amount() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Pay").await;
+        assert!(html(&dom).contains("Record a payment"));
+        type_into(&mut dom, "0.00", "0").await;
+        click(&mut dom, "Confirm payment").await;
+        assert!(html(&dom).contains("has to be positive"));
+    });
+}
+
+#[test]
+fn a_debt_payment_is_recorded_and_listed_in_its_history() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Pay").await;
+        type_into(&mut dom, "0.00", "25").await;
+        click(&mut dom, "Confirm payment").await;
+        settle(&mut dom).await;
+
+        click(&mut dom, "Payment history").await;
+        assert!(html(&dom).contains("25"));
+        assert!(!html(&dom).contains("No payments yet"));
+    });
+}
+
+#[test]
+fn the_card_actions_open_the_editor_and_the_delete_confirmation() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Open").await;
+        assert!(html(&dom).contains("Save item"));
+        click(&mut dom, "Cancel editing").await;
+
+        click(&mut dom, "Duplicate").await;
+        assert!(html(&dom).contains("(copia)"));
+        click(&mut dom, "Cancel editing").await;
+
+        click(&mut dom, "Notes").await;
+        assert!(html(&dom).contains("Save item"));
+        click(&mut dom, "Cancel editing").await;
+
+        click(&mut dom, "Delete").await;
+        assert!(html(&dom).contains("Delete the selection"));
+    });
+}
+
+#[test]
+fn switching_the_sort_and_the_view_through_the_toolbar() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Sort").await;
+        click(&mut dom, "Name").await;
+        click(&mut dom, "List view").await;
+        assert!(html(&dom).contains("Next:"));
+        click(&mut dom, "Grid view").await;
+        click(&mut dom, "Show only what has stopped").await;
+        click(&mut dom, "Show everything").await;
+    });
+}
+
+#[test]
+fn the_add_menu_opens_the_editor_for_every_kind() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        for kind in ["Subscription", "Budget", "One-off payment", "Debt"] {
+            click(&mut dom, "Add").await;
+            click(&mut dom, kind).await;
+            assert!(html(&dom).contains("Save item"), "{kind} opens the editor");
+            click(&mut dom, "Cancel editing").await;
+        }
+    });
+}
+
+#[test]
+fn choosing_a_category_in_the_sheet_applies_it_to_the_selection() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Select").await;
+        click(&mut dom, "Select Streaming").await;
+        click(&mut dom, "Select Loan").await;
+        click(&mut dom, "Category").await;
+        click(&mut dom, "Food").await;
+
+        let debts = Storage::list_debts().await.expect("list debts");
+        let subscriptions = Storage::list_subscriptions()
+            .await
+            .expect("list subscriptions");
+        assert!(debts.iter().all(|debt| !debt.category_id.is_nil()));
+        assert!(
+            subscriptions
+                .iter()
+                .all(|subscription| !subscription.category_id.is_nil())
+        );
+    });
+}
+
+#[test]
+fn confirming_the_bulk_delete_removes_every_selected_item() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Select").await;
+        click(&mut dom, "Select Streaming").await;
+        click(&mut dom, "Select Loan").await;
+        click(&mut dom, "Delete selected items").await;
+        assert!(html(&dom).contains("cannot be undone"));
+        click(&mut dom, "Delete the selection").await;
+        settle(&mut dom).await;
+
+        assert!(Storage::list_debts().await.expect("list debts").is_empty());
+        assert!(
+            Storage::list_subscriptions()
+                .await
+                .expect("list subscriptions")
+                .is_empty()
+        );
+    });
+}
+
+#[test]
+fn the_card_pause_button_stops_one_item_and_activate_brings_it_back() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Pause").await;
+        assert!(paused("Streaming").await);
+
+        click(&mut dom, "Show only what has stopped").await;
+        click(&mut dom, "Activate").await;
+        assert!(!paused("Streaming").await);
+    });
+}

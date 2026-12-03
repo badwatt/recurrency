@@ -129,7 +129,7 @@ mod subscription_model_tests {
 
     #[test]
     fn create_subscription_request_full() {
-        let json = r#"{"name":"Netflix","amount":"15.99","currency":"USD","frequency":"monthly","start_date":"2024-01-15"}"#;
+        let json = r#"{"name":"Netflix","amount":"15.99","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-15"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "Netflix");
         assert_eq!(req.currency, "USD");
@@ -138,30 +138,30 @@ mod subscription_model_tests {
 
     #[test]
     fn create_subscription_with_notes() {
-        let json = r#"{"name":"Spotify","amount":"9.99","currency":"USD","frequency":"monthly","start_date":"2024-01-01","notes":"Family plan"}"#;
+        let json = r#"{"name":"Spotify","amount":"9.99","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","notes":"Family plan"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert!(req.notes.is_some());
     }
 
     #[test]
     fn create_subscription_notes_newlines() {
-        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-01-01","notes":"Line1\nLine2"}"#;
+        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-01-01","notes":"Line1\nLine2"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert!(req.notes.unwrap().contains('\n'));
     }
 
     #[test]
     fn create_subscription_leap_year() {
-        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","start_date":"2024-02-29"}"#;
+        let json = r#"{"name":"Test","amount":"10.00","currency":"USD","frequency":"monthly","payment_anchor":"2024-02-29"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
-        assert!(!req.start_date.to_string().is_empty());
+        assert!(!req.payment_anchor.to_string().is_empty());
     }
 
     #[test]
     fn create_subscription_frequencies() {
         for freq in ["daily", "weekly", "monthly", "quarterly", "yearly"] {
             let json = format!(
-                r#"{{"name":"Test","amount":"10.00","currency":"USD","frequency":"{}","start_date":"2024-01-01"}}"#,
+                r#"{{"name":"Test","amount":"10.00","currency":"USD","frequency":"{}","payment_anchor":"2024-01-01"}}"#,
                 freq
             );
             let req: CreateSubscriptionRequest = serde_json::from_str(&json).unwrap();
@@ -174,7 +174,7 @@ mod subscription_model_tests {
         let currencies = ["USD", "EUR", "GBP", "JPY"];
         for currency in currencies {
             let json = format!(
-                r#"{{"name":"Test","amount":"10.00","currency":"{}","frequency":"monthly","start_date":"2024-01-01"}}"#,
+                r#"{{"name":"Test","amount":"10.00","currency":"{}","frequency":"monthly","payment_anchor":"2024-01-01"}}"#,
                 currency
             );
             let req: CreateSubscriptionRequest = serde_json::from_str(&json).unwrap();
@@ -184,7 +184,7 @@ mod subscription_model_tests {
 
     #[test]
     fn create_subscription_name_unicode() {
-        let json = r#"{"name":"コーヒー","amount":"500","currency":"JPY","frequency":"monthly","start_date":"2024-01-01"}"#;
+        let json = r#"{"name":"コーヒー","amount":"500","currency":"JPY","frequency":"monthly","payment_anchor":"2024-01-01"}"#;
         let req: CreateSubscriptionRequest = serde_json::from_str(json).unwrap();
         assert_eq!(req.name, "コーヒー");
     }

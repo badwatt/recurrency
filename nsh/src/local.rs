@@ -201,8 +201,8 @@ pub fn create_subscription(req: &CreateSubscriptionRequest) -> Result<Subscripti
         currency: req.currency.clone(),
         recurrence: req.recurrence.clone(),
         kind: req.kind.clone(),
-        start_date: req.start_date,
-        next_billing_date: req.first_payment.or(Some(req.start_date)),
+        payment_anchor: req.payment_anchor,
+        next_billing_date: req.first_payment.or(Some(req.payment_anchor)),
         end_date: None,
         is_active: req.is_active,
         notes: None,
@@ -351,7 +351,7 @@ pub fn create_debt(req: &crate::debts::CreateDebtRequest) -> Result<Debt, String
         monthly_payment: req.monthly_payment,
         payment_days: req.payment_days.clone(),
         recurrence: req.recurrence.clone().unwrap_or_default(),
-        start_date: req.first_payment.or(req.start_date).unwrap_or_else(today),
+        first_payment: req.first_payment.unwrap_or_else(today),
         next_payment_date: req.first_payment,
         subscription_id: None,
         is_active: true,
@@ -439,7 +439,7 @@ pub fn calendar(year: i32, month: u32) -> (Vec<crate::models::CalendarItem>, Vec
         .filter(|subscription| subscription.is_active)
         .flat_map(|subscription| {
             crate::recurrence::occurrences_between(
-                subscription.start_date,
+                subscription.payment_anchor,
                 &subscription.recurrence,
                 from,
                 to,
@@ -472,7 +472,7 @@ pub fn report(year: i32, month: u32) -> crate::models::ReportResponse {
     let mut breakdown: Vec<crate::models::CategoryBreakdown> = Vec::new();
     for subscription in &subscriptions {
         for (_, amount) in crate::recurrence::occurrences_between(
-            subscription.start_date,
+            subscription.payment_anchor,
             &subscription.recurrence,
             from,
             to,
@@ -526,7 +526,7 @@ pub fn report(year: i32, month: u32) -> crate::models::ReportResponse {
         let mut total = Decimal::ZERO;
         for subscription in &subscriptions {
             total += crate::recurrence::occurrences_between(
-                subscription.start_date,
+                subscription.payment_anchor,
                 &subscription.recurrence,
                 start,
                 end,

@@ -73,6 +73,40 @@ static TEST_DATA_DIR: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::
 static TEST_DATA_OWNER: std::sync::Mutex<Option<std::thread::ThreadId>> =
     std::sync::Mutex::new(None);
 
+/// Points the local store at `dir` for the calling thread, which is what the
+/// page tests need to create fixtures and read them back through `Storage`.
+#[cfg(test)]
+pub(crate) fn reset_test_caches() {
+    *SUBSCRIPTIONS.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    *TRANSACTIONS.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    *CATEGORIES.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    *ACCOUNTS.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    *DEBTS.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    *DEBT_PAYMENTS.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+#[cfg(test)]
+pub(crate) fn set_test_data_dir(dir: std::path::PathBuf) {
+    *TEST_DATA_DIR
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(dir);
+    *TEST_DATA_OWNER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(std::thread::current().id());
+    reset_test_caches();
+}
+
+#[cfg(test)]
+pub(crate) fn clear_test_data_dir() {
+    reset_test_caches();
+    *TEST_DATA_DIR
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    *TEST_DATA_OWNER
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn load_collection<T: serde::de::DeserializeOwned>(name: &str) -> Option<Vec<T>> {
     let dir = data_dir()?;
@@ -135,13 +169,13 @@ pub async fn list_subscriptions() -> Result<Vec<Subscription>, ApiError> {
         // Upgrade records written before recurring schedules were introduced.
         let legacy_recurrence = subscription.recurrence == Recurrence::default()
             && (subscription.frequency != "monthly"
-                || subscription.start_date.day() != 1
+                || subscription.payment_anchor.day() != 1
                 || subscription.schedule_day.is_some_and(|day| day != 1)
                 || subscription.schedule_month.is_some());
         if legacy_recurrence {
             subscription.recurrence = Recurrence::from_legacy(
                 &subscription.frequency,
-                subscription.start_date,
+                subscription.payment_anchor,
                 subscription.schedule_day,
                 subscription.schedule_month,
             );
@@ -153,7 +187,7 @@ pub async fn list_subscriptions() -> Result<Vec<Subscription>, ApiError> {
                 .is_none_or(|date| date < today)
         {
             let next = crate::utils::recurrence::next_occurrence_on_or_after(
-                subscription.start_date,
+                subscription.payment_anchor,
                 &subscription.recurrence,
                 today,
                 subscription.end_date,
@@ -183,13 +217,13 @@ pub async fn create_subscription(
     let recurrence = req.recurrence.clone().unwrap_or_else(|| {
         Recurrence::from_legacy(
             &req.frequency,
-            req.start_date,
+            req.payment_anchor,
             req.schedule_day,
             req.schedule_month,
         )
     });
     let next_billing_date = crate::utils::recurrence::next_occurrence_on_or_after(
-        req.start_date,
+        req.payment_anchor,
         &recurrence,
         chrono::Utc::now().date_naive(),
         req.end_date,
@@ -206,7 +240,7 @@ pub async fn create_subscription(
         schedule_day: req.schedule_day,
         schedule_month: req.schedule_month,
         recurrence,
-        start_date: req.start_date,
+        payment_anchor: req.payment_anchor,
         kind: "subscription".to_string(),
         end_date: req.end_date,
         next_billing_date,
@@ -264,7 +298,7 @@ pub async fn update_subscription(
             .unwrap_or_else(|| sub.frequency.clone());
         sub.recurrence = Recurrence::from_legacy(
             &frequency,
-            req.start_date.unwrap_or(sub.start_date),
+            req.payment_anchor.unwrap_or(sub.payment_anchor),
             req.schedule_day.or(sub.schedule_day),
             req.schedule_month.or(sub.schedule_month),
         );
@@ -278,8 +312,8 @@ pub async fn update_subscription(
     if let Some(month) = req.schedule_month {
         sub.schedule_month = Some(month);
     }
-    if let Some(start_date) = req.start_date {
-        sub.start_date = start_date;
+    if let Some(payment_anchor) = req.payment_anchor {
+        sub.payment_anchor = payment_anchor;
     }
     if req.clear_end_date {
         sub.end_date = None;
@@ -292,7 +326,7 @@ pub async fn update_subscription(
         sub.next_billing_date = Some(first_payment);
     } else {
         sub.next_billing_date = crate::utils::recurrence::next_occurrence_on_or_after(
-            sub.start_date,
+            sub.payment_anchor,
             &sub.recurrence,
             chrono::Utc::now().date_naive(),
             sub.end_date,
@@ -343,7 +377,7 @@ pub async fn calendar_month(year: i32, month: u32) -> Result<Vec<CalendarItem>, 
     let mut items = Vec::new();
     for sub in subs.into_iter().filter(|s| s.is_active) {
         for (billing_date, amount) in crate::utils::recurrence::occurrences_in_month(
-            sub.start_date,
+            sub.payment_anchor,
             &sub.recurrence,
             sub.end_date,
             year,
@@ -803,14 +837,11 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
     if req.name.trim().is_empty() {
         return Err(ApiError::Http(400, "Debt name is required".into()));
     }
-    let start_date = req
-        .first_payment
-        .or(req.start_date)
-        .unwrap_or_else(|| Utc::now().date_naive());
+    let first_payment = req.first_payment.unwrap_or_else(|| Utc::now().date_naive());
     let mut payment_days = req.payment_days.clone();
     let (monthly_payment, next_payment_date, subscription_id) =
         if debt_type == crate::utils::constants::DEBT_TYPE_AUTOMATIC {
-            normalize_payment_days(&mut payment_days, start_date);
+            normalize_payment_days(&mut payment_days, first_payment);
             if payment_days.iter().any(|day| *day > 31) {
                 return Err(ApiError::Http(400, "Payment days must be 0-31".into()));
             }
@@ -835,21 +866,16 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
                     schedule_month: None,
                     recurrence: Some(recurrence.clone()),
                     is_active: Some(true),
-                    start_date,
+                    payment_anchor: first_payment,
                     end_date: None,
                     account_id,
                     category_id: Some(category_id),
                     notes: Some("Automatic debt payment".to_string()),
-                    first_payment: None,
+                    first_payment: req.first_payment,
                     logo_url: req.logo_url.clone(),
                 })
                 .await?;
-            let next = crate::utils::recurrence::next_occurrence_on_or_after(
-                start_date,
-                &recurrence,
-                Utc::now().date_naive(),
-                None,
-            );
+            let next = subscription.next_billing_date;
             (Some(monthly), next, Some(subscription.id))
         } else {
             (None, None, None)
@@ -868,7 +894,7 @@ pub async fn create_debt(req: &CreateDebtRequest) -> Result<Debt, ApiError> {
         debt_type,
         monthly_payment,
         payment_days,
-        start_date,
+        first_payment,
         next_payment_date,
         subscription_id,
         is_active: true,
@@ -923,7 +949,14 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
     } else {
         (total_amount - paid).max(Decimal::ZERO)
     };
-    let start_date = req.start_date.unwrap_or(existing.start_date);
+    let today = Utc::now().date_naive();
+    let first_payment = req.first_payment.unwrap_or(if req.clear_first_payment {
+        today
+    } else {
+        existing.first_payment
+    });
+    let is_active = remaining_amount > Decimal::ZERO && req.is_active.unwrap_or(existing.is_active);
+    let resumed = is_active && !existing.is_active;
     let mut payment_days = req
         .payment_days
         .clone()
@@ -932,7 +965,7 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
     let mut monthly_payment = None;
     let mut next_payment_date = None;
     if debt_type == crate::utils::constants::DEBT_TYPE_AUTOMATIC {
-        normalize_payment_days(&mut payment_days, start_date);
+        normalize_payment_days(&mut payment_days, first_payment);
         if payment_days.iter().any(|day| *day > 31) {
             return Err(ApiError::Http(400, "Payment days must be 0-31".into()));
         }
@@ -944,6 +977,21 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
         let recurrence = monthly_recurrence(&payment_days);
         let account_id = req.account_id.unwrap_or(existing.account_id);
         let category_id = req.category_id.unwrap_or(existing.category_id);
+        let schedule_changed =
+            first_payment != existing.first_payment || payment_days != existing.payment_days;
+        let missed_payment = resumed && existing.next_payment_date.is_none_or(|date| date < today);
+        next_payment_date = if missed_payment || schedule_changed || subscription_id.is_none() {
+            req.first_payment.filter(|date| *date >= today).or_else(|| {
+                crate::utils::recurrence::next_occurrence_on_or_after(
+                    first_payment,
+                    &recurrence,
+                    today,
+                    None,
+                )
+            })
+        } else {
+            existing.next_payment_date
+        };
         if let Some(sub_id) = subscription_id {
             update_subscription(
                 &sub_id,
@@ -953,7 +1001,10 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
                     category_id: Some(category_id),
                     account_id: Some(account_id),
                     recurrence: Some(recurrence.clone()),
-                    start_date: Some(start_date),
+                    payment_anchor: Some(first_payment),
+                    is_active: Some(is_active),
+                    next_billing_date: next_payment_date,
+                    clear_end_date: resumed,
                     ..Default::default()
                 },
             )
@@ -972,24 +1023,18 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
                     schedule_day: payment_days.first().map(|day| i16::from(*day)),
                     schedule_month: None,
                     recurrence: Some(recurrence.clone()),
-                    is_active: Some(true),
-                    start_date,
+                    is_active: Some(is_active),
+                    payment_anchor: first_payment,
                     end_date: None,
                     account_id,
                     category_id: Some(category_id),
                     notes: Some("Automatic debt payment".to_string()),
-                    first_payment: None,
+                    first_payment: next_payment_date,
                     logo_url: req.logo_url.clone().or_else(|| existing.logo_url.clone()),
                 })
                 .await?;
             subscription_id = Some(subscription.id);
         }
-        next_payment_date = crate::utils::recurrence::next_occurrence_on_or_after(
-            start_date,
-            &recurrence,
-            Utc::now().date_naive(),
-            None,
-        );
     } else {
         payment_days.clear();
         if let Some(sub_id) = subscription_id {
@@ -1021,10 +1066,10 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
         debt_type,
         monthly_payment,
         payment_days,
-        start_date,
+        first_payment,
         next_payment_date,
         subscription_id,
-        is_active: remaining_amount > Decimal::ZERO,
+        is_active,
         notes,
         logo_url: req.logo_url.clone().or(existing.logo_url),
         updated_at: Utc::now(),
@@ -1110,7 +1155,7 @@ pub async fn record_debt_payment(
         }
         debt.remaining_amount -= req.amount;
         debt.paid_amount += req.amount;
-        debt.is_active = debt.remaining_amount > Decimal::ZERO;
+        debt.is_active &= debt.remaining_amount > Decimal::ZERO;
         debt.updated_at = Utc::now();
         let clone = debt.clone();
         save_collection("debts", list)?;
@@ -1132,14 +1177,14 @@ pub async fn record_debt_payment(
         });
         save_collection("debt_payments", list)?;
     }
-    if !existing.is_active
+    if existing.remaining_amount <= Decimal::ZERO
         && let Some(sub_id) = existing.subscription_id
     {
         let _ = update_subscription(
             &sub_id,
             &crate::models::subscription::UpdateSubscriptionRequest {
                 is_active: Some(false),
-                end_date: Some(existing.start_date),
+                end_date: Some(existing.first_payment),
                 ..Default::default()
             },
         )
@@ -1438,7 +1483,7 @@ pub async fn get_report_summary(
     let month_subs: Vec<_> = subs
         .iter()
         .filter(|s| {
-            let start = s.start_date;
+            let start = s.payment_anchor;
             // Subscription started before or during this month
             (start.year() < year || (start.year() == year && start.month() <= month)) && s.is_active
         })
@@ -1588,7 +1633,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: Some(true),
-            start_date: start,
+            payment_anchor: start,
             end_date: None,
             account_id: Uuid::nil(),
             category_id: None,
@@ -1623,7 +1668,6 @@ mod tests {
             payment_days: vec![today().day() as u8],
             first_payment: Some(date(2024, 1, 1)),
             clear_first_payment: false,
-            start_date: Some(date(2024, 1, 1)),
             notes: None,
             logo_url: None,
         }
@@ -1733,7 +1777,7 @@ mod tests {
                 Some(15),
                 None,
             ),
-            start_date: chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             next_billing_date: None,
             kind: "subscription".to_string(),
@@ -1744,7 +1788,7 @@ mod tests {
             updated_at: Utc::now(),
         };
         let dates = crate::utils::recurrence::occurrences_in_month(
-            sub.start_date,
+            sub.payment_anchor,
             &sub.recurrence,
             sub.end_date,
             2024,
@@ -1784,7 +1828,7 @@ mod tests {
             schedule_day: Some(start.day() as i16),
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: start,
+            payment_anchor: start,
             kind: "subscription".to_string(),
             end_date: None,
             next_billing_date: None,
@@ -1827,7 +1871,7 @@ mod tests {
             debt_type: "manual".into(),
             monthly_payment: None,
             payment_days: Vec::new(),
-            start_date: date(2024, 1, 1),
+            first_payment: date(2024, 1, 1),
             next_payment_date: None,
             subscription_id: None,
             is_active: true,
@@ -1865,7 +1909,7 @@ mod tests {
                     frequency: Some("yearly".into()),
                     schedule_day: Some(10),
                     schedule_month: Some(6),
-                    start_date: Some(date(2024, 1, 1)),
+                    payment_anchor: Some(date(2024, 1, 1)),
                     clear_end_date: true,
                     notes: Some("   ".into()),
                     is_active: Some(true),
@@ -2284,6 +2328,25 @@ mod tests {
         });
     }
     #[test]
+    fn pause_automatic_debt_also_pauses_its_linked_subscription() {
+        let _test = LocalTest::new();
+        run(async {
+            let mut request = debt_request("automatic");
+            request.monthly_payment = Some(dec!(10));
+            let debt = create_debt(&request).await.expect("automatic debt fixture");
+            let subscription_id = debt.subscription_id.expect("linked subscription");
+            let pause = serde_json::from_str(r#"{"is_active":false}"#).expect("pause request");
+            let paused = update_debt(&debt.id, &pause).await.expect("pause debt");
+            let subscriptions = list_subscriptions().await.expect("list subscriptions");
+            let linked = subscriptions
+                .iter()
+                .find(|sub| sub.id == subscription_id)
+                .expect("linked subscription persists");
+            assert_eq!((paused.is_active, linked.is_active), (false, false));
+        });
+    }
+
+    #[test]
     fn local_manual_debt_validates_and_tracks_payments() {
         let _test = LocalTest::new();
         run(async {
@@ -2594,7 +2657,7 @@ mod tests {
             let start = date(2024, 1, 1);
             let subscription = create_subscription(&CreateSubscriptionRequest {
                 category_id: Some(category.id),
-                start_date: start,
+                payment_anchor: start,
                 schedule_day: Some(1),
                 ..subscription_request(start)
             })

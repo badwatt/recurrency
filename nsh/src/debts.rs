@@ -43,7 +43,6 @@ pub struct CreateDebtRequest {
     pub first_payment: Option<NaiveDate>,
     #[serde(default)]
     pub clear_first_payment: bool,
-    pub start_date: Option<NaiveDate>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,7 +59,7 @@ struct DebtForm {
     name: Signal<String>,
     total: Signal<String>,
     monthly: Signal<String>,
-    start_date: Signal<String>,
+    first_payment_input: Signal<String>,
     debt_type: Signal<String>,
     payment_days: Signal<Vec<u8>>,
     interval: Signal<String>,
@@ -136,7 +135,7 @@ pub fn debts(
     let total = signal(String::new());
     let monthly = signal(String::new());
     let today = Local::now().date_naive();
-    let start_date = signal(today.to_string());
+    let first_payment_input = signal(today.to_string());
     let debt_type = signal("manual".to_string());
     let form_currency = signal(currency.clone());
     let payment_days = signal(Vec::<u8>::new());
@@ -183,7 +182,7 @@ pub fn debts(
         name,
         total,
         monthly,
-        start_date,
+        first_payment_input,
         debt_type,
         payment_days,
         interval: schedule_interval,
@@ -215,7 +214,7 @@ pub fn debts(
         name.set(String::new());
         total.set(String::new());
         monthly.set(String::new());
-        start_date.set(String::new());
+        first_payment_input.set(String::new());
         debt_type.set("manual".to_string());
         payment_days.set(Vec::new());
         schedule_interval.set("1".to_string());
@@ -869,7 +868,7 @@ fn open_create_dialog_builder(auth: AuthSession, modal: ui::ModalHost, date: Opt
         name: signal(String::new()),
         total: signal(String::new()),
         monthly: signal(String::new()),
-        start_date: signal(date.map(|value| value.to_string()).unwrap_or_default()),
+        first_payment_input: signal(date.map(|value| value.to_string()).unwrap_or_default()),
         debt_type: signal("manual".to_string()),
         payment_days: signal(Vec::<u8>::new()),
         interval: signal("1".to_string()),
@@ -917,7 +916,7 @@ pub fn open_edit_dialog(
             debt.monthly_payment
                 .map_or_else(String::new, |value| value.to_string()),
         ),
-        start_date: signal(debt.start_date.to_string()),
+        first_payment_input: signal(debt.first_payment.to_string()),
         debt_type: signal(debt.debt_type.clone()),
         payment_days: signal(debt.payment_days.clone()),
         interval: signal(debt.recurrence.interval.max(1).to_string()),
@@ -951,7 +950,7 @@ fn form(
         name,
         total,
         monthly,
-        start_date,
+        first_payment_input,
         debt_type,
         payment_days,
         interval,
@@ -987,7 +986,7 @@ fn form(
     });
     effect(move || {
         if debt_type.get() == "automatic" && payment_days.get().is_empty() {
-            let date = NaiveDate::parse_from_str(&start_date.get(), "%Y-%m-%d")
+            let date = NaiveDate::parse_from_str(&first_payment_input.get(), "%Y-%m-%d")
                 .unwrap_or_else(|_| Local::now().date_naive());
             payment_days.set(vec![date.day() as u8]);
         }
@@ -1017,10 +1016,10 @@ fn form(
                 form_error.set("Total must be positive.".to_string());
                 return;
             }
-            let first_payment = if start_date.get().trim().is_empty() {
+            let first_payment = if first_payment_input.get().trim().is_empty() {
                 None
             } else {
-                match NaiveDate::parse_from_str(start_date.get().trim(), "%Y-%m-%d") {
+                match NaiveDate::parse_from_str(first_payment_input.get().trim(), "%Y-%m-%d") {
                     Ok(date) => Some(date),
                     Err(_) => {
                         form_error.set("Enter a valid first payment.".to_string());
@@ -1081,7 +1080,6 @@ fn form(
                 }),
                 first_payment,
                 clear_first_payment: first_payment.is_none(),
-                start_date: Some(start_value),
                 notes: (!notes.get().trim().is_empty()).then(|| notes.get()),
                 logo_url: (!logo_url.get().trim().is_empty()).then(|| logo_url.get()),
                 clear_logo: editing.get().is_some() && logo_url.get().trim().is_empty(),
@@ -1221,7 +1219,7 @@ fn form(
                                 .child(pair_item(optional_date(
                                     "First payment",
                                     "Add first payment",
-                                    start_date,
+                                    first_payment_input,
                                 )))
                                 .into_element()
                         },
@@ -1242,7 +1240,7 @@ fn form(
                                     days: payment_days,
                                     weekdays,
                                     annual_dates,
-                                    start_date,
+                                    payment_anchor: first_payment_input,
                                     mode: BillingMode::Full,
                                 }))
                                 .child(
@@ -1730,7 +1728,8 @@ fn card_actions(
                 .monthly_payment
                 .map_or_else(String::new, |value| value.to_string()),
         );
-        form.start_date.set(edit_debt.start_date.to_string());
+        form.first_payment_input
+            .set(edit_debt.first_payment.to_string());
         form.debt_type.set(edit_debt.debt_type.clone());
         form.payment_days.set(edit_debt.payment_days.clone());
         form.interval.set(edit_debt.recurrence.interval.to_string());
@@ -2033,7 +2032,7 @@ mod tests {
             monthly_payment: None,
             payment_days: Vec::new(),
             recurrence: Recurrence::default(),
-            start_date: date(2026, 1, 1),
+            first_payment: date(2026, 1, 1),
             next_payment_date: None,
             subscription_id: None,
             is_active: true,
@@ -2104,7 +2103,6 @@ mod tests {
             recurrence: None,
             first_payment: Some(date(2026, 11, 22)),
             clear_first_payment: false,
-            start_date: Some(date(2026, 11, 22)),
             notes: Some("Loan paperwork".to_string()),
             logo_url: Some("https://example.test/logo.png".to_string()),
             clear_logo: false,

@@ -3,6 +3,7 @@ use dioxus::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum CreateIntent {
     Subscription,
+    Budget,
     Transaction,
     Debt,
 }

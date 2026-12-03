@@ -39,7 +39,7 @@ pub(crate) fn render_dialog(
     mut amount_error: Signal<String>,
     mut currency_error: Signal<String>,
     mut frequency_error: Signal<String>,
-    mut start_date_error: Signal<String>,
+    mut payment_anchor_error: Signal<String>,
     mut end_date_error: Signal<String>,
     mut account_error: Signal<String>,
     mut category_error: Signal<String>,
@@ -72,7 +72,7 @@ pub(crate) fn render_dialog(
     let rec_days = rec.days.clone();
     let rec_weekdays = rec.weekdays.clone();
     let rec_dates = rec.dates.clone();
-    let form_start_date = form().start_date;
+    let form_payment_anchor = form().payment_anchor;
     let form_end_date = form().end_date;
     let today = chrono::Utc::now().date_naive();
     let form_account = form_account_id();
@@ -86,10 +86,10 @@ pub(crate) fn render_dialog(
     let currency_err = currency_error();
     let frequency_err = frequency_error();
     let schedule_hint = recurrence_hint(&rec);
-    let preview_start = form_start_date
+    let preview_start = form_payment_anchor
         .parse::<chrono::NaiveDate>()
         .unwrap_or(today);
-    let first_charge = if form_start_date.trim().is_empty() {
+    let first_charge = if form_payment_anchor.trim().is_empty() {
         crate::utils::recurrence::first_occurrence_on_or_after(today, &rec)
     } else {
         Some(preview_start)
@@ -110,7 +110,7 @@ pub(crate) fn render_dialog(
             ("year", "years"),
         ]
     };
-    let start_date_err = start_date_error();
+    let payment_anchor_err = payment_anchor_error();
     let end_date_err = end_date_error();
     let account_err = account_error();
 
@@ -193,22 +193,22 @@ pub(crate) fn render_dialog(
                                 }
                             }
 
-                            // Start date is optional; today is the anchor when omitted.
-                            let start_date = f
-                                .start_date
+                            // First payment is optional; today is the anchor when omitted.
+                            let payment_anchor = f
+                                .payment_anchor
                                 .parse::<chrono::NaiveDate>()
                                 .ok()
                                 .or_else(|| {
-                                    if f.start_date.is_empty() {
+                                    if f.payment_anchor.is_empty() {
                                         Some(chrono::Utc::now().date_naive())
                                     } else {
-                                        start_date_error.set("Invalid date format".into());
+                                        payment_anchor_error.set("Invalid date format".into());
                                         valid = false;
                                         None
                                     }
                                 });
 
-                            let first_payment = start_date;
+                            let first_payment = payment_anchor;
                             let start_anchor = first_payment.unwrap_or_else(|| chrono::Utc::now().date_naive());
 
                             // Validate optional end date
@@ -224,10 +224,10 @@ pub(crate) fn render_dialog(
                                     }
                                 }
                             };
-                            if let (Some(start), Some(end)) = (start_date, end_date)
+                            if let (Some(start), Some(end)) = (payment_anchor, end_date)
                                 && end < start
                             {
-                                end_date_error.set("End date must be after the start date".into());
+                                end_date_error.set("End date must be after the first payment".into());
                                 valid = false;
                             }
 
@@ -254,7 +254,7 @@ pub(crate) fn render_dialog(
                                     schedule_month: rec.legacy_month(),
                                     recurrence: Some(rec),
                                     is_active: Some(active()),
-                                    start_date: Some(start_anchor),
+                                    payment_anchor: Some(start_anchor),
                                     first_payment,
                                     clear_first_payment: first_payment.is_none(),
                                     end_date,
@@ -286,7 +286,7 @@ pub(crate) fn render_dialog(
                                     schedule_month: rec.legacy_month(),
                                     recurrence: Some(rec),
                                     is_active: Some(active()),
-                                    start_date: start_anchor,
+                                    payment_anchor: start_anchor,
                                     first_payment,
                                     end_date,
                                     category_id: category,
@@ -360,27 +360,27 @@ pub(crate) fn render_dialog(
                 // Optional first payment and end date, hidden until requested.
                 div { class: "grid grid-cols-1 gap-4 sm:grid-cols-2",
                     div { class: "min-h-[68px]",
-                    if form_start_date.is_empty() {
+                    if form_payment_anchor.is_empty() {
                         Button {
                             variant: ButtonVariant::Outline,
                             size: ButtonSize::Sm,
                             class: "h-10 w-full border-dashed text-muted-foreground",
                             onclick: move |_| {
-                                form.write().start_date = today.to_string();
-                                start_date_error.set(String::new());
+                                form.write().payment_anchor = today.to_string();
+                                payment_anchor_error.set(String::new());
                             },
                             "+ Add first payment"
                         }
                     } else {
-                        Field { label: "First payment", html_for: "subscription-start-date", error: start_date_err.to_string(), hint: "Optional. If empty, the next charge is calculated from the recurrence.",
+                        Field { label: "First payment", html_for: "subscription-start-date", error: payment_anchor_err.to_string(), hint: "Optional. If empty, the next charge is calculated from the recurrence.",
                             DatePicker {
                                 id: "subscription-start-date",
                                 reserve_clear: true,
-                                value: form_start_date.clone(),
-                                class: if start_date_err.is_empty() { "" } else { "border-red-500" },
+                                value: form_payment_anchor.clone(),
+                                class: if payment_anchor_err.is_empty() { "" } else { "border-red-500" },
                                 on_input: move |value| {
-                                    form.write().start_date = value;
-                                    start_date_error.set(String::new());
+                                    form.write().payment_anchor = value;
+                                    payment_anchor_error.set(String::new());
                                 },
                             }
                         }
@@ -448,7 +448,7 @@ pub(crate) fn render_dialog(
                             value: rec_unit.clone(),
                             options: unit_options.iter().map(|(value, label)| SelectOption::new(*value, *label)).collect::<Vec<_>>(),
                             on_change: move |unit: String| {
-                                let start = form().start_date.parse::<chrono::NaiveDate>().ok().unwrap_or(today);
+                                let start = form().payment_anchor.parse::<chrono::NaiveDate>().ok().unwrap_or(today);
                                 let mut next = recurrence();
                                 next.unit = unit.clone();
                                 match unit.as_str() {
@@ -657,7 +657,7 @@ pub(crate) fn render_dialog(
                                 variant: ButtonVariant::Outline,
                                 size: ButtonSize::Sm,
                                 onclick: move |_| {
-                                    let start = form().start_date.parse::<chrono::NaiveDate>().ok().unwrap_or(today);
+                                    let start = form().payment_anchor.parse::<chrono::NaiveDate>().ok().unwrap_or(today);
                                     let mut next = recurrence();
                                     next.dates.push(crate::models::subscription::AnnualDate {
                                         month: start.month() as u8,

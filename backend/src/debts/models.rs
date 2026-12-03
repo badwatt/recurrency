@@ -25,7 +25,8 @@ pub struct Debt {
     #[serde(default)]
     pub payment_days: Json<Vec<u8>>,
     pub recurrence: Json<Recurrence>,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub first_payment: NaiveDate,
     pub next_payment_date: Option<NaiveDate>,
     pub subscription_id: Option<Uuid>,
     pub is_active: bool,
@@ -64,14 +65,14 @@ pub struct CreateDebtRequest {
     pub recurrence: Option<Recurrence>,
     #[serde(default)]
     pub first_payment: Option<NaiveDate>,
-    #[serde(default)]
-    pub start_date: Option<NaiveDate>,
     pub notes: Option<String>,
     pub logo_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct UpdateDebtRequest {
+    /// Whether a debt with a remaining balance should be active.
+    pub is_active: Option<bool>,
     pub name: Option<String>,
     pub total_amount: Option<Decimal>,
     pub currency: Option<String>,
@@ -85,7 +86,6 @@ pub struct UpdateDebtRequest {
     pub first_payment: Option<NaiveDate>,
     #[serde(default)]
     pub clear_first_payment: bool,
-    pub start_date: Option<NaiveDate>,
     pub notes: Option<String>,
     #[serde(default)]
     pub clear_notes: bool,
@@ -117,7 +117,7 @@ pub struct DebtResponse {
     pub monthly_payment: Option<Decimal>,
     pub payment_days: Vec<u8>,
     pub recurrence: Recurrence,
-    pub start_date: NaiveDate,
+    pub first_payment: NaiveDate,
     pub next_payment_date: Option<NaiveDate>,
     pub subscription_id: Option<Uuid>,
     pub is_active: bool,
@@ -143,7 +143,7 @@ impl From<Debt> for DebtResponse {
             monthly_payment: debt.monthly_payment,
             payment_days: debt.payment_days.0,
             recurrence: debt.recurrence.0,
-            start_date: debt.start_date,
+            first_payment: debt.first_payment,
             next_payment_date: debt.next_payment_date,
             subscription_id: debt.subscription_id,
             is_active: debt.is_active,

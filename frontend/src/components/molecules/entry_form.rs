@@ -24,8 +24,8 @@ pub struct EntryForm {
     pub frequency: String,
     pub schedule_day: Option<i16>,
     pub schedule_month: Option<i16>,
-    /// Date field: maps to `start_date` (subscription) or `date` (transaction).
-    pub start_date: String,
+    /// Date field: maps to `payment_anchor` (subscription) or `date` (transaction).
+    pub payment_anchor: String,
     pub end_date: String,
     pub category_id: String,
     pub notes: String,
@@ -55,7 +55,7 @@ impl EntryForm {
             },
             schedule_day: None,
             schedule_month: None,
-            start_date: date.to_string(),
+            payment_anchor: date.to_string(),
             end_date: String::new(),
             category_id: category_id.to_string(),
             notes: String::new(),
@@ -72,7 +72,7 @@ impl EntryForm {
         frequency: &str,
         schedule_day: Option<i16>,
         schedule_month: Option<i16>,
-        start_date: &str,
+        payment_anchor: &str,
         end_date: &str,
         category_id: &str,
         notes: &str,
@@ -85,7 +85,7 @@ impl EntryForm {
             frequency: frequency.to_string(),
             schedule_day,
             schedule_month,
-            start_date: start_date.to_string(),
+            payment_anchor: payment_anchor.to_string(),
             end_date: end_date.to_string(),
             category_id: category_id.to_string(),
             notes: notes.to_string(),
@@ -106,9 +106,9 @@ impl EntryForm {
         self.amount.parse::<Decimal>().ok()
     }
 
-    /// Parse the start_date field as NaiveDate, returning None if invalid.
-    pub fn parse_start_date(&self) -> Option<chrono::NaiveDate> {
-        self.start_date.parse::<chrono::NaiveDate>().ok()
+    /// Parse the payment_anchor field as NaiveDate, returning None if invalid.
+    pub fn parse_payment_anchor(&self) -> Option<chrono::NaiveDate> {
+        self.payment_anchor.parse::<chrono::NaiveDate>().ok()
     }
 
     /// Parse the category_id field as Uuid, returning None if invalid or empty.
@@ -131,8 +131,8 @@ impl EntryForm {
             frequency: Some(self.frequency.clone()),
             schedule_day: self.schedule_day,
             schedule_month: self.schedule_month,
-            start_date: Some(
-                self.parse_start_date()
+            payment_anchor: Some(
+                self.parse_payment_anchor()
                     .unwrap_or(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap_or_default()),
             ),
             end_date: self.parse_end_date(),
@@ -166,8 +166,8 @@ impl EntryForm {
             schedule_month: self.schedule_month,
             recurrence: None,
             is_active: None,
-            start_date: self
-                .parse_start_date()
+            payment_anchor: self
+                .parse_payment_anchor()
                 .unwrap_or(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap_or_default()),
             end_date: self.parse_end_date(),
             category_id: category,
@@ -198,7 +198,7 @@ impl EntryForm {
             amount: Some(amount),
             currency: Some(self.currency.clone()),
             date: Some(
-                self.parse_start_date()
+                self.parse_payment_anchor()
                     .unwrap_or(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap_or_default()),
             ),
             category_id: category,
@@ -224,7 +224,7 @@ impl EntryForm {
             amount,
             currency: self.currency.clone(),
             date: self
-                .parse_start_date()
+                .parse_payment_anchor()
                 .unwrap_or(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap_or_default()),
             category_id: category,
             notes: if self.notes.is_empty() {
@@ -243,7 +243,7 @@ impl EntryForm {
     /// Human-readable label for the date field.
     pub fn date_label(&self, entity: EntityType) -> &'static str {
         match entity {
-            EntityType::Subscription => "Start date",
+            EntityType::Subscription => "First payment",
             EntityType::Transaction => "Date",
         }
     }
@@ -256,7 +256,7 @@ impl EntryForm {
 
 /// Validation result for entry forms.
 /// `frequency_error` only applies to subscriptions.
-/// `start_date_error` is used for both (start_date for subscriptions, date for transactions).
+/// `payment_anchor_error` is used for both (payment_anchor for subscriptions, date for transactions).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ValidationResult {
     pub name_error: Option<String>,
@@ -264,8 +264,8 @@ pub struct ValidationResult {
     pub currency_error: Option<String>,
     /// Only set for EntityType::Subscription.
     pub frequency_error: Option<String>,
-    /// Used for start_date (subscription) or date (transaction).
-    pub start_date_error: Option<String>,
+    /// Used for payment_anchor (subscription) or date (transaction).
+    pub payment_anchor_error: Option<String>,
     pub category_error: Option<String>,
 }
 
@@ -275,7 +275,7 @@ impl ValidationResult {
             && self.amount_error.is_none()
             && self.currency_error.is_none()
             && self.frequency_error.is_none()
-            && self.start_date_error.is_none()
+            && self.payment_anchor_error.is_none()
             && self.category_error.is_none()
     }
 }
@@ -287,7 +287,7 @@ pub fn validate_entry_form(
     amount: &str,
     currency: &str,
     frequency: &str,
-    start_date: &str,
+    payment_anchor: &str,
     category_id: &str,
     entity: EntityType,
 ) -> ValidationResult {
@@ -322,14 +322,14 @@ pub fn validate_entry_form(
         result.frequency_error = Some("Frequency is required".into());
     }
 
-    if start_date.is_empty() {
+    if payment_anchor.is_empty() {
         let label = match entity {
-            EntityType::Subscription => "Start date",
+            EntityType::Subscription => "First payment",
             EntityType::Transaction => "Date",
         };
-        result.start_date_error = Some(format!("{} is required", label));
-    } else if start_date.parse::<chrono::NaiveDate>().is_err() {
-        result.start_date_error = Some("Invalid date format".into());
+        result.payment_anchor_error = Some(format!("{} is required", label));
+    } else if payment_anchor.parse::<chrono::NaiveDate>().is_err() {
+        result.payment_anchor_error = Some("Invalid date format".into());
     }
 
     if category_id.is_empty() {
@@ -345,7 +345,7 @@ pub fn validate_subscription_form(
     amount: &str,
     currency: &str,
     frequency: &str,
-    start_date: &str,
+    payment_anchor: &str,
     category_id: &str,
 ) -> ValidationResult {
     validate_entry_form(
@@ -353,7 +353,7 @@ pub fn validate_subscription_form(
         amount,
         currency,
         frequency,
-        start_date,
+        payment_anchor,
         category_id,
         EntityType::Subscription,
     )
@@ -400,7 +400,7 @@ pub fn validate_transaction_form(
         name_error: result.name_error,
         amount_error: result.amount_error,
         currency_error: result.currency_error,
-        date_error: result.start_date_error,
+        date_error: result.payment_anchor_error,
         category_error: result.category_error,
     }
 }
@@ -420,7 +420,7 @@ mod tests {
         assert!(form.name.is_empty());
         assert!(form.amount.is_empty());
         assert!(form.frequency.is_empty());
-        assert!(form.start_date.is_empty());
+        assert!(form.payment_anchor.is_empty());
         assert!(form.category_id.is_empty());
     }
 
@@ -430,7 +430,7 @@ mod tests {
             EntryForm::init_for_create("2024-06-15", "USD", "cat-123", EntityType::Subscription);
         assert!(form.name.is_empty());
         assert_eq!(form.frequency, "monthly");
-        assert_eq!(form.start_date, "2024-06-15");
+        assert_eq!(form.payment_anchor, "2024-06-15");
     }
 
     #[test]
@@ -438,7 +438,7 @@ mod tests {
         let form =
             EntryForm::init_for_create("2024-06-15", "USD", "cat-123", EntityType::Transaction);
         assert!(form.frequency.is_empty());
-        assert_eq!(form.start_date, "2024-06-15");
+        assert_eq!(form.payment_anchor, "2024-06-15");
     }
 
     #[test]
@@ -458,7 +458,7 @@ mod tests {
         );
         assert_eq!(form.name, "Netflix");
         assert_eq!(form.frequency, "monthly");
-        assert_eq!(form.start_date, "2024-01-01");
+        assert_eq!(form.payment_anchor, "2024-01-01");
     }
 
     #[test]
@@ -499,18 +499,18 @@ mod tests {
     }
 
     #[test]
-    fn form_parse_start_date_valid() {
+    fn form_parse_payment_anchor_valid() {
         let form = EntryForm {
-            start_date: "2024-06-15".into(),
+            payment_anchor: "2024-06-15".into(),
             ..Default::default()
         };
-        assert!(form.parse_start_date().is_some());
+        assert!(form.parse_payment_anchor().is_some());
     }
 
     #[test]
     fn form_date_label_subscription() {
         let form = EntryForm::default();
-        assert_eq!(form.date_label(EntityType::Subscription), "Start date");
+        assert_eq!(form.date_label(EntityType::Subscription), "First payment");
     }
 
     #[test]
@@ -612,7 +612,10 @@ mod tests {
             "cat",
             EntityType::Subscription,
         );
-        assert_eq!(result.start_date_error.unwrap(), "Start date is required");
+        assert_eq!(
+            result.payment_anchor_error.unwrap(),
+            "First payment is required"
+        );
     }
 
     #[test]
@@ -626,7 +629,7 @@ mod tests {
             "cat",
             EntityType::Transaction,
         );
-        assert_eq!(result.start_date_error.unwrap(), "Date is required");
+        assert_eq!(result.payment_anchor_error.unwrap(), "Date is required");
     }
 
     #[test]

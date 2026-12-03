@@ -188,7 +188,7 @@ impl ReportService {
             .await?;
         let rates = crate::currency::service::get_rates_for_user(pool, user_id, &base).await?;
         let subscriptions = sqlx::query_as::<_, (Decimal, String, Json<Recurrence>, chrono::NaiveDate, Option<chrono::NaiveDate>)>(
-            "SELECT amount, currency, recurrence, start_date, end_date FROM subscriptions WHERE user_id = $1 AND is_active = true",
+            "SELECT amount, currency, recurrence, payment_anchor, end_date FROM subscriptions WHERE user_id = $1 AND is_active = true",
         )
         .bind(user_id)
         .fetch_all(pool)
@@ -261,7 +261,7 @@ impl ReportService {
         let subscription_rows: Vec<SubscriptionRow> = sqlx::query_as(
             r#"
             SELECT c.id::text, COALESCE(c.name, 'Uncategorized'), s.amount, s.currency,
-                   s.recurrence, s.start_date, s.end_date
+                   s.recurrence, s.payment_anchor, s.end_date
             FROM subscriptions s
             LEFT JOIN categories c ON s.category_id = c.id AND c.user_id = s.user_id
             WHERE s.user_id = $1 AND s.is_active = true
@@ -359,7 +359,7 @@ impl ReportService {
             _,
             (Decimal, String, Json<Recurrence>, chrono::NaiveDate, Option<chrono::NaiveDate>),
         >(
-            "SELECT amount, currency, recurrence, start_date, end_date FROM subscriptions WHERE user_id = $1 AND is_active = true",
+            "SELECT amount, currency, recurrence, payment_anchor, end_date FROM subscriptions WHERE user_id = $1 AND is_active = true",
         )
         .bind(user_id)
         .fetch_all(pool)

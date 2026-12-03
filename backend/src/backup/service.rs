@@ -43,7 +43,7 @@ impl BackupServiceTrait for SqlxBackupService {
         .fetch_all(&self.pool)
         .await?;
         let subscriptions = sqlx::query_as::<_, Subscription>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, created_at, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at",
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, created_at, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -55,7 +55,7 @@ impl BackupServiceTrait for SqlxBackupService {
         .fetch_all(&self.pool)
         .await?;
         let debts = sqlx::query_as::<_, Debt>(
-            "SELECT id, user_id, account_id, category_id, name, currency, total_amount, remaining_amount, debt_type, monthly_payment, payment_days, start_date, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at FROM debts WHERE user_id = $1 ORDER BY created_at",
+            "SELECT id, user_id, account_id, category_id, name, currency, total_amount, remaining_amount, debt_type, monthly_payment, payment_days, recurrence, first_payment, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at FROM debts WHERE user_id = $1 ORDER BY created_at",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -161,7 +161,7 @@ impl BackupServiceTrait for SqlxBackupService {
         }
         for subscription in &backup.subscriptions {
             sqlx::query(
-                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
+                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
             )
             .bind(subscription.id)
             .bind(user_id)
@@ -174,7 +174,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(subscription.schedule_day)
             .bind(subscription.schedule_month)
             .bind(&subscription.recurrence)
-            .bind(subscription.start_date)
+            .bind(subscription.payment_anchor)
             .bind(subscription.end_date)
             .bind(subscription.next_billing_date)
             .bind(subscription.is_active)
@@ -206,7 +206,7 @@ impl BackupServiceTrait for SqlxBackupService {
         }
         for debt in &backup.debts {
             sqlx::query(
-                "INSERT INTO debts (id, user_id, account_id, category_id, name, currency, total_amount, remaining_amount, debt_type, monthly_payment, payment_days, start_date, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
+                "INSERT INTO debts (id, user_id, account_id, category_id, name, currency, total_amount, remaining_amount, debt_type, monthly_payment, payment_days, first_payment, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
             )
             .bind(debt.id)
             .bind(user_id)
@@ -219,7 +219,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(&debt.debt_type)
             .bind(debt.monthly_payment)
             .bind(&debt.payment_days)
-            .bind(debt.start_date)
+            .bind(debt.first_payment)
             .bind(debt.next_payment_date)
             .bind(debt.subscription_id)
             .bind(debt.is_active)

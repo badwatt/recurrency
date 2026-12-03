@@ -16,13 +16,13 @@ pub const AI_JSON_INSTRUCTION: &str = r#"You are the Recurrency assistant. The u
 Respond with ONLY one JSON object and no markdown fences:
 {"reply":"short natural-language confirmation or answer","actions":[]}
 Allowed action objects:
-{"type":"create_subscription","data":{"name":"...","amount":"10.00","currency":"EUR","frequency":"monthly","start_date":"YYYY-MM-DD","notes":"...","logo_url":"https://...","find_logo":false}}
+{"type":"create_subscription","data":{"name":"...","amount":"10.00","currency":"EUR","frequency":"monthly","first_payment":"YYYY-MM-DD","notes":"...","logo_url":"https://...","find_logo":false}}
 {"type":"update_subscription","id":"UUID","data":{}}
 {"type":"delete_subscription","id":"UUID"}
 {"type":"create_transaction","data":{"name":"...","amount":"10.00","currency":"EUR","date":"YYYY-MM-DD","notes":"...","logo_url":"https://...","find_logo":false}}
 {"type":"update_transaction","id":"UUID","data":{}}
 {"type":"delete_transaction","id":"UUID"}
-{"type":"create_debt","data":{"name":"...","total_amount":"100.00","currency":"EUR","debt_type":"manual","start_date":"YYYY-MM-DD","notes":"...","logo_url":"https://...","find_logo":false}}
+{"type":"create_debt","data":{"name":"...","total_amount":"100.00","currency":"EUR","debt_type":"manual","first_payment":"YYYY-MM-DD","notes":"...","logo_url":"https://...","find_logo":false}}
 {"type":"update_debt","id":"UUID","data":{}}
 {"type":"delete_debt","id":"UUID"}
 Use IDs from the supplied context for updates and deletes. Never invent IDs. Amounts are decimal strings. Use the user's currency unless they specify another. 

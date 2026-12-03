@@ -33,7 +33,7 @@ pub fn EditSubscriptionDialog(
                     &subscription.frequency,
                     subscription.schedule_day,
                     subscription.schedule_month,
-                    &subscription.start_date.to_string(),
+                    &subscription.payment_anchor.to_string(),
                     &subscription
                         .end_date
                         .map(|date| date.to_string())
@@ -100,7 +100,7 @@ pub fn EditSubscriptionDialog(
     let amount_error = use_signal(String::new);
     let currency_error = use_signal(String::new);
     let frequency_error = use_signal(String::new);
-    let start_date_error = use_signal(String::new);
+    let payment_anchor_error = use_signal(String::new);
     let end_date_error = use_signal(String::new);
     let account_error = use_signal(String::new);
     let category_error = use_signal(String::new);
@@ -123,7 +123,7 @@ pub fn EditSubscriptionDialog(
         amount_error,
         currency_error,
         frequency_error,
-        start_date_error,
+        payment_anchor_error,
         end_date_error,
         account_error,
         category_error,

@@ -29,6 +29,8 @@ gloo-timers = { version = "0.4.0", features = ["futures"], optional = true }
 
 [dev-dependencies]
 dioxus-ssr = "0.7.10"
+# The test harness sends the same serialized events a browser sends.
+dioxus-html = { version = "0.7.10", features = ["serialize"] }
 rust_decimal_macros = "1.40.0"
 serial_test = "4"
 

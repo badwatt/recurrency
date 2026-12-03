@@ -45,7 +45,7 @@ pub const SORT_OPTIONS: &[(&str, &str)] = &[
     ("amount", "Price"),
     ("name", "Name"),
     ("frequency", "Repeat"),
-    ("start_date", "Start date"),
+    ("payment_anchor", "First payment"),
     ("created_at", "Created"),
     ("updated_at", "Last modified"),
 ];
@@ -196,14 +196,14 @@ pub fn sort_subscriptions(subs: &mut [Subscription], sort: &SortConfig) {
                         a_legacy.cmp(&b_legacy)
                     })
             }
-            "start_date" => {
+            "payment_anchor" => {
                 let a_val = a
-                    .start_date
+                    .payment_anchor
                     .and_time(chrono::NaiveTime::MIN)
                     .and_utc()
                     .timestamp_millis();
                 let b_val = b
-                    .start_date
+                    .payment_anchor
                     .and_time(chrono::NaiveTime::MIN)
                     .and_utc()
                     .timestamp_millis();

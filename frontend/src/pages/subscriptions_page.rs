@@ -85,7 +85,7 @@ pub fn SubscriptionsPage() -> Element {
     let mut amount_error: Signal<String> = use_signal(String::new);
     let mut currency_error: Signal<String> = use_signal(String::new);
     let mut frequency_error: Signal<String> = use_signal(String::new);
-    let mut start_date_error: Signal<String> = use_signal(String::new);
+    let mut payment_anchor_error: Signal<String> = use_signal(String::new);
     let mut end_date_error: Signal<String> = use_signal(String::new);
     let mut account_error: Signal<String> = use_signal(String::new);
     let mut category_error: Signal<String> = use_signal(String::new);
@@ -234,7 +234,7 @@ pub fn SubscriptionsPage() -> Element {
             frequency: sub.frequency,
             schedule_day: sub.schedule_day,
             schedule_month: sub.schedule_month,
-            start_date: sub.start_date.to_string(),
+            payment_anchor: sub.payment_anchor.to_string(),
             end_date: sub.end_date.map(|d| d.to_string()).unwrap_or_default(),
             category_id: sub.category_id.to_string(),
             notes: sub.notes.unwrap_or_default(),
@@ -246,7 +246,7 @@ pub fn SubscriptionsPage() -> Element {
         amount_error.set(String::new());
         currency_error.set(String::new());
         frequency_error.set(String::new());
-        start_date_error.set(String::new());
+        payment_anchor_error.set(String::new());
         end_date_error.set(String::new());
         account_error.set(String::new());
         category_error.set(String::new());
@@ -292,7 +292,7 @@ pub fn SubscriptionsPage() -> Element {
             frequency: "monthly".into(),
             schedule_day: None,
             schedule_month: None,
-            start_date: String::new(),
+            payment_anchor: String::new(),
             end_date: String::new(),
             category_id: default_cat,
             notes: String::new(),
@@ -307,7 +307,7 @@ pub fn SubscriptionsPage() -> Element {
         amount_error.set(String::new());
         currency_error.set(String::new());
         frequency_error.set(String::new());
-        start_date_error.set(String::new());
+        payment_anchor_error.set(String::new());
         end_date_error.set(String::new());
         account_error.set(String::new());
         category_error.set(String::new());
@@ -331,7 +331,7 @@ pub fn SubscriptionsPage() -> Element {
             frequency: sub.frequency,
             schedule_day: sub.schedule_day,
             schedule_month: sub.schedule_month,
-            start_date: sub.start_date.to_string(),
+            payment_anchor: sub.payment_anchor.to_string(),
             end_date: sub.end_date.map(|d| d.to_string()).unwrap_or_default(),
             category_id: sub.category_id.to_string(),
             notes: sub.notes.unwrap_or_default(),
@@ -343,7 +343,7 @@ pub fn SubscriptionsPage() -> Element {
         amount_error.set(String::new());
         currency_error.set(String::new());
         frequency_error.set(String::new());
-        start_date_error.set(String::new());
+        payment_anchor_error.set(String::new());
         end_date_error.set(String::new());
         account_error.set(String::new());
         category_error.set(String::new());
@@ -895,7 +895,7 @@ pub fn SubscriptionsPage() -> Element {
 
             // ── Create/Edit Dialog ──
             if dialog_open() {
-                {render_dialog(form, recurrence, form_active, editing_id, dialog_open, name_error, amount_error, currency_error, frequency_error, start_date_error, end_date_error, account_error, category_error, form_account_id, None)}
+                {render_dialog(form, recurrence, form_active, editing_id, dialog_open, name_error, amount_error, currency_error, frequency_error, payment_anchor_error, end_date_error, account_error, category_error, form_account_id, None)}
             }
 
             // ── Bulk delete confirmation ──

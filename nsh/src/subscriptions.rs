@@ -33,7 +33,7 @@ pub struct CreateSubscriptionRequest {
     pub amount: Decimal,
     pub currency: String,
     pub frequency: String,
-    pub start_date: NaiveDate,
+    pub payment_anchor: NaiveDate,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_payment: Option<NaiveDate>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -68,7 +68,7 @@ struct FormSignals {
     editing: Signal<Option<Uuid>>,
     name: Signal<String>,
     amount: Signal<String>,
-    start_date: Signal<String>,
+    payment_anchor: Signal<String>,
     end_date: Signal<String>,
     currency: Signal<String>,
     interval: Signal<String>,
@@ -131,7 +131,7 @@ pub fn subscriptions(
     let active = signal(true);
     let name = signal(String::new());
     let amount = signal(String::new());
-    let start_date = signal(String::new());
+    let payment_anchor = signal(String::new());
     let end_date = signal(String::new());
     let form_currency = signal(if auth.user.currency.is_empty() {
         "EUR".to_string()
@@ -161,7 +161,7 @@ pub fn subscriptions(
         editing,
         name,
         amount,
-        start_date,
+        payment_anchor,
         end_date,
         currency: form_currency,
         interval,
@@ -208,7 +208,7 @@ pub fn subscriptions(
         let date = requested.unwrap_or(today);
         name.set(String::new());
         amount.set(String::new());
-        start_date.set(requested.map(|date| date.to_string()).unwrap_or_default());
+        payment_anchor.set(requested.map(|date| date.to_string()).unwrap_or_default());
         end_date.set(String::new());
         form_currency.set(if auth.user.currency.is_empty() {
             "EUR".to_string()
@@ -439,15 +439,15 @@ fn open_edit_subscription(
             .map(|date| date.day)
             .collect::<Vec<_>>()
     } else if recurrence.days.is_empty() {
-        vec![subscription.start_date.day() as u8]
+        vec![subscription.payment_anchor.day() as u8]
     } else {
         recurrence.days.clone()
     };
     form_signals.name.set(subscription.name.clone());
     form_signals.amount.set(subscription.amount.to_string());
     form_signals
-        .start_date
-        .set(subscription.start_date.to_string());
+        .payment_anchor
+        .set(subscription.payment_anchor.to_string());
     form_signals.currency.set(subscription.currency.clone());
     form_signals
         .interval
@@ -490,7 +490,7 @@ pub fn open_edit_dialog(
             .map(|date| date.day)
             .collect::<Vec<_>>()
     } else if recurrence.days.is_empty() {
-        vec![subscription.start_date.day() as u8; 1]
+        vec![subscription.payment_anchor.day() as u8; 1]
     } else {
         recurrence.days.clone()
     };
@@ -499,7 +499,7 @@ pub fn open_edit_dialog(
         editing: signal(Some(subscription.id)),
         name: signal(subscription.name.clone()),
         amount: signal(subscription.amount.to_string()),
-        start_date: signal(subscription.start_date.to_string()),
+        payment_anchor: signal(subscription.payment_anchor.to_string()),
         end_date: signal(
             subscription
                 .end_date
@@ -571,7 +571,7 @@ fn open_create_dialog_builder(
         editing: signal(None::<Uuid>),
         name: signal(String::new()),
         amount: signal(String::new()),
-        start_date: signal(date.map(|value| value.to_string()).unwrap_or_default()),
+        payment_anchor: signal(date.map(|value| value.to_string()).unwrap_or_default()),
         end_date: signal(String::new()),
         currency: signal(currency),
         interval: signal("1".to_string()),
@@ -610,7 +610,7 @@ fn form(
         editing,
         name,
         amount,
-        start_date,
+        payment_anchor,
         end_date,
         currency,
         interval,
@@ -673,10 +673,10 @@ fn form(
                 form_error.set("Amount must be positive.".to_string());
                 return;
             }
-            let first_payment = if start_date.get().trim().is_empty() {
+            let first_payment = if payment_anchor.get().trim().is_empty() {
                 None
             } else {
-                match NaiveDate::parse_from_str(start_date.get().trim(), "%Y-%m-%d") {
+                match NaiveDate::parse_from_str(payment_anchor.get().trim(), "%Y-%m-%d") {
                     Ok(date) => Some(date),
                     Err(_) => {
                         form_error.set("Enter a valid first payment.".to_string());
@@ -739,7 +739,7 @@ fn form(
                 amount: amount_value,
                 currency: currency_value.clone(),
                 frequency: frequency_for(&unit_value).to_string(),
-                start_date: start_value,
+                payment_anchor: start_value,
                 kind: kind.get(),
                 first_payment,
                 end_date: end_value,
@@ -891,7 +891,7 @@ fn form(
                         .child(optional_date(
                             "First payment",
                             "Add first payment",
-                            start_date,
+                            payment_anchor,
                         ))
                         .child(optional_date("End date", "Add end date", end_date)),
                 )
@@ -901,7 +901,7 @@ fn form(
                     days,
                     weekdays,
                     annual_dates,
-                    start_date,
+                    payment_anchor,
                     mode: BillingMode::Full,
                 }))
                 .child(ui::editable_choice_picker(
@@ -1202,7 +1202,7 @@ fn toolbar(
                         SortOption::new("amount", "Price"),
                         SortOption::new("name", "Name"),
                         SortOption::new("frequency", "Repeat"),
-                        SortOption::new("start_date", "Start date"),
+                        SortOption::new("payment_anchor", "First payment"),
                         SortOption::new("created_at", "Created"),
                         SortOption::new("updated_at", "Last modified"),
                     ],
@@ -1537,7 +1537,7 @@ fn filter_subscriptions(
             "amount" => a.amount.cmp(&b.amount),
             "name" => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
             "frequency" => a.recurrence.unit.cmp(&b.recurrence.unit),
-            "start_date" => a.start_date.cmp(&b.start_date),
+            "payment_anchor" => a.payment_anchor.cmp(&b.payment_anchor),
             "created_at" => a.created_at.cmp(&b.created_at),
             "updated_at" => a.updated_at.cmp(&b.updated_at),
             _ => date(a).cmp(&date(b)),
@@ -2248,7 +2248,7 @@ fn card_actions(
                 .map(|date| date.day)
                 .collect::<Vec<_>>()
         } else if recurrence.days.is_empty() {
-            vec![edit_subscription.start_date.day() as u8]
+            vec![edit_subscription.payment_anchor.day() as u8]
         } else {
             recurrence.days.clone()
         };
@@ -2257,8 +2257,8 @@ fn card_actions(
             .amount
             .set(edit_subscription.amount.to_string());
         form_signals
-            .start_date
-            .set(edit_subscription.start_date.to_string());
+            .payment_anchor
+            .set(edit_subscription.payment_anchor.to_string());
         form_signals
             .currency
             .set(edit_subscription.currency.clone());
@@ -2303,7 +2303,7 @@ fn card_actions(
                 amount: original.amount,
                 currency: currency.clone(),
                 frequency: frequency_for(&original.recurrence.unit).to_string(),
-                start_date: original.start_date,
+                payment_anchor: original.payment_anchor,
                 kind: original.kind.clone(),
                 first_payment: original.next_billing_date,
                 end_date: original.end_date,
@@ -2562,7 +2562,7 @@ mod tests {
             currency: "EUR".to_string(),
             recurrence: Recurrence::default(),
             kind: "subscription".to_string(),
-            start_date: date(2026, 1, 1),
+            payment_anchor: date(2026, 1, 1),
             next_billing_date: Some(date(2026, 11, 23)),
             end_date: None,
             is_active: active,
@@ -2827,7 +2827,7 @@ mod tests {
             amount: Decimal::new(1099, 2),
             currency: "EUR".to_string(),
             frequency: "monthly".to_string(),
-            start_date: date(2026, 11, 22),
+            payment_anchor: date(2026, 11, 22),
             kind: "subscription".to_string(),
             first_payment: Some(date(2026, 11, 22)),
             end_date: None,
@@ -2857,7 +2857,7 @@ mod tests {
             "amount":"10.99",
             "currency":"EUR",
             "recurrence":{"interval":1,"unit":"month","days":[23],"weekdays":[],"dates":[]},
-            "start_date":"2026-01-01",
+            "payment_anchor":"2026-01-01",
             "next_billing_date":"2026-11-23",
             "end_date":null,
             "is_active":true,

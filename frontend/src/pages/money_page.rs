@@ -17,7 +17,6 @@ use crate::components::input::Input;
 use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_layout::PageLayout;
-use crate::components::search_input::SearchInput;
 use crate::state::accounts::ACCOUNTS;
 use crate::state::categories::CATEGORIES;
 use crate::state::debts::DEBTS;
@@ -82,6 +81,16 @@ struct MoneyItem {
     finished: bool,
 }
 
+impl MoneyItem {
+    fn can_toggle(&self) -> bool {
+        match self.kind {
+            MoneyKind::Subscription | MoneyKind::Budget => true,
+            MoneyKind::Debt => !self.finished,
+            MoneyKind::OneOff | MoneyKind::All => false,
+        }
+    }
+}
+
 fn items() -> Vec<MoneyItem> {
     let subs = SUBSCRIPTIONS();
     let txns = TRANSACTIONS();
@@ -90,6 +99,12 @@ fn items() -> Vec<MoneyItem> {
     let mut items: Vec<MoneyItem> = subs
         .subscriptions
         .iter()
+        .filter(|sub| {
+            !debts
+                .debts
+                .iter()
+                .any(|debt| debt.subscription_id == Some(sub.id))
+        })
         .map(|sub| MoneyItem {
             id: sub.id,
             kind: if sub.kind == "budget" {
@@ -100,7 +115,7 @@ fn items() -> Vec<MoneyItem> {
             name: sub.name.clone(),
             amount: sub.amount,
             currency: sub.currency.clone(),
-            date: sub.next_billing_date.unwrap_or(sub.start_date),
+            date: sub.next_billing_date.unwrap_or(sub.payment_anchor),
             active: sub.is_active,
             logo_url: sub.logo_url.clone(),
             account_id: sub.account_id,
@@ -114,8 +129,8 @@ fn items() -> Vec<MoneyItem> {
             name: debt.name.clone(),
             amount: debt.remaining_amount,
             currency: debt.currency.clone(),
-            date: debt.start_date,
-            active: debt.remaining_amount > Decimal::ZERO,
+            date: debt.next_payment_date.unwrap_or(debt.first_payment),
+            active: debt.is_active,
             logo_url: debt.logo_url.clone(),
             account_id: debt.account_id,
             category_id: debt.category_id,
@@ -228,7 +243,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 name: sub.name.clone(),
                 amount: sub.amount.to_string(),
                 currency: sub.currency.clone(),
-                date: sub.start_date,
+                date: sub.payment_anchor,
                 end_date: sub.end_date,
                 account_id: sub.account_id,
                 category_id: sub.category_id,
@@ -274,7 +289,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 name: debt.name.clone(),
                 amount: debt.total_amount.to_string(),
                 currency: debt.currency.clone(),
-                date: debt.start_date,
+                date: debt.first_payment,
                 end_date: None,
                 account_id: debt.account_id,
                 category_id: debt.category_id,
@@ -328,7 +343,7 @@ fn visible_kinds_for(kind: MoneyKind, needle: &str, inactive_only: bool) -> Vec<
     items()
         .into_iter()
         .filter(|item| kind.matches(item.kind))
-        .filter(|item| !inactive_only || !item.active)
+        .filter(|item| item.active != inactive_only)
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(needle))
         .map(|item| (item.id, item.kind))
         .collect()
@@ -376,18 +391,45 @@ async fn apply_to_selection(chosen: Vec<(Uuid, MoneyKind)>, field: BulkField, va
     reload_money().await;
 }
 
-/// Only a subscription carries a stopped flag; debts stop when nothing is owed.
-async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) {
+/// Returns the items that changed so unsuccessful updates can be retried.
+async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) -> HashSet<Uuid> {
+    let mut changed = HashSet::new();
+    let mut failed = false;
     for (id, kind) in chosen {
-        if matches!(kind, MoneyKind::Subscription | MoneyKind::Budget) {
-            let req = crate::models::subscription::UpdateSubscriptionRequest {
-                is_active: Some(active),
-                ..Default::default()
-            };
-            let _ = Storage::update_subscription(&id, &req).await;
+        let result = match kind {
+            MoneyKind::Subscription | MoneyKind::Budget => Storage::update_subscription(
+                &id,
+                &crate::models::subscription::UpdateSubscriptionRequest {
+                    is_active: Some(active),
+                    ..Default::default()
+                },
+            )
+            .await
+            .map(|_| ()),
+            MoneyKind::Debt => Storage::update_debt(
+                &id,
+                &crate::models::debt::UpdateDebtRequest {
+                    is_active: Some(active),
+                    ..Default::default()
+                },
+            )
+            .await
+            .map(|_| ()),
+            MoneyKind::OneOff | MoneyKind::All => continue,
+        };
+        if result.is_ok() {
+            changed.insert(id);
+        } else {
+            failed = true;
         }
     }
     reload_money().await;
+    if failed {
+        crate::components::toast::TOAST
+            .write()
+            .error("Could not change the status of some items.");
+    }
+    changed
 }
 
 async fn delete_selection(chosen: Vec<(Uuid, MoneyKind)>) {
@@ -444,11 +486,12 @@ pub fn MoneyPage() -> Element {
 
     // The create button in the bar asks for a kind and comes here.
     use_effect(move || {
-        let Some(intent) = *crate::state::create_intent::CREATE_INTENT.read() else {
+        let Some(intent) = crate::state::create_intent::CREATE_INTENT() else {
             return;
         };
         let kind = match intent {
             crate::state::create_intent::CreateIntent::Subscription => EditKind::Subscription,
+            crate::state::create_intent::CreateIntent::Budget => EditKind::Budget,
             crate::state::create_intent::CreateIntent::Transaction => EditKind::OneOff,
             crate::state::create_intent::CreateIntent::Debt => EditKind::Debt,
         };
@@ -509,13 +552,7 @@ pub fn MoneyPage() -> Element {
     let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
-        .filter(|item| {
-            if inactive_only() {
-                item.finished
-            } else {
-                !item.finished
-            }
-        })
+        .filter(|item| item.active != inactive_only())
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
     match sort() {
@@ -527,8 +564,21 @@ pub fn MoneyPage() -> Element {
     }
 
     // One copy of the needle per handler that needs it.
-    let needle_inactive = needle.clone();
-    let needle_active = needle.clone();
+    let pausable_selection: Vec<_> = visible
+        .iter()
+        .filter(|item| item.can_toggle() && selected.read().contains(&item.id))
+        .map(|item| (item.id, item.kind))
+        .collect();
+    let has_pausable_selection = !pausable_selection.is_empty();
+    let change_selection_status = Callback::new(move |active: bool| {
+        let chosen = pausable_selection.clone();
+        busy.set(true);
+        spawn(async move {
+            let changed = set_active_for_selection(chosen, active).await;
+            selected.write().retain(|id| !changed.contains(id));
+            busy.set(false);
+        });
+    });
     let needle_all = needle.clone();
     let needle_all_for_all = needle.clone();
     let needle_dialog = needle.clone();
@@ -544,6 +594,7 @@ pub fn MoneyPage() -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         size: ButtonSize::Sm,
+                        aria_label: Some("Add".to_string()),
                         onclick: move |_| add_open.toggle(),
                         Plus { size: 14 }
                         "Add"
@@ -554,6 +605,7 @@ pub fn MoneyPage() -> Element {
                                 button {
                                     key: "{kind.label()}",
                                     r#type: "button",
+                                    aria_label: kind.label().to_string(),
                                     class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
                                     onclick: move |_| {
                                         edit_target.set(Some(blank_target(kind)));
@@ -566,17 +618,6 @@ pub fn MoneyPage() -> Element {
                     }
                 }
             },
-
-            // On a phone the bar's magnifier has nowhere to type: the field lives here.
-            div { class: "md:hidden",
-                SearchInput {
-                    value: MONEY_SEARCH(),
-                    on_input: move |value: String| *MONEY_SEARCH.write() = value,
-                    placeholder: "Search".to_string(),
-                    aria_label: "Search money".to_string(),
-                    class: "w-full",
-                }
-            }
 
             div { class: "flex flex-nowrap items-center gap-2",
                 div {
@@ -646,6 +687,7 @@ pub fn MoneyPage() -> Element {
                                     } else {
                                         "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
                                     },
+                                    aria_label: option.label().to_string(),
                                     onclick: move |_| {
                                         sort.set(option);
                                         sort_open.set(false);
@@ -695,6 +737,7 @@ pub fn MoneyPage() -> Element {
                         r#type: "button",
                         disabled: busy(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                        aria_label: "Account".to_string(),
                         onclick: move |_| bulk_field.set(Some(BulkField::Account)),
                         Wallet { size: 15 }
                     }
@@ -702,40 +745,34 @@ pub fn MoneyPage() -> Element {
                         r#type: "button",
                         disabled: busy(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                        aria_label: "Category".to_string(),
                         onclick: move |_| bulk_field.set(Some(BulkField::Category)),
                         Tag { size: 15 }
                     }
                     button {
                         r#type: "button",
-                        disabled: busy(),
+                        disabled: busy() || !has_pausable_selection,
+                        aria_label: "Pause selected items".to_string(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
                         onclick: move |_| {
-                            let chosen = chosen_items(&selected(), &visible_kinds_for(filter(), &needle_inactive, inactive_only()));
-                            busy.set(true);
-                            spawn(async move {
-                                set_active_for_selection(chosen, false).await;
-                                busy.set(false);
-                            });
+                            change_selection_status.call(false);
                         },
                         EyeOff { size: 15 }
                     }
                     button {
                         r#type: "button",
-                        disabled: busy(),
+                        disabled: busy() || !has_pausable_selection,
+                        aria_label: "Reactivate selected items".to_string(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
                         onclick: move |_| {
-                            let chosen = chosen_items(&selected(), &visible_kinds_for(filter(), &needle_active, inactive_only()));
-                            busy.set(true);
-                            spawn(async move {
-                                set_active_for_selection(chosen, true).await;
-                                busy.set(false);
-                            });
+                            change_selection_status.call(true);
                         },
                         Eye { size: 15 }
                     }
                     button {
                         r#type: "button",
                         disabled: busy(),
+                        aria_label: "Delete selected items".to_string(),
                         class: "inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-50",
                         onclick: move |_| confirm_delete.set(true),
                         Trash { size: 15 }
@@ -935,7 +972,7 @@ pub fn MoneyPage() -> Element {
                                     name: name.clone(),
                                     logo_url: item.logo_url.clone(),
                                     kind_label: Some(kind.label().trim_end_matches('s').to_string()),
-                                    status_label: if item.finished { "Finalized".to_string() } else if item.active { "Active".to_string() } else { "Inactive".to_string() },
+                                    status_label: if item.kind == MoneyKind::Debt && item.finished { "Finalized".to_string() } else if item.active { "Active".to_string() } else { "Inactive".to_string() },
                                     is_active: item.active,
                                     finalized: item.finished,
                                     next_text: format!("Next: {}", format_display_date(&item.date)),
@@ -948,7 +985,7 @@ pub fn MoneyPage() -> Element {
                                     notes: item.notes.clone(),
                                     selection_mode: selecting(),
                                     selected: selected().contains(&item.id),
-                                    can_toggle: kind != MoneyKind::OneOff,
+                                    can_toggle: item.can_toggle(),
                                     progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
                                     can_pay: debt_progress(kind, &item)
                                         .map(|(_, _, can_pay)| can_pay)
@@ -1039,6 +1076,7 @@ pub fn MoneyPage() -> Element {
                                 button {
                                     key: "{account.id}",
                                     r#type: "button",
+                                    aria_label: account.name.clone(),
                                     class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
                                     onclick: {
                                         let id = account.id;
@@ -1071,6 +1109,7 @@ pub fn MoneyPage() -> Element {
                                 button {
                                     key: "{category.id}",
                                     r#type: "button",
+                                    aria_label: category.name.clone(),
                                     class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
                                     onclick: {
                                         let id = category.id;
@@ -1183,6 +1222,7 @@ pub fn MoneyPage() -> Element {
                             variant: ButtonVariant::Primary,
                             size: ButtonSize::Sm,
                             disabled: busy(),
+                            aria_label: Some("Confirm payment".to_string()),
                             onclick: move |_| {
                                 let Some(id) = pay_for() else { return; };
                                 let Ok(amount) = pay_amount().trim().parse::<Decimal>() else {
@@ -1245,6 +1285,7 @@ pub fn MoneyPage() -> Element {
                             variant: ButtonVariant::Destructive,
                             size: ButtonSize::Sm,
                             disabled: busy(),
+                            aria_label: Some("Delete the selection".to_string()),
                             onclick: move |_| {
                                 let chosen = chosen_items(
                                     &selected(),

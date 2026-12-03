@@ -47,6 +47,8 @@ pub fn MoneyCard(
     on_delete: EventHandler<()>,
 ) -> Element {
     let has_notes = !notes.trim().is_empty();
+    // The whole card is the selection target, so it announces what a tap does.
+    let selection_label = selection_mode.then(|| format!("Select {name}"));
     let status_class = if is_active && !finalized {
         "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
     } else if finalized {
@@ -69,6 +71,8 @@ pub fn MoneyCard(
     rsx! {
         div {
             class: "group relative overflow-hidden rounded-xl border {card_border} bg-card/80 hover:bg-card hover:scale-[1.02] transition-all duration-300 {base_opacity} {selection}",
+            aria_label: selection_label,
+            aria_pressed: selection_mode.then(|| selected.to_string()),
             onclick: move |_| {
                 if selection_mode {
                     on_select.call(());

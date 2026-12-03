@@ -132,11 +132,11 @@ impl DebtService {
             None => CategoryService::get_default(pool, user_id).await?.id,
         };
 
-        let start_date = req.start_date.unwrap_or_else(|| Utc::now().date_naive());
+        let first_payment = req.first_payment.unwrap_or_else(|| Utc::now().date_naive());
         let mut payment_days = req.payment_days.clone();
         if debt_type == DEBT_TYPE_AUTOMATIC {
             if payment_days.is_empty() {
-                payment_days.push(start_date.day() as u8);
+                payment_days.push(first_payment.day() as u8);
             }
             payment_days.sort_unstable();
             payment_days.dedup();
@@ -178,26 +178,27 @@ impl DebtService {
                                 payment_days
                                     .first()
                                     .copied()
-                                    .unwrap_or(start_date.day() as u8),
+                                    .unwrap_or(first_payment.day() as u8),
                             )
                         }),
                         schedule_month: None,
                         recurrence: Some(recurrence.clone()),
                         is_active: Some(true),
-                        start_date,
+                        payment_anchor: first_payment,
                         end_date: None,
                         account_id,
                         category_id: Some(category_id),
                         notes: Some("Automatic debt payment".to_string()),
                         logo_url: req.logo_url.clone(),
-                        first_payment: None,
+                        first_payment: req.first_payment,
                         kind: "subscription".to_string(),
                     },
                 )
                 .await?;
-                let next = next_occurrence_on_or_after(start_date, &recurrence, start_date, None)
-                    .unwrap_or(start_date);
-                (Some(monthly), Some(next), Some(subscription.id))
+                let next = req.first_payment.or_else(|| {
+                    next_occurrence_on_or_after(first_payment, &recurrence, first_payment, None)
+                });
+                (Some(monthly), next, Some(subscription.id))
             } else {
                 (None, None, None)
             };
@@ -206,7 +207,7 @@ impl DebtService {
             r#"
             INSERT INTO debts (id, user_id, account_id, category_id, name, currency,
                 total_amount, remaining_amount, debt_type, monthly_payment,
-                payment_days, start_date, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at)
+                payment_days, first_payment, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,true,$14,$15,$16,$16)
             RETURNING *
             "#,
@@ -221,7 +222,7 @@ impl DebtService {
         .bind(&debt_type)
         .bind(monthly_payment)
         .bind(sqlx::types::Json(&payment_days))
-        .bind(start_date)
+        .bind(first_payment)
         .bind(next_payment_date)
         .bind(subscription_id)
         .bind(req.notes)
@@ -260,7 +261,18 @@ impl DebtService {
         id: Uuid,
         req: UpdateDebtRequest,
     ) -> AppResult<DebtResponse> {
-        let existing = Self::get_by_id(pool, user_id, id).await?;
+        // Toggling a debt must not process a due installment before pausing it.
+        if req.is_active.is_none() {
+            Self::process_due(pool, user_id).await?;
+        }
+        let existing =
+            sqlx::query_as::<_, Debt>("SELECT * FROM debts WHERE id = $1 AND user_id = $2")
+                .bind(id)
+                .bind(user_id)
+                .fetch_optional(pool)
+                .await?
+                .map(DebtResponse::from)
+                .ok_or_else(|| AppError::NotFound("Debt not found".to_string()))?;
         let debt_type = req
             .debt_type
             .unwrap_or_else(|| existing.debt_type.clone())
@@ -303,13 +315,21 @@ impl DebtService {
             }
             None => existing.category_id,
         };
-        let start_date = req.start_date.unwrap_or(existing.start_date);
+        let today = Utc::now().date_naive();
+        let first_payment = req.first_payment.unwrap_or(if req.clear_first_payment {
+            today
+        } else {
+            existing.first_payment
+        });
+        let is_active =
+            remaining_amount > Decimal::ZERO && req.is_active.unwrap_or(existing.is_active);
+        let resumed = is_active && !existing.is_active;
         let mut payment_days = req
             .payment_days
             .unwrap_or_else(|| existing.payment_days.clone());
         if debt_type == DEBT_TYPE_AUTOMATIC {
             if payment_days.is_empty() {
-                payment_days.push(start_date.day() as u8);
+                payment_days.push(first_payment.day() as u8);
             }
             payment_days.sort_unstable();
             payment_days.dedup();
@@ -348,7 +368,7 @@ impl DebtService {
             }
             monthly_payment = Some(monthly);
             let schedule_changed =
-                payment_days != existing.payment_days || start_date != existing.start_date;
+                payment_days != existing.payment_days || first_payment != existing.first_payment;
             let schedule_day = if payment_days.first() == Some(&0) {
                 31
             } else {
@@ -356,9 +376,19 @@ impl DebtService {
                     payment_days
                         .first()
                         .copied()
-                        .unwrap_or(start_date.day() as u8),
+                        .unwrap_or(first_payment.day() as u8),
                 )
             };
+            let missed_payment =
+                resumed && existing.next_payment_date.is_none_or(|date| date < today);
+            next_payment_date =
+                if missed_payment || schedule_changed || existing.subscription_id.is_none() {
+                    req.first_payment.filter(|date| *date >= today).or_else(|| {
+                        next_occurrence_on_or_after(first_payment, &recurrence, today, None)
+                    })
+                } else {
+                    existing.next_payment_date
+                };
             if let Some(existing_subscription) = existing.subscription_id {
                 SubscriptionService::update(
                     pool,
@@ -371,23 +401,16 @@ impl DebtService {
                         frequency: Some("monthly".to_string()),
                         schedule_day: Some(schedule_day),
                         recurrence: Some(recurrence.clone()),
-                        start_date: Some(start_date),
+                        payment_anchor: Some(first_payment),
+                        is_active: Some(is_active),
+                        next_billing_date: next_payment_date,
+                        clear_end_date: resumed,
                         account_id: Some(account_id),
                         category_id: Some(category_id),
                         ..Default::default()
                     },
                 )
                 .await?;
-                if schedule_changed {
-                    next_payment_date = next_occurrence_on_or_after(
-                        start_date,
-                        &recurrence,
-                        Utc::now().date_naive(),
-                        None,
-                    );
-                } else {
-                    next_payment_date = existing.next_payment_date;
-                }
             } else {
                 let subscription = SubscriptionService::create(
                     pool,
@@ -400,36 +423,19 @@ impl DebtService {
                         schedule_day: Some(schedule_day),
                         schedule_month: None,
                         recurrence: Some(recurrence.clone()),
-                        is_active: Some(true),
-                        start_date,
+                        is_active: Some(is_active),
+                        payment_anchor: first_payment,
                         end_date: None,
                         account_id,
                         category_id: Some(category_id),
                         notes: Some("Automatic debt payment".to_string()),
                         logo_url: req.logo_url.clone().or_else(|| existing.logo_url.clone()),
-                        first_payment: None,
+                        first_payment: next_payment_date,
                         kind: "subscription".to_string(),
                     },
                 )
                 .await?;
                 subscription_id = Some(subscription.id);
-                next_payment_date =
-                    next_occurrence_on_or_after(start_date, &recurrence, start_date, None);
-            }
-            if remaining_amount <= Decimal::ZERO
-                && let Some(subscription_id) = subscription_id
-            {
-                let _ = SubscriptionService::update(
-                    pool,
-                    user_id,
-                    subscription_id,
-                    UpdateSubscriptionRequest {
-                        is_active: Some(false),
-                        end_date: Some(existing.start_date),
-                        ..Default::default()
-                    },
-                )
-                .await;
             }
         } else if let Some(linked_subscription) = subscription_id {
             let _ = SubscriptionService::delete(pool, user_id, linked_subscription).await;
@@ -447,12 +453,11 @@ impl DebtService {
             }
         };
         let logo_url = req.logo_url.or(existing.logo_url);
-        let is_active = remaining_amount > Decimal::ZERO;
         let debt = sqlx::query_as::<_, Debt>(
             r#"
             UPDATE debts SET name=$1, total_amount=$2, remaining_amount=$3, currency=$4,
                 account_id=$5, category_id=$6, debt_type=$7, monthly_payment=$8,
-                payment_days=$9, start_date=$10, next_payment_date=$11,
+                payment_days=$9, first_payment=$10, next_payment_date=$11,
                 subscription_id=$12, is_active=$13, notes=$14, logo_url=$15, updated_at=NOW()
             WHERE id=$16 AND user_id=$17
             RETURNING *
@@ -467,7 +472,7 @@ impl DebtService {
         .bind(&debt_type)
         .bind(monthly_payment)
         .bind(sqlx::types::Json(&payment_days))
-        .bind(start_date)
+        .bind(first_payment)
         .bind(next_payment_date)
         .bind(subscription_id)
         .bind(is_active)
@@ -541,7 +546,7 @@ impl DebtService {
             "UPDATE debts SET remaining_amount=$1, is_active=$2, updated_at=NOW() WHERE id=$3 AND user_id=$4",
         )
         .bind(remaining)
-        .bind(remaining > Decimal::ZERO)
+        .bind(debt.is_active && remaining > Decimal::ZERO)
         .bind(id)
         .bind(user_id)
         .execute(&mut *tx)
@@ -634,7 +639,7 @@ impl DebtService {
             .execute(&mut *tx)
             .await?;
         sqlx::query(
-            "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = true, updated_at = NOW() WHERE id = $2 AND user_id = $3",
+            "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = (is_active OR remaining_amount = 0), updated_at = NOW() WHERE id = $2 AND user_id = $3",
         )
         .bind(amount)
         .bind(id)
@@ -677,7 +682,7 @@ impl DebtService {
             .execute(&mut *tx)
             .await?;
         sqlx::query(
-            "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = true, updated_at = NOW() WHERE id = $2 AND user_id = $3",
+            "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = (is_active OR remaining_amount = 0), updated_at = NOW() WHERE id = $2 AND user_id = $3",
         )
         .bind(amount)
         .bind(debt_id)
@@ -712,7 +717,7 @@ impl DebtService {
             let mut last_paid = next;
             let mut days = debt.payment_days.0.clone();
             if days.is_empty() {
-                days.push(debt.start_date.day() as u8);
+                days.push(debt.first_payment.day() as u8);
             }
             let recurrence = Recurrence {
                 interval: 1,
@@ -737,7 +742,7 @@ impl DebtService {
                 remaining -= amount;
                 last_paid = next;
                 let Some(following) = next_occurrence_on_or_after(
-                    debt.start_date,
+                    debt.first_payment,
                     &recurrence,
                     next + chrono::Duration::days(1),
                     None,

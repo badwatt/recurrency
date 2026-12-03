@@ -42,7 +42,7 @@ pub fn render_grid_card(
     } else {
         sub.next_billing_date.and_then(|next| {
             crate::utils::recurrence::payment_progress_for_year(
-                sub.start_date,
+                sub.payment_anchor,
                 &sub.recurrence,
                 sub.end_date,
                 next,
@@ -287,7 +287,7 @@ pub fn render_list_card(
     } else {
         sub.next_billing_date.and_then(|next| {
             crate::utils::recurrence::payment_progress_for_year(
-                sub.start_date,
+                sub.payment_anchor,
                 &sub.recurrence,
                 sub.end_date,
                 next,

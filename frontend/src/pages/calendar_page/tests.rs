@@ -1074,7 +1074,7 @@ fn edit_form_init_for_create_sets_defaults() {
     assert!(form.amount.is_empty());
     assert_eq!(form.currency, "EUR");
     assert_eq!(form.frequency, "monthly");
-    assert_eq!(form.start_date, "2024-06-15");
+    assert_eq!(form.payment_anchor, "2024-06-15");
     assert_eq!(form.category_id, "cat-123");
     assert!(form.notes.is_empty());
     assert!(form.logo_url.is_empty());

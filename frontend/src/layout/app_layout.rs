@@ -1,6 +1,5 @@
 #![allow(clippy::suspicious_else_formatting)]
 use crate::components::ai_chat::{AI_CHAT_OPEN, AiChat};
-use crate::components::button::{ButtonSize, ButtonVariant, IconButton};
 use crate::components::privacy_toggle::PrivacyToggle;
 use crate::components::theme_picker::ThemeMenu;
 use crate::components::toast::{TOAST, ToastContainer};
@@ -33,6 +32,7 @@ use crate::state::auth::AUTH;
 use crate::state::create_intent::{CREATE_INTENT, CreateIntent};
 use crate::state::money_search::{MONEY_SEARCH, SEARCH_OPEN};
 use dioxus::prelude::*;
+use dioxus::router::Navigator;
 
 /// Icon enum for nav and theme icons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -249,7 +249,11 @@ pub fn AppLayout() -> Element {
                 var isK = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
                 if (!isSlash && !isK) return;
                 event.preventDefault();
-                field.focus();
+                if (field.getClientRects().length) {
+                    field.focus();
+                } else {
+                    document.getElementById('open-money-search')?.click();
+                }
             });
         })()
         "#;
@@ -257,7 +261,6 @@ pub fn AppLayout() -> Element {
     });
 
     let nav = navigator();
-    let money_search = MONEY_SEARCH();
     let fab_open = use_signal(|| false);
     let mut theme_menu_open = use_signal(|| false);
     let in_settings = matches!(
@@ -290,8 +293,8 @@ pub fn AppLayout() -> Element {
         div { class: if privacy { "privacy-mode flex flex-col min-h-dvh bg-background" } else { "flex flex-col min-h-dvh bg-background" },
 
             // ── Top navigation bar (sticky) ──
-            header { class: "sticky top-0 z-30 w-full border-b border-border/50 bg-background/80 backdrop-blur-xl",
-                div { class: "flex items-center justify-between h-14 px-4 lg:px-6 max-w-7xl mx-auto",
+            header { class: "sticky top-0 z-30 w-full border-b border-border/50 bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl",
+                div { class: if SEARCH_OPEN() { "hidden min-[900px]:flex items-center justify-between h-14 px-4 lg:px-6 max-w-7xl mx-auto" } else { "flex items-center justify-between h-14 px-4 lg:px-6 max-w-7xl mx-auto" },
                     // Left: Logo + nav links
                     div { class: "flex items-center gap-6",
                         a {
@@ -305,7 +308,7 @@ pub fn AppLayout() -> Element {
                             LogoIcon {}
                             span { class: "font-bold text-foreground hidden sm:inline", "Recurrency" }
                         }
-                        nav { class: "hidden md:flex items-center gap-1",
+                        nav { class: "hidden min-[900px]:flex items-center gap-1",
                             TopNavLink {
                                 to: crate::Route::Dashboard {},
                                 label: "Dashboard".to_string(),
@@ -339,7 +342,7 @@ pub fn AppLayout() -> Element {
                         }
                     }
                     // Search: the field sits between the nav and the actions.
-                    div { class: "hidden min-w-0 flex-1 justify-center md:flex",
+                    div { class: "hidden min-w-0 flex-1 justify-center min-[900px]:flex",
                         div { class: "relative w-[248px]",
                             span { class: "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground",
                                 svg {
@@ -361,7 +364,7 @@ pub fn AppLayout() -> Element {
                                 placeholder: "Search",
                                 autocomplete: "off",
                                 spellcheck: "false",
-                                value: money_search.clone(),
+                                value: MONEY_SEARCH(),
                                 class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
                                 oninput: move |event| {
                                     *MONEY_SEARCH.write() = event.value();
@@ -372,25 +375,17 @@ pub fn AppLayout() -> Element {
                             }
                         }
                     }
-                    // On a phone the magnifier unfolds the search bar.
-                    IconButton {
-                        label: "Search".to_string(),
-                        variant: if SEARCH_OPEN() { ButtonVariant::Primary } else { ButtonVariant::Outline },
-                        size: ButtonSize::Icon,
-                        class: "md:hidden".to_string(),
-                        onclick: move |_| {
-                            *SEARCH_OPEN.write() = !SEARCH_OPEN();
-                            if SEARCH_OPEN() {
-                                let _ = dioxus::document::eval(
-                                    "setTimeout(function(){var f=document.getElementById('money-search'); if(f) f.focus();}, 80);",
-                                );
-                            }
-                        },
-                        Search { size: 16 }
-                    }
-
-                    // Right: AI + privacy + theme + profile and settings
+                    // Right: the compact search, followed by the other shell controls.
                     div { class: "flex items-center gap-1",
+                        button {
+                            id: "open-money-search",
+                            r#type: "button",
+                            aria_label: "Search money",
+                            aria_expanded: SEARCH_OPEN(),
+                            class: "inline-flex h-[35px] w-[35px] items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted-foreground transition-colors hover:text-foreground min-[900px]:hidden",
+                            onclick: move |_| open_mobile_search(nav, on_money),
+                            Search { size: 19 }
+                        }
                         AiTopButton {}
                         PrivacyToggle {}
                         ThemeToggleButton { open: theme_menu_open }
@@ -408,36 +403,42 @@ pub fn AppLayout() -> Element {
                         }
                     }
                 }
-            }
-
-            if SEARCH_OPEN() {
-                div {
-                    class: "flex items-center gap-2 border-b border-border/50 bg-background/95 px-3 py-2 md:hidden",
-                    div { class: "relative flex-1",
-                        span { class: "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground",
-                            Search { size: 14 }
+                if SEARCH_OPEN() {
+                    div {
+                        role: "search",
+                        class: "flex h-14 items-center gap-2 bg-background px-4 min-[900px]:hidden",
+                        onkeydown: move |event| {
+                            if event.key() == Key::Escape {
+                                close_mobile_search();
+                            }
+                        },
+                        div { class: "flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-card px-[11px] focus-within:border-primary/50",
+                            span { class: "shrink-0 text-muted-foreground", Search { size: 14 } }
+                            input {
+                                id: "money-search-mobile",
+                                r#type: "text",
+                                aria_label: "Search money",
+                                placeholder: "Search",
+                                autocomplete: "off",
+                                spellcheck: "false",
+                                value: MONEY_SEARCH(),
+                                class: "h-[30px] min-w-0 flex-1 bg-transparent text-[13px] outline-none",
+                                onmounted: move |event| async move {
+                                    if let Err(error) = event.data().set_focus(true).await {
+                                        log::warn!("Could not focus mobile search: {error}");
+                                    }
+                                },
+                                oninput: move |event| *MONEY_SEARCH.write() = event.value(),
+                            }
+                            kbd { class: "rounded border border-border/70 px-[5px] py-px text-[10px] text-muted-foreground", "/" }
                         }
-                        input {
-                            id: "money-search-mobile",
-                            r#type: "text",
-                            aria_label: "Search money",
-                            placeholder: "Search",
-                            value: "{money_search}",
-                            class: "h-10 w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
-                            oninput: move |event| {
-                                *MONEY_SEARCH.write() = event.value();
-                                if !on_money {
-                                    nav.push(crate::Route::Money {});
-                                }
-                            },
+                        button {
+                            r#type: "button",
+                            aria_label: "Close search",
+                            class: "inline-flex h-[34px] w-[34px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
+                            onclick: move |_| close_mobile_search(),
+                            X { size: 18 }
                         }
-                    }
-                    IconButton {
-                        label: "Close search".to_string(),
-                        variant: ButtonVariant::Ghost,
-                        size: ButtonSize::Icon,
-                        onclick: move |_| *SEARCH_OPEN.write() = false,
-                        X { size: 16 }
                     }
                 }
             }
@@ -449,7 +450,7 @@ pub fn AppLayout() -> Element {
 
             // ── Floating bar: the tabs and the create button share a row ──
             nav {
-                class: "lg:hidden fixed bottom-3 left-3 right-3 z-30 transition-all duration-300 data-[hidden=true]:pointer-events-none data-[hidden=true]:translate-y-[140%] data-[hidden=true]:opacity-0",
+                class: "min-[900px]:hidden fixed bottom-3 left-3 right-3 z-30 transition-all duration-300 data-[hidden=true]:pointer-events-none data-[hidden=true]:translate-y-[140%] data-[hidden=true]:opacity-0",
                 "data-mobile-bar": "true",
                 "data-hidden": "false",
                 div { class: "flex items-end gap-2",
@@ -486,31 +487,8 @@ pub fn AppLayout() -> Element {
                         }
                     }
 
-                    // The two shortcuts sit over the button they belong to.
-                    div { class: "relative",
-                        if fab_open() {
-                            div { class: "absolute -top-11 right-0 z-40 flex items-center gap-2",
-                                button {
-                                    r#type: "button",
-                                    aria_label: "Search money",
-                                    class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
-                                    onclick: move |_| {
-                                        nav.push(crate::Route::Money {});
-                                        let _ = dioxus::document::eval(
-                                            "setTimeout(function(){var f=document.getElementById('money-search'); if(f) f.focus();}, 120);",
-                                        );
-                                    },
-                                    {svg_icon(Icon::SearchMini, 18)}
-                                }
-                                button {
-                                    r#type: "button",
-                                    aria_label: "Open AI assistant",
-                                    class: "flex h-10 w-10 items-center justify-center rounded-full border border-border/60 bg-card/95 text-muted-foreground shadow-lg backdrop-blur transition-colors hover:text-foreground",
-                                    onclick: move |_| *AI_CHAT_OPEN.write() = true,
-                                    {svg_icon(Icon::Ai, 18)}
-                                }
-                            }
-                        }
+                    // The create button and its panel: one row, never wider.
+                    div { class: "relative shrink-0",
                         MobileCreateFab { open: fab_open }
                     }
                 }
@@ -531,92 +509,106 @@ pub fn AppLayout() -> Element {
     }
 }
 
+fn open_mobile_search(nav: Navigator, on_money: bool) {
+    if !on_money {
+        nav.push(crate::Route::Money {});
+    }
+    *SEARCH_OPEN.write() = true;
+}
+
+fn close_mobile_search() {
+    *SEARCH_OPEN.write() = false;
+    spawn(async {
+        if let Err(error) = dioxus::document::eval(
+            "await new Promise(requestAnimationFrame); document.getElementById('open-money-search')?.focus();",
+        )
+        .await
+        {
+            log::warn!("Could not restore search button focus: {error}");
+        }
+    });
+}
+
 #[component]
 fn MobileCreateFab(open: Signal<bool>) -> Element {
     let nav = navigator();
+    let on_money = matches!(use_route::<crate::Route>(), crate::Route::Money {});
     let mut open = open;
-    let mut pressed = use_signal(|| false);
-    let mut long_pressed = use_signal(|| false);
     let choose = Callback::new(move |intent: CreateIntent| {
-        *CREATE_INTENT.write() = Some(intent);
         open.set(false);
-        nav.push(crate::Route::Money {});
+        *CREATE_INTENT.write() = Some(intent);
+        if !on_money {
+            nav.push(crate::Route::Money {});
+        }
     });
 
-    let start_press = move |_| {
-        pressed.set(true);
-        long_pressed.set(false);
-        spawn(async move {
-            #[cfg(target_arch = "wasm32")]
-            gloo_timers::future::TimeoutFuture::new(600).await;
-            #[cfg(not(target_arch = "wasm32"))]
-            tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-            if pressed() && is_configured() {
-                long_pressed.set(true);
-                open.set(false);
-                *AI_CHAT_OPEN.write() = true;
-            }
-        });
-    };
-
-    let end_press = move |_| {
-        pressed.set(false);
-        if !long_pressed() {
-            open.toggle();
-        }
-        long_pressed.set(false);
-    };
-
     rsx! {
-        div { class: "md:hidden relative z-40",
+        div { class: "min-[900px]:hidden relative z-40",
             if open() {
                 div {
-                    class: "fixed inset-0 z-20",
-                    onclick: move |event: MouseEvent| {
-                        event.stop_propagation();
-                        open.set(false);
-                    },
+                    class: "fixed inset-0 z-30",
+                    onclick: move |_| open.set(false),
                 }
-            }
-            // The menu floats above the button, so the bar keeps its width.
-            if open() {
+                // One panel over the bar: the actions, and the two shortcuts
+                // closest to the button.
                 div {
-                    class: "absolute bottom-[6.75rem] right-0 z-40 flex w-52 flex-col items-stretch gap-2",
+                    id: "mobile-create-actions",
+                    class: "absolute bottom-16 right-0 z-40 w-[208px] rounded-xl border border-border bg-card p-1.5 shadow-xl",
                     for (label, intent, icon) in [
                         ("Debt", CreateIntent::Debt, Icon::Debts),
+                        ("Budget", CreateIntent::Budget, Icon::Wallet),
                         ("One-off payment", CreateIntent::Transaction, Icon::Transactions),
-                        ("Budget", CreateIntent::Subscription, Icon::Wallet),
                         ("Subscription", CreateIntent::Subscription, Icon::Subscriptions),
                     ] {
                         button {
                             key: "{label}",
                             r#type: "button",
-                            class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
+                            class: "flex h-10 w-full items-center justify-start gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted",
                             onclick: move |_| choose.call(intent),
-                            {svg_icon(icon, 18)}
+                            span { class: "text-muted-foreground", {svg_icon(icon, 16)} }
                             {label}
+                        }
+                    }
+                    div { class: "mt-1 flex items-center justify-end gap-2 border-t border-border/60 pt-1.5",
+                        button {
+                            r#type: "button",
+                            aria_label: "Search money",
+                            title: "Search money",
+                            class: "flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted",
+                            onclick: move |_| {
+                                open.set(false);
+                                open_mobile_search(nav, on_money);
+                            },
+                            {svg_icon(Icon::SearchMini, 17)}
+                        }
+                        button {
+                            r#type: "button",
+                            aria_label: if is_configured() { "Open AI assistant" } else { "Configure AI assistant" },
+                            class: "flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted",
+                            onclick: move |_| {
+                                open.set(false);
+                                if is_configured() {
+                                    *AI_CHAT_OPEN.write() = true;
+                                } else {
+                                    nav.push(crate::Route::SettingsAi {});
+                                }
+                            },
+                            {svg_icon(Icon::Ai, 17)}
                         }
                     }
                 }
             }
             button {
                 r#type: "button",
-                aria_label: if open() { "Close create menu" } else { "Create subscription, one-off payment or debt" },
-                aria_expanded: if open() { "true" } else { "false" },
-                class: "relative z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
-                onpointerdown: start_press,
-                onpointerup: end_press,
-                onpointercancel: move |_| pressed.set(false),
-                onkeydown: move |event| {
-                    if matches!(event.key(), Key::Enter) {
-                        event.prevent_default();
-                        open.toggle();
-                    }
-                },
+                aria_label: "Create item",
+                aria_expanded: open(),
+                aria_controls: open().then_some("mobile-create-actions"),
+                class: "relative z-40 flex h-14 w-14 items-center justify-center rounded-[18px] bg-primary text-primary-foreground shadow-xl active:scale-95 transition-transform",
+                onclick: move |_| open.toggle(),
                 svg {
                     view_box: "0 0 24 24",
-                    width: "26",
-                    height: "26",
+                    width: "24",
+                    height: "24",
                     fill: "none",
                     stroke: "currentColor",
                     stroke_width: "2",
@@ -659,11 +651,7 @@ fn AiFab() -> Element {
     if !is_configured() {
         return rsx! {};
     }
-    let class = if cfg!(all(not(target_arch = "wasm32"), not(target_os = "android"))) {
-        "flex fixed bottom-6 right-6 z-40"
-    } else {
-        "hidden md:flex fixed bottom-6 right-6 z-40"
-    };
+    let class = "hidden fixed bottom-6 right-6 z-40 min-[900px]:flex";
     rsx! {
         div { class,
             button {

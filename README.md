@@ -126,7 +126,9 @@ reports turn the same data into trends and category breakdowns.
   including “last day of the month”.
 - **One-time expenses** — transactions that share the same accounts, categories
   and reports as subscriptions.
-- **Debts** — manual balances or automatic month-by-month payments.
+- **Debts** — manual balances or automatic month-by-month payments. Set a first
+  payment and pause or reactivate debts individually or from Money’s bulk actions.
+  Automatic payments skipped while paused aren’t collected on reactivation.
 - **Calendar** — every charge and transaction, with a day popup and filters.
 - **Reports** — spending trends, category breakdown and CSV/PDF export.
 - **Multi-currency** — all active ISO 4217 currencies with daily exchange rates.

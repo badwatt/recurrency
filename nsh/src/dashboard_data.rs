@@ -107,7 +107,7 @@ pub fn build_account_budgets(
         .filter(|subscription| subscription.is_active)
     {
         let occurrences = occurrences_in_month(
-            subscription.start_date,
+            subscription.payment_anchor,
             &subscription.recurrence,
             subscription.end_date,
             today.year(),
@@ -224,7 +224,7 @@ pub fn build_category_budgets(
         .filter(|subscription| subscription.is_active)
     {
         let occurrences = occurrences_in_month(
-            subscription.start_date,
+            subscription.payment_anchor,
             &subscription.recurrence,
             subscription.end_date,
             today.year(),
@@ -414,7 +414,7 @@ mod tests {
                 weekdays: Vec::new(),
                 dates: Vec::<AnnualDate>::new(),
             },
-            start_date: date(2026, 1, 1),
+            payment_anchor: date(2026, 1, 1),
             next_billing_date: Some(next),
             end_date: None,
             is_active: true,

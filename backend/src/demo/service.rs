@@ -156,7 +156,7 @@ impl DemoService {
             (this_year, this_month + 1)
         };
 
-        // subs: (name, amount, start_date_months_ago, billing_day)
+        // subs: (name, amount, payment_anchor_months_ago, billing_day)
         let subs = [
             ("Netflix", "15.99", 3, 15),       // started 3 months ago on the 15th
             ("Spotify", "9.99", 1, 1),         // started 1 month ago on the 1st
@@ -166,11 +166,11 @@ impl DemoService {
         ];
 
         for (name, amount, months_ago, day) in subs {
-            let start_date = calc_start_date(this_month, this_year, months_ago, day);
+            let payment_anchor = calc_payment_anchor(this_month, this_year, months_ago, day);
             let next_date = calc_next_date(this_month, this_year, today_day, day);
 
             sqlx::query(
-                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, start_date, next_billing_date, is_active)
+                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, payment_anchor, next_billing_date, is_active)
                  VALUES ($1, $2, $3, $4, $5, $6, 'EUR', 'monthly', $7, $8, true)"
             )
                 .bind(Uuid::new_v4())
@@ -179,7 +179,7 @@ impl DemoService {
                 .bind(default_category_id)
                 .bind(name)
                 .bind(Decimal::from_str_exact(amount).unwrap_or(Decimal::ZERO))
-                .bind(start_date)
+                .bind(payment_anchor)
                 .bind(next_date)
                 .execute(pool)
                 .await
@@ -215,8 +215,8 @@ impl DemoService {
     }
 }
 
-/// Calculate the start date given current month/year and months ago.
-pub(crate) fn calc_start_date(
+/// Calculate the first payment given current month/year and months ago.
+pub(crate) fn calc_payment_anchor(
     month: u32,
     year: i32,
     months_ago: u32,
@@ -274,36 +274,36 @@ mod tests {
     }
 
     #[test]
-    fn calc_start_date_same_month() {
-        let date = calc_start_date(6, 2024, 0, 15);
+    fn calc_payment_anchor_same_month() {
+        let date = calc_payment_anchor(6, 2024, 0, 15);
         assert_eq!(date.month(), 6);
         assert_eq!(date.year(), 2024);
     }
 
     #[test]
-    fn calc_start_date_one_month_ago() {
-        let date = calc_start_date(6, 2024, 1, 15);
+    fn calc_payment_anchor_one_month_ago() {
+        let date = calc_payment_anchor(6, 2024, 1, 15);
         assert_eq!(date.month(), 5);
         assert_eq!(date.year(), 2024);
     }
 
     #[test]
-    fn calc_start_date_december_to_november() {
-        let date = calc_start_date(12, 2024, 1, 15);
+    fn calc_payment_anchor_december_to_november() {
+        let date = calc_payment_anchor(12, 2024, 1, 15);
         assert_eq!(date.month(), 11);
         assert_eq!(date.year(), 2024);
     }
 
     #[test]
-    fn calc_start_date_january_to_december() {
-        let date = calc_start_date(1, 2024, 1, 15);
+    fn calc_payment_anchor_january_to_december() {
+        let date = calc_payment_anchor(1, 2024, 1, 15);
         assert_eq!(date.month(), 12);
         assert_eq!(date.year(), 2023);
     }
 
     #[test]
-    fn calc_start_date_day_31_to_month_30() {
-        let date = calc_start_date(5, 2024, 1, 31);
+    fn calc_payment_anchor_day_31_to_month_30() {
+        let date = calc_payment_anchor(5, 2024, 1, 31);
         assert_eq!(date.month(), 4);
         assert_eq!(date.day(), 30);
     }
@@ -342,55 +342,55 @@ mod tests {
         assert_eq!(date.day(), 31);
     }
 
-    // ── Additional calc_start_date edge cases ──
+    // ── Additional calc_payment_anchor edge cases ──
 
     #[test]
-    fn calc_start_date_january_to_december_year_boundary() {
-        let date = calc_start_date(1, 2024, 1, 15);
+    fn calc_payment_anchor_january_to_december_year_boundary() {
+        let date = calc_payment_anchor(1, 2024, 1, 15);
         assert_eq!(date.month(), 12);
         assert_eq!(date.year(), 2023);
     }
 
     #[test]
-    fn calc_start_date_12_months_ago() {
-        let date = calc_start_date(6, 2024, 12, 15);
+    fn calc_payment_anchor_12_months_ago() {
+        let date = calc_payment_anchor(6, 2024, 12, 15);
         assert_eq!(date.month(), 6);
         assert_eq!(date.year(), 2023);
     }
 
     #[test]
-    fn calc_start_date_6_months_ago() {
-        let date = calc_start_date(8, 2024, 6, 10);
+    fn calc_payment_anchor_6_months_ago() {
+        let date = calc_payment_anchor(8, 2024, 6, 10);
         assert_eq!(date.month(), 2);
         assert_eq!(date.year(), 2024);
     }
 
     #[test]
-    fn calc_start_date_march_to_feb_non_leap() {
+    fn calc_payment_anchor_march_to_feb_non_leap() {
         // Mar 31, 1 month ago -> Feb 28 2023 (clamped from 31 to 28 for Feb non-leap)
-        let date = calc_start_date(3, 2023, 1, 31);
+        let date = calc_payment_anchor(3, 2023, 1, 31);
         assert_eq!(date.month(), 2);
         assert_eq!(date.year(), 2023);
         assert_eq!(date.day(), 28);
     }
 
     #[test]
-    fn calc_start_date_day_clamp_april() {
-        let date = calc_start_date(4, 2024, 1, 30);
+    fn calc_payment_anchor_day_clamp_april() {
+        let date = calc_payment_anchor(4, 2024, 1, 30);
         assert_eq!(date.month(), 3);
         assert_eq!(date.day(), 30);
     }
 
     #[test]
-    fn calc_start_date_multiple_years_ago() {
-        let date = calc_start_date(6, 2025, 24, 15);
+    fn calc_payment_anchor_multiple_years_ago() {
+        let date = calc_payment_anchor(6, 2025, 24, 15);
         assert_eq!(date.month(), 6);
         assert_eq!(date.year(), 2023);
     }
 
     #[test]
-    fn calc_start_date_day_clamp_feb_leap() {
-        let date = calc_start_date(2, 2024, 1, 29);
+    fn calc_payment_anchor_day_clamp_feb_leap() {
+        let date = calc_payment_anchor(2, 2024, 1, 29);
         assert_eq!(date.month(), 1);
         assert_eq!(date.day(), 29);
     }
@@ -466,54 +466,54 @@ mod tests {
         assert_eq!(days_in_month(2024, 12), 31);
     }
 
-    // ── calc_start_date additional edge cases ──
+    // ── calc_payment_anchor additional edge cases ──
 
     #[test]
-    fn calc_start_date_day_1() {
-        let date = calc_start_date(6, 2024, 1, 1);
+    fn calc_payment_anchor_day_1() {
+        let date = calc_payment_anchor(6, 2024, 1, 1);
         assert_eq!(date.month(), 5);
         assert_eq!(date.day(), 1);
     }
 
     #[test]
-    fn calc_start_date_february_to_january_leap_year() {
-        let date = calc_start_date(2, 2024, 1, 29);
+    fn calc_payment_anchor_february_to_january_leap_year() {
+        let date = calc_payment_anchor(2, 2024, 1, 29);
         assert_eq!(date.month(), 1);
         assert_eq!(date.day(), 29);
     }
 
     #[test]
-    fn calc_start_date_december_31_to_november() {
-        let date = calc_start_date(12, 2023, 1, 31);
+    fn calc_payment_anchor_december_31_to_november() {
+        let date = calc_payment_anchor(12, 2023, 1, 31);
         assert_eq!(date.month(), 11);
         assert_eq!(date.day(), 30);
     }
 
     #[test]
-    fn calc_start_date_october_31_to_september() {
-        let date = calc_start_date(10, 2024, 1, 31);
+    fn calc_payment_anchor_october_31_to_september() {
+        let date = calc_payment_anchor(10, 2024, 1, 31);
         assert_eq!(date.month(), 9);
         assert_eq!(date.day(), 30);
     }
 
     #[test]
-    fn calc_start_date_mid_year() {
-        let date = calc_start_date(6, 2024, 3, 15);
+    fn calc_payment_anchor_mid_year() {
+        let date = calc_payment_anchor(6, 2024, 3, 15);
         assert_eq!(date.month(), 3);
         assert_eq!(date.year(), 2024);
     }
 
     #[test]
-    fn calc_start_date_2_years_ago() {
-        let date = calc_start_date(6, 2024, 24, 20);
+    fn calc_payment_anchor_2_years_ago() {
+        let date = calc_payment_anchor(6, 2024, 24, 20);
         assert_eq!(date.month(), 6);
         assert_eq!(date.year(), 2022);
     }
 
     #[test]
-    fn calc_start_date_leap_year_february() {
+    fn calc_payment_anchor_leap_year_february() {
         // March 1 -> Feb 29 in leap year (day 29 is valid in Feb 2024)
-        let date = calc_start_date(3, 2024, 1, 29);
+        let date = calc_payment_anchor(3, 2024, 1, 29);
         assert_eq!(date.month(), 2);
         assert_eq!(date.day(), 29);
     }

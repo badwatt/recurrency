@@ -284,7 +284,7 @@ impl SqlxAiService {
                 json!(if annual { "yearly" } else { "monthly" }),
             );
         }
-        data.entry("start_date")
+        data.entry("payment_anchor")
             .or_insert_with(|| json!(Utc::now().date_naive().to_string()));
         let request: CreateSubscriptionRequest = serde_json::from_value(Value::Object(data))
             .map_err(|error| AppError::BadRequest(format!("Invalid subscription: {error}")))?;

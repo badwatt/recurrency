@@ -93,7 +93,7 @@ async fn create_subscription(
         schedule_month: None,
         recurrence: None,
         is_active: None,
-        start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+        payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
         end_date: None,
         account_id: Uuid::nil(),
         category_id: None,
@@ -113,7 +113,7 @@ async fn create_subscription_with_date(
     name: &str,
     amount: Decimal,
     frequency: &str,
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
 ) -> backend::subscriptions::models::Subscription {
     let req = CreateSubscriptionRequest {
         name: name.to_string(),
@@ -124,7 +124,7 @@ async fn create_subscription_with_date(
         schedule_month: None,
         recurrence: None,
         is_active: None,
-        start_date,
+        payment_anchor,
         end_date: None,
         account_id: Uuid::nil(),
         category_id: None,
@@ -346,7 +346,7 @@ async fn cross_tenant_subscription_account_category_rejected(pool: PgPool) {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             account_id: account_b.id,
             category_id: Some(category_b.id),
@@ -608,7 +608,7 @@ async fn subscription_update_name(pool: PgPool) {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: None,
+        payment_anchor: None,
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -641,7 +641,7 @@ async fn subscription_update_deactivate(pool: PgPool) {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: None,
+        payment_anchor: None,
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -717,7 +717,7 @@ async fn subscription_get_upcoming_excludes_inactive(pool: PgPool) {
         schedule_day: None,
         schedule_month: None,
         recurrence: None,
-        start_date: None,
+        payment_anchor: None,
         end_date: None,
         clear_end_date: false,
         next_billing_date: None,
@@ -755,7 +755,7 @@ async fn subscription_schedule_and_end_date(pool: PgPool) {
         schedule_month: None,
         recurrence: None,
         is_active: None,
-        start_date: start,
+        payment_anchor: start,
         end_date: Some(end),
         account_id: Uuid::nil(),
         category_id: None,
@@ -852,7 +852,7 @@ async fn subscription_update_start_recalculates_next_billing(pool: PgPool) {
         schedule_month: None,
         recurrence: None,
         is_active: None,
-        start_date: NaiveDate::from_ymd_opt(2099, 1, 1).unwrap(),
+        payment_anchor: NaiveDate::from_ymd_opt(2099, 1, 1).unwrap(),
         end_date: None,
         account_id: Uuid::nil(),
         category_id: None,
@@ -869,7 +869,7 @@ async fn subscription_update_start_recalculates_next_billing(pool: PgPool) {
         user_id,
         sub.id,
         UpdateSubscriptionRequest {
-            start_date: Some(NaiveDate::from_ymd_opt(2099, 2, 1).unwrap()),
+            payment_anchor: Some(NaiveDate::from_ymd_opt(2099, 2, 1).unwrap()),
             ..Default::default()
         },
     )
@@ -928,7 +928,7 @@ async fn subscription_calendar_keeps_completed_dates(pool: PgPool) {
 #[sqlx::test]
 async fn subscription_get_calendar_returns_for_next_month(pool: PgPool) {
     let (user_id, _) = create_test_user(&pool).await;
-    // Create subscription with start_date = 1st of next month
+    // Create subscription with payment_anchor = 1st of next month
     let now = chrono::Utc::now().date_naive();
     let next_month = if now.month() == 12 {
         chrono::NaiveDate::from_ymd_opt(now.year() + 1, 1, 1)
@@ -1124,7 +1124,7 @@ async fn account_delete_reassigns_subscriptions_to_default(pool: PgPool) {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             account_id: extra.id,
             category_id: None,
@@ -1148,6 +1148,56 @@ async fn account_delete_reassigns_subscriptions_to_default(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn reactivate_automatic_debt_skips_installments_due_while_paused(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let first_payment = NaiveDate::from_ymd_opt(2024, 1, 15).expect("fixed first payment");
+    let debt = DebtService::create(
+        &pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Loan".into(),
+            total_amount: Decimal::from(100),
+            currency: "EUR".into(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            debt_type: "automatic".into(),
+            monthly_payment: Some(Decimal::from(10)),
+            payment_days: vec![15],
+            recurrence: None,
+            first_payment: Some(first_payment),
+            notes: None,
+            logo_url: None,
+        },
+    )
+    .await
+    .expect("automatic debt fixture");
+    let change_status = |active| backend::debts::models::UpdateDebtRequest {
+        is_active: Some(active),
+        ..Default::default()
+    };
+    let paused = DebtService::update(&pool, user_id, debt.id, change_status(false))
+        .await
+        .expect("pause an overdue debt without collecting a payment");
+    let linked = debt.subscription_id.expect("linked subscription");
+    let subscription = SubscriptionService::get_by_id(&pool, user_id, linked)
+        .await
+        .expect("linked subscription while paused");
+    assert!(!paused.is_active && !subscription.is_active);
+
+    DebtService::get_all(&pool, user_id)
+        .await
+        .expect("list paused debts");
+    let resumed = DebtService::update(&pool, user_id, debt.id, change_status(true))
+        .await
+        .expect("reactivate the debt");
+    assert_eq!(
+        (resumed.is_active, resumed.remaining_amount),
+        (true, debt.total_amount)
+    );
+    assert!(resumed.next_payment_date >= Some(Utc::now().date_naive()));
+}
+
+#[sqlx::test]
 async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
     let (user_id, _) = create_test_user(&pool).await;
     let manual = DebtService::create(
@@ -1162,7 +1212,6 @@ async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
             debt_type: "manual".into(),
             monthly_payment: None,
             payment_days: Vec::new(),
-            start_date: None,
             notes: None,
             logo_url: None,
 
@@ -1199,11 +1248,10 @@ async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
             debt_type: "automatic".into(),
             monthly_payment: Some(Decimal::from(100)),
             payment_days: vec![1],
-            start_date: Some(NaiveDate::from_ymd_opt(2020, 1, 1).unwrap()),
             notes: None,
             logo_url: None,
 
-            first_payment: None,
+            first_payment: Some(NaiveDate::from_ymd_opt(2020, 1, 1).unwrap()),
             recurrence: None,
         },
     )
@@ -1237,7 +1285,6 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
             debt_type: "manual".into(),
             monthly_payment: None,
             payment_days: Vec::new(),
-            start_date: None,
             notes: None,
             logo_url: None,
 
@@ -1301,7 +1348,6 @@ async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
             debt_type: "manual".into(),
             monthly_payment: None,
             payment_days: Vec::new(),
-            start_date: None,
             notes: None,
             logo_url: None,
 
@@ -1888,7 +1934,7 @@ async fn ai_chat_executes_a_subscription_action(pool: PgPool) {
             "data": {
                 "name": "AI subscription",
                 "amount": "9.99",
-                "start_date": "2026-01-01",
+                "payment_anchor": "2026-01-01",
                 "logo_url": "https://example.test/logo.png",
                 "recurrence": {
                     "interval": 1,
@@ -2000,11 +2046,10 @@ async fn debt_handlers_cover_the_full_api(pool: PgPool) {
         debt_type: "manual".to_string(),
         monthly_payment: None,
         payment_days: Vec::new(),
-        start_date: Some(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
         notes: None,
         logo_url: None,
 
-        first_payment: None,
+        first_payment: Some(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
         recurrence: None,
     };
     let (status, Json(created)) = handlers::create(
@@ -2642,7 +2687,6 @@ async fn debt_service_rejects_invalid_requests_and_missing_records(pool: PgPool)
         debt_type: DEBT_TYPE_MANUAL.into(),
         monthly_payment: None,
         payment_days: Vec::new(),
-        start_date: None,
         notes: None,
         logo_url: None,
 
@@ -2978,7 +3022,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
             schedule_month: None,
             recurrence: None,
             is_active: Some(true),
-            start_date: today,
+            payment_anchor: today,
             end_date: None,
             account_id: Uuid::nil(),
             category_id: None,
@@ -3024,7 +3068,7 @@ async fn subscription_handlers_cover_crud_upcoming_and_calendar(pool: PgPool) {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             next_billing_date: None,
@@ -3444,7 +3488,7 @@ async fn subscription_service_rejects_invalid_or_missing_records(pool: PgPool) {
         schedule_month: None,
         recurrence: None,
         is_active: None,
-        start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+        payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         end_date: None,
         account_id: Uuid::nil(),
         category_id: None,

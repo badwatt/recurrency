@@ -66,7 +66,8 @@ pub struct Subscription {
     pub recurrence: Recurrence,
     #[serde(default = "default_kind")]
     pub kind: String,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: NaiveDate,
     pub next_billing_date: Option<NaiveDate>,
     pub end_date: Option<NaiveDate>,
     pub is_active: bool,
@@ -136,7 +137,8 @@ pub struct Debt {
     pub payment_days: Vec<u8>,
     #[serde(default)]
     pub recurrence: Recurrence,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub first_payment: NaiveDate,
     pub next_payment_date: Option<NaiveDate>,
     pub subscription_id: Option<Uuid>,
     pub is_active: bool,

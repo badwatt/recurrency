@@ -58,7 +58,8 @@ pub struct Subscription {
     pub recurrence: Json<Recurrence>,
     #[serde(default = "subscription_kind")]
     pub kind: String,
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: NaiveDate,
     pub end_date: Option<NaiveDate>,
     pub next_billing_date: Option<NaiveDate>,
     pub is_active: bool,
@@ -85,7 +86,8 @@ pub struct CreateSubscriptionRequest {
     #[serde(default)]
     pub is_active: Option<bool>,
     #[serde(default = "today_date")]
-    pub start_date: NaiveDate,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: NaiveDate,
     #[serde(default = "subscription_kind")]
     pub kind: String,
     #[serde(default)]
@@ -109,7 +111,8 @@ pub struct UpdateSubscriptionRequest {
     pub schedule_month: Option<i16>,
     #[serde(default)]
     pub recurrence: Option<Recurrence>,
-    pub start_date: Option<NaiveDate>,
+    #[serde(alias = "start_date")]
+    pub payment_anchor: Option<NaiveDate>,
     pub kind: Option<String>,
     #[serde(default)]
     pub first_payment: Option<NaiveDate>,
@@ -143,7 +146,7 @@ pub struct SubscriptionResponse {
     pub schedule_month: Option<i16>,
     pub recurrence: Recurrence,
     pub kind: String,
-    pub start_date: NaiveDate,
+    pub payment_anchor: NaiveDate,
     pub end_date: Option<NaiveDate>,
     pub next_billing_date: Option<NaiveDate>,
     pub is_active: bool,
@@ -168,7 +171,7 @@ impl From<Subscription> for SubscriptionResponse {
             schedule_month: s.schedule_month,
             recurrence: s.recurrence.0,
             kind: s.kind,
-            start_date: s.start_date,
+            payment_anchor: s.payment_anchor,
             end_date: s.end_date,
             next_billing_date: s.next_billing_date,
             is_active: s.is_active,
@@ -180,7 +183,7 @@ impl From<Subscription> for SubscriptionResponse {
     }
 }
 
-/// When a client omits the start date, the recurrence anchors on today.
+/// When a client omits the first payment, the recurrence anchors on today.
 fn today_date() -> NaiveDate {
     Utc::now().date_naive()
 }
@@ -195,12 +198,12 @@ mod tests {
     use validator::Validate;
 
     #[test]
-    fn create_request_without_start_date_defaults_to_today() {
+    fn create_request_without_payment_anchor_defaults_to_today() {
         let req: CreateSubscriptionRequest = serde_json::from_str(
             r#"{"name":"Started today","amount":"10.00","currency":"EUR","frequency":"monthly"}"#,
         )
         .unwrap();
-        assert_eq!(req.start_date, Utc::now().date_naive());
+        assert_eq!(req.payment_anchor, Utc::now().date_naive());
     }
 
     #[test]
@@ -225,7 +228,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             category_id: None,
             notes: None,
@@ -248,7 +251,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             account_id: Uuid::new_v4(),
             category_id: None,
@@ -273,7 +276,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             category_id: None,
             notes: None,
@@ -296,7 +299,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             next_billing_date: None,
@@ -325,7 +328,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2025, 6, 1).unwrap()),
@@ -362,7 +365,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: sqlx::types::Json(crate::subscriptions::models::Recurrence::default()),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2024, 2, 1).unwrap()),
             is_active: true,
@@ -394,7 +397,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             is_active: true,
@@ -425,7 +428,7 @@ mod tests {
                 schedule_month: None,
                 recurrence: None,
                 is_active: None,
-                start_date: NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
+                payment_anchor: NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
                 end_date: None,
                 category_id: None,
                 notes: None,
@@ -452,7 +455,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             is_active: true,
@@ -482,7 +485,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
             is_active: false,
@@ -509,7 +512,7 @@ mod tests {
             schedule_month: None,
             recurrence: None,
             is_active: None,
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
             end_date: None,
             account_id: Uuid::new_v4(),
             category_id: Some(cat_id),
@@ -534,7 +537,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: None,
-            start_date: None,
+            payment_anchor: None,
             end_date: None,
             clear_end_date: false,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2025, 1, 1).unwrap()),
@@ -566,7 +569,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2024, 6, 20).unwrap()),
             is_active: true,
@@ -594,7 +597,7 @@ mod tests {
             schedule_day: None,
             schedule_month: None,
             recurrence: Recurrence::default(),
-            start_date: NaiveDate::from_ymd_opt(2024, 6, 1).unwrap(),
+            payment_anchor: NaiveDate::from_ymd_opt(2024, 6, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
             is_active: true,

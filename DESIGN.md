@@ -592,8 +592,17 @@ new instruction here.
   avatar**, in that order, right of the navigation.
 - **Money's search lives in the top bar**, halfway between the navigation and
   the assistant: a 248 × 34 pill with a magnifier, the placeholder `Search` and a
-  quiet `/` hint. `/` or Ctrl+K focuses it from any screen; typing about money
-  navigates to Money. It is hidden on compact.
+  quiet `/` hint. On compact (below 900 px), the search trigger is a bare 19 px
+  magnifier on a transparent 35 × 35 px button with a 6 px radius, immediately
+  before the assistant, privacy, theme, and avatar controls. It and the FAB
+  shortcut open Money and replace the top row with the search bar below the safe
+  area: background token, 1 px bottom border, 56 px row, 16 px gutters, and an
+  8 px gap. The 34 px field grows and keeps the card fill, 14 px magnifier,
+  13 px text and `/` hint; the 34 px close button has an 18 px X. Focus moves
+  to the field on open and back to the top magnifier on X or Escape. `/` and
+  Ctrl+K can also open it. Previously the compact trigger used an outlined
+  button and could target the hidden desktop field; the bare control and focused
+  top row match NSH.
 - **Android back**: the keyboard first, then whatever overlay is open, then
   Settings returns to the screen it was opened from, otherwise the first press
   asks for a second one within 3 s (*Press back again to exit*).
@@ -632,6 +641,13 @@ new instruction here.
   the way out on the first line; five tiles the thumb reaches — Account,
   Category, Inactive, Active and a destructive Delete — on the second. Its
   contents start on the same gutters as the chips above and the icons beside.
+- **Pause and reactivate** apply to subscriptions, budgets, and unpaid debts,
+  not to one-off payments or paid-off debts. Successful status changes clear
+  those items from the selection. Pausing an automatic debt also pauses its
+  linked subscription; resuming schedules the next installment without catching
+  up on dates skipped while paused.
+- **Debt date fields say `First payment`** for both manual and automatic debts;
+  the earlier split label made the same date look like two different fields.
 - **Bulk account and category changes open the sort menu's bottom sheet on a
   phone** — dimmed page, 18 px title with an X, 48 px rows with a chevron, a
   Close at the bottom — and the same rows inside a dialog on a wide screen.

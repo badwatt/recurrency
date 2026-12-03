@@ -109,17 +109,17 @@ impl SubscriptionService {
         let recurrence = req.recurrence.clone().unwrap_or_else(|| {
             recurrence_from_legacy(
                 &req.frequency,
-                req.start_date,
+                req.payment_anchor,
                 req.schedule_day,
                 req.schedule_month,
             )
         });
         validate_recurrence(&recurrence)?;
-        validate_end_date(req.start_date, req.end_date)?;
+        validate_end_date(req.payment_anchor, req.end_date)?;
         let (frequency, schedule_day, schedule_month) = legacy_from_recurrence(&recurrence);
         let next_billing_date = first_billing_date(
             req.first_payment,
-            req.start_date,
+            req.payment_anchor,
             &recurrence,
             Utc::now().date_naive(),
             req.end_date,
@@ -151,9 +151,9 @@ impl SubscriptionService {
 
         let subscription = sqlx::query_as::<_, Subscription>(
             r#"
-            INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at)
+            INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $19)
-            RETURNING id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at
+            RETURNING id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at
             "#,
         )
         .bind(Uuid::new_v4())
@@ -167,7 +167,7 @@ impl SubscriptionService {
         .bind(schedule_day)
         .bind(schedule_month)
         .bind(Json(recurrence.clone()))
-        .bind(req.start_date)
+        .bind(req.payment_anchor)
         .bind(req.end_date)
         .bind(next_billing_date)
         .bind(is_active)
@@ -196,7 +196,7 @@ impl SubscriptionService {
             return Ok(());
         }
         let next = next_occurrence_on_or_after(
-            subscription.start_date,
+            subscription.payment_anchor,
             &subscription.recurrence.0,
             today,
             subscription.end_date,
@@ -232,7 +232,7 @@ impl SubscriptionService {
                 continue;
             }
             let next = next_occurrence_on_or_after(
-                subscription.start_date,
+                subscription.payment_anchor,
                 &subscription.recurrence.0,
                 today,
                 subscription.end_date,
@@ -268,7 +268,7 @@ impl SubscriptionService {
 
     pub async fn get_all(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<Subscription>> {
         let mut subscriptions = sqlx::query_as::<_, Subscription>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at DESC"
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at DESC"
         )
         .bind(user_id)
         .fetch_all(pool)
@@ -279,7 +279,7 @@ impl SubscriptionService {
 
     pub async fn get_by_id(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<Subscription> {
         let mut subscription = sqlx::query_as::<_, Subscription>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE id = $1 AND user_id = $2"
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE id = $1 AND user_id = $2"
         )
         .bind(id)
         .bind(user_id)
@@ -309,14 +309,14 @@ impl SubscriptionService {
         let name = req.name.unwrap_or(existing.name);
         let amount = req.amount.unwrap_or(existing.amount);
         let currency = req.currency.unwrap_or(existing.currency);
-        let start_date = req.start_date.unwrap_or(existing.start_date);
+        let payment_anchor = req.payment_anchor.unwrap_or(existing.payment_anchor);
         let kind = req.kind.unwrap_or_else(|| existing.kind.clone());
         let end_date = if req.clear_end_date {
             None
         } else {
             req.end_date.or(existing.end_date)
         };
-        validate_end_date(start_date, end_date)?;
+        validate_end_date(payment_anchor, end_date)?;
         let recurrence = req
             .recurrence
             .clone()
@@ -324,10 +324,10 @@ impl SubscriptionService {
         validate_recurrence(&recurrence)?;
         let (frequency, schedule_day, schedule_month) = legacy_from_recurrence(&recurrence);
         let schedule_changed = recurrence != existing.recurrence.0
-            || start_date != existing.start_date
+            || payment_anchor != existing.payment_anchor
             || end_date != existing.end_date;
 
-        let first_payment = first_payment_change(req.first_payment, existing.start_date);
+        let first_payment = first_payment_change(req.first_payment, existing.payment_anchor);
         let next_billing_date = if let Some(first) = first_payment {
             if end_date.is_some_and(|end| first > end) {
                 None
@@ -335,7 +335,12 @@ impl SubscriptionService {
                 Some(first)
             }
         } else if req.clear_first_payment {
-            next_occurrence_on_or_after(start_date, &recurrence, Utc::now().date_naive(), end_date)
+            next_occurrence_on_or_after(
+                payment_anchor,
+                &recurrence,
+                Utc::now().date_naive(),
+                end_date,
+            )
         } else if let Some(next) = req.next_billing_date {
             if end_date.is_some_and(|end| next > end) {
                 None
@@ -343,7 +348,12 @@ impl SubscriptionService {
                 Some(next)
             }
         } else if schedule_changed {
-            next_occurrence_on_or_after(start_date, &recurrence, Utc::now().date_naive(), end_date)
+            next_occurrence_on_or_after(
+                payment_anchor,
+                &recurrence,
+                Utc::now().date_naive(),
+                end_date,
+            )
         } else {
             existing.next_billing_date
         };
@@ -367,11 +377,11 @@ impl SubscriptionService {
             UPDATE subscriptions
             SET name = $1, amount = $2, currency = $3, frequency = $4,
                 schedule_day = $5, schedule_month = $6, recurrence = $7,
-                start_date = $8, end_date = $9, next_billing_date = $10,
+                payment_anchor = $8, end_date = $9, next_billing_date = $10,
                 account_id = $11, category_id = $12, is_active = $13,
                 notes = $14, logo_url = $15, kind = $16, updated_at = $17
             WHERE id = $18 AND user_id = $19
-            RETURNING id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at
+            RETURNING id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at
             "#,
         )
         .bind(&name)
@@ -381,7 +391,7 @@ impl SubscriptionService {
         .bind(schedule_day)
         .bind(schedule_month)
         .bind(Json(recurrence))
-        .bind(start_date)
+        .bind(payment_anchor)
         .bind(end_date)
         .bind(next_billing_date)
         .bind(account_id)
@@ -443,7 +453,7 @@ impl SubscriptionService {
     ) -> AppResult<Vec<CalendarItem>> {
         // Get all active subscriptions
         let subscriptions = sqlx::query_as::<_, Subscription>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, start_date, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE user_id = $1 AND is_active = true"
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE user_id = $1 AND is_active = true"
         )
         .bind(user_id)
         .fetch_all(pool)
@@ -465,7 +475,7 @@ impl SubscriptionService {
             // charges, and use the optional per-date annual amount.
             let _ = (month_start, month_end);
             for (billing_date, amount) in occurrences_in_month(
-                sub.start_date,
+                sub.payment_anchor,
                 &sub.recurrence.0,
                 sub.end_date,
                 year,
@@ -532,7 +542,7 @@ pub(crate) fn generate_billing_dates(
 
 #[cfg(test)]
 fn normalize_schedule(
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
     frequency: &str,
     day: Option<i16>,
     month: Option<i16>,
@@ -540,22 +550,22 @@ fn normalize_schedule(
     match frequency {
         "daily" => Ok((None, None)),
         "weekly" => {
-            let day = day.unwrap_or(start_date.weekday().number_from_monday() as i16);
+            let day = day.unwrap_or(payment_anchor.weekday().number_from_monday() as i16);
             if !(1..=7).contains(&day) {
                 return Err(AppError::BadRequest("Weekday must be 1-7".to_string()));
             }
             Ok((Some(day), None))
         }
         "monthly" | "quarterly" => {
-            let day = day.unwrap_or(start_date.day() as i16);
+            let day = day.unwrap_or(payment_anchor.day() as i16);
             if !(1..=31).contains(&day) {
                 return Err(AppError::BadRequest("Day must be 1-31".to_string()));
             }
             Ok((Some(day), None))
         }
         "yearly" => {
-            let day = day.unwrap_or(start_date.day() as i16);
-            let month = month.unwrap_or(start_date.month() as i16);
+            let day = day.unwrap_or(payment_anchor.day() as i16);
+            let month = month.unwrap_or(payment_anchor.month() as i16);
             if !(1..=31).contains(&day) || !(1..=12).contains(&month) {
                 return Err(AppError::BadRequest(
                     "Yearly schedule needs a valid month and day".to_string(),
@@ -567,10 +577,10 @@ fn normalize_schedule(
     }
 }
 
-fn validate_end_date(start_date: NaiveDate, end_date: Option<NaiveDate>) -> AppResult<()> {
-    if end_date.is_some_and(|end| end < start_date) {
+fn validate_end_date(payment_anchor: NaiveDate, end_date: Option<NaiveDate>) -> AppResult<()> {
+    if end_date.is_some_and(|end| end < payment_anchor) {
         return Err(AppError::BadRequest(
-            "End date must be on or after the start date".to_string(),
+            "End date must be on or after the first payment".to_string(),
         ));
     }
     Ok(())
@@ -592,38 +602,39 @@ fn add_months_with_day(date: NaiveDate, months: i32, day: i16) -> NaiveDate {
 
 #[cfg(test)]
 fn first_scheduled_on_or_after(
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
     frequency: &str,
     schedule_day: Option<i16>,
     schedule_month: Option<i16>,
 ) -> NaiveDate {
     match frequency {
-        "daily" => start_date,
+        "daily" => payment_anchor,
         "weekly" => {
-            let target = schedule_day.unwrap_or(start_date.weekday().number_from_monday() as i16);
-            let current = start_date.weekday().number_from_monday() as i16;
-            start_date + chrono::Duration::days((target - current).rem_euclid(7) as i64)
+            let target =
+                schedule_day.unwrap_or(payment_anchor.weekday().number_from_monday() as i16);
+            let current = payment_anchor.weekday().number_from_monday() as i16;
+            payment_anchor + chrono::Duration::days((target - current).rem_euclid(7) as i64)
         }
         "monthly" | "quarterly" => {
-            let day = schedule_day.unwrap_or(start_date.day() as i16);
-            let candidate = date_for_day(start_date.year(), start_date.month(), day);
-            if candidate < start_date {
+            let day = schedule_day.unwrap_or(payment_anchor.day() as i16);
+            let candidate = date_for_day(payment_anchor.year(), payment_anchor.month(), day);
+            if candidate < payment_anchor {
                 add_months_with_day(candidate, 1, day)
             } else {
                 candidate
             }
         }
         "yearly" => {
-            let day = schedule_day.unwrap_or(start_date.day() as i16);
-            let month = schedule_month.unwrap_or(start_date.month() as i16);
-            let candidate = date_for_day(start_date.year(), month as u32, day);
-            if candidate < start_date {
-                date_for_day(start_date.year() + 1, month as u32, day)
+            let day = schedule_day.unwrap_or(payment_anchor.day() as i16);
+            let month = schedule_month.unwrap_or(payment_anchor.month() as i16);
+            let candidate = date_for_day(payment_anchor.year(), month as u32, day);
+            if candidate < payment_anchor {
+                date_for_day(payment_anchor.year() + 1, month as u32, day)
             } else {
                 candidate
             }
         }
-        _ => start_date,
+        _ => payment_anchor,
     }
 }
 
@@ -653,17 +664,17 @@ pub(crate) fn advance_scheduled(
 
 #[cfg(test)]
 fn calculate_next_billing_date_scheduled(
-    start_date: NaiveDate,
+    payment_anchor: NaiveDate,
     frequency: &str,
     schedule_day: Option<i16>,
     schedule_month: Option<i16>,
     end_date: Option<NaiveDate>,
 ) -> Option<NaiveDate> {
     let today = Utc::now().date_naive();
-    // Start date activates the subscription; the first charge is the first
+    // First payment activates the subscription; the first charge is the first
     // recurrence match on or after it. A past match is skipped for "next".
     let mut next_date =
-        first_scheduled_on_or_after(start_date, frequency, schedule_day, schedule_month);
+        first_scheduled_on_or_after(payment_anchor, frequency, schedule_day, schedule_month);
     let mut iterations = 0;
 
     while next_date < today {
@@ -671,7 +682,7 @@ fn calculate_next_billing_date_scheduled(
         iterations += 1;
         if iterations > 10_000 {
             tracing::warn!(
-                "calculate_next_billing_date_scheduled: loop guard start={start_date} frequency={frequency}"
+                "calculate_next_billing_date_scheduled: loop guard start={payment_anchor} frequency={frequency}"
             );
             break;
         }
@@ -695,9 +706,9 @@ pub(crate) fn advance_date(date: NaiveDate, frequency: &str) -> NaiveDate {
 }
 
 #[cfg(test)]
-pub(crate) fn calculate_next_billing_date(start_date: NaiveDate, frequency: &str) -> NaiveDate {
+pub(crate) fn calculate_next_billing_date(payment_anchor: NaiveDate, frequency: &str) -> NaiveDate {
     let today = Utc::now().date_naive();
-    let mut next_date = start_date;
+    let mut next_date = payment_anchor;
     let mut iterations = 0;
 
     while next_date <= today {
@@ -705,8 +716,8 @@ pub(crate) fn calculate_next_billing_date(start_date: NaiveDate, frequency: &str
         iterations += 1;
         if iterations > 1000 {
             tracing::warn!(
-                "calculate_next_billing_date: loop guard triggered for start_date={} frequency={}",
-                start_date,
+                "calculate_next_billing_date: loop guard triggered for payment_anchor={} frequency={}",
+                payment_anchor,
                 frequency
             );
             break;
@@ -878,8 +889,8 @@ mod tests {
     // ── calculate_next_billing_date ──
 
     #[test]
-    fn next_billing_date_future_start_date() {
-        // Start date in the future should return itself
+    fn next_billing_date_future_payment_anchor() {
+        // First payment in the future should return itself
         let future = NaiveDate::from_ymd_opt(2099, 6, 15).unwrap();
         let result = calculate_next_billing_date(future, "monthly");
         assert_eq!(result, future);
@@ -887,7 +898,7 @@ mod tests {
 
     #[test]
     fn next_billing_date_past_weekly_advances_until_future() {
-        // Start date far in past, weekly should advance
+        // First payment far in past, weekly should advance
         let past = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
         let result = calculate_next_billing_date(past, "weekly");
         assert!(result > chrono::Utc::now().date_naive());
@@ -909,7 +920,7 @@ mod tests {
 
     #[test]
     fn next_billing_date_today_returns_advanced() {
-        // If start_date is today, we advance at least once (since while is <=)
+        // If payment_anchor is today, we advance at least once (since while is <=)
         let today = chrono::Utc::now().date_naive();
         let result = calculate_next_billing_date(today, "monthly");
         assert!(result > today);

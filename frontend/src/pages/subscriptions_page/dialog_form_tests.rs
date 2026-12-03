@@ -7,7 +7,7 @@ fn dialog_form_default() {
     assert!(form.amount.is_empty());
     assert!(form.currency.is_empty());
     assert!(form.frequency.is_empty());
-    assert!(form.start_date.is_empty());
+    assert!(form.payment_anchor.is_empty());
     assert!(form.category_id.is_empty());
     assert!(form.notes.is_empty());
     assert!(form.logo_url.is_empty());
@@ -36,7 +36,7 @@ fn dialog_form_with_values() {
         frequency: "monthly".into(),
         schedule_day: None,
         schedule_month: None,
-        start_date: "2024-01-01".into(),
+        payment_anchor: "2024-01-01".into(),
         end_date: String::new(),
         category_id: "cat-123".into(),
         notes: "Family plan".into(),
@@ -57,7 +57,7 @@ fn dialog_form_empty_values() {
         frequency: String::new(),
         schedule_day: None,
         schedule_month: None,
-        start_date: String::new(),
+        payment_anchor: String::new(),
         end_date: String::new(),
         category_id: String::new(),
         notes: String::new(),
@@ -105,10 +105,10 @@ fn dialog_form_frequency_set() {
 }
 
 #[test]
-fn dialog_form_start_date_set() {
+fn dialog_form_payment_anchor_set() {
     let mut form = DialogForm::default();
-    form.start_date = "2024-06-15".into();
-    assert_eq!(form.start_date, "2024-06-15");
+    form.payment_anchor = "2024-06-15".into();
+    assert_eq!(form.payment_anchor, "2024-06-15");
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn dialog_form_multiple_fields() {
         frequency: "monthly".into(),
         schedule_day: None,
         schedule_month: None,
-        start_date: "2024-01-01".into(),
+        payment_anchor: "2024-01-01".into(),
         end_date: String::new(),
         category_id: "cat-123".into(),
         notes: "Family plan".into(),
@@ -151,7 +151,7 @@ fn dialog_form_multiple_fields() {
     assert_eq!(form.amount, "15.99");
     assert_eq!(form.currency, "EUR");
     assert_eq!(form.frequency, "monthly");
-    assert_eq!(form.start_date, "2024-01-01");
+    assert_eq!(form.payment_anchor, "2024-01-01");
     assert_eq!(form.category_id, "cat-123");
     assert_eq!(form.notes, "Family plan");
     assert_eq!(form.logo_url, "netflix.png");
@@ -256,7 +256,7 @@ fn validation_result_all_errors() {
         amount_error: Some("b".into()),
         currency_error: Some("c".into()),
         frequency_error: Some("d".into()),
-        start_date_error: Some("e".into()),
+        payment_anchor_error: Some("e".into()),
         category_error: Some("f".into()),
     };
     assert!(!v.is_valid());
@@ -264,7 +264,7 @@ fn validation_result_all_errors() {
     assert!(v.amount_error.is_some());
     assert!(v.currency_error.is_some());
     assert!(v.frequency_error.is_some());
-    assert!(v.start_date_error.is_some());
+    assert!(v.payment_anchor_error.is_some());
     assert!(v.category_error.is_some());
 }
 
