@@ -15,9 +15,13 @@ pub use admin_page::AdminPage;
 pub use calendar_page::CalendarPage;
 pub use categories_page::CategoriesPage;
 pub use dashboard::Dashboard;
+#[allow(unused_imports)] // only the page tests still name these pages
+pub use debts_page::DebtsPage;
 pub use reports_page::ReportsPage;
 pub use settings_page::{
     SettingsAboutPage, SettingsAdminPage, SettingsAiPage, SettingsAppearancePage, SettingsDataPage,
     SettingsMoneyPage, SettingsNotificationsPage, SettingsPreferencesPage, SettingsProfilePage,
     SettingsServerPage,
 };
+#[allow(unused_imports)] // only the page tests still name this page
+pub use transactions_page::TransactionsPage;
