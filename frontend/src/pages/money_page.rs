@@ -562,9 +562,9 @@ pub fn MoneyPage() -> Element {
                         key: "{option:?}",
                         r#type: "button",
                         class: if filter() == option {
-                            "inline-flex h-9 items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
+                            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
                         } else {
-                            "inline-flex h-9 items-center gap-2 rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
                         },
                         onclick: move |_| filter.set(option),
                         {option.label()}
