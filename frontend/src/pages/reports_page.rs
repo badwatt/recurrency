@@ -1,9 +1,9 @@
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, IconButton};
 use crate::components::card::{Card, CardRadius};
 use crate::components::chart::{DonutChart, DonutData, LineChart, LineData};
+use crate::components::month_picker::MonthPicker;
 use crate::components::page_header::PageHeader;
 use crate::components::popover::{Popover, PopoverAlign};
-use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::components::skeleton::{ReportCardSkeleton, ReportDonutSkeleton, ReportTableSkeleton};
 use crate::components::toast::TOAST;
 use crate::models::report::*;
@@ -352,7 +352,7 @@ pub fn ReportsPage() -> Element {
 
     let currency = AUTH().currency().to_string();
     let cats = CATEGORIES();
-    let years = report_years();
+    let _years = report_years();
 
     let csv_currency = currency.clone();
     let export_csv = move |_| {
@@ -447,19 +447,13 @@ pub fn ReportsPage() -> Element {
                             },
                             ChevronLeft { size: 16 }
                         }
-                        SelectMenu {
-                            value: selected_month.to_string(),
-                            options: MONTH_OPTIONS.iter().map(|(value, label)| SelectOption::new(*value, *label)).collect::<Vec<_>>(),
-                            on_change: move |value: String| selected_month.set(value),
-                            searchable: false,
-                            class: "w-36",
-                        }
-                        SelectMenu {
-                            value: selected_year.to_string(),
-                            options: years.iter().map(|year| SelectOption::new(year.to_string(), year.to_string())).collect::<Vec<_>>(),
-                            on_change: move |value: String| selected_year.set(value),
-                            searchable: false,
-                            class: "w-24",
+                        MonthPicker {
+                            year: selected_year().parse().unwrap_or(now.year()),
+                            month: selected_month().parse().unwrap_or(now.month()),
+                            on_change: move |(year, month): (i32, u32)| {
+                                selected_year.set(year.to_string());
+                                selected_month.set(month.to_string());
+                            },
                         }
                         IconButton {
                             label: "Next month".to_string(),
@@ -478,6 +472,7 @@ pub fn ReportsPage() -> Element {
                             ChevronRight { size: 16 }
                         }
                     }
+
                     div { class: "relative shrink-0 self-start sm:self-auto",
                         Button {
                             variant: ButtonVariant::Outline,

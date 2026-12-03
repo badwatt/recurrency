@@ -35,6 +35,7 @@ pub use label_combobox::{AccountCombobox, CategoryCombobox};
 pub use logo_image::logo_image_with_fallback;
 pub mod entry_form;
 pub mod field;
+pub mod month_picker;
 pub mod page_header;
 pub mod popover;
 pub mod privacy_toggle;

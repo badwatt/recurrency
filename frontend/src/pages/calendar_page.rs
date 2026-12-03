@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
 use crate::components::logo_image_with_fallback;
+use crate::components::month_picker::MonthPicker;
 use crate::components::page_header::PageHeader;
 use crate::components::skeleton::{Skeleton, SkeletonCalendar};
 use crate::models::subscription::CalendarItem;
@@ -30,9 +31,11 @@ pub use logic::*;
 
 #[component]
 fn CalendarNavigation(
-    month_label: String,
+    year: i32,
+    month: u32,
     on_prev: EventHandler<MouseEvent>,
     on_next: EventHandler<MouseEvent>,
+    on_pick: EventHandler<(i32, u32)>,
 ) -> Element {
     rsx! {
         div { class: "flex items-center justify-between gap-2",
@@ -44,8 +47,11 @@ fn CalendarNavigation(
                     onclick: move |event| on_prev.call(event),
                     ChevronLeft { size: 16 }
                 }
-                h2 { class: "min-w-0 truncate text-center text-base font-semibold sm:min-w-[200px] sm:text-xl",
-                    {month_label}
+                MonthPicker {
+                    year: year,
+                    month: month,
+                    on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
+                    class: "min-w-0 flex-1 sm:min-w-[200px]",
                 }
                 IconButton {
                     label: "Next month".to_string(),
@@ -307,6 +313,12 @@ pub fn CalendarPage() -> Element {
         current_month.set(m);
     };
 
+    let pick_month = move |(y, m): (i32, u32)| {
+        current_year.set(y);
+        current_month.set(m);
+    };
+    let pick_month_mobile = pick_month;
+
     // Selected day dialog data: gather CalendarItems with full display info
     let selected_day_items: Vec<(CalendarEntry, String, String, String)> = selected_day()
         .map(|(sy, sm, sd)| {
@@ -368,9 +380,11 @@ pub fn CalendarPage() -> Element {
             div { class: "md:hidden space-y-4",
                 div { class: "rounded-xl border border-border/60 bg-card p-2",
                     CalendarNavigation {
-                        month_label: month_label.clone(),
+                        year: current_year(),
+                        month: current_month(),
                         on_prev: go_prev_mobile,
                         on_next: go_next_mobile,
+                        on_pick: pick_month_mobile,
                     }
                 }
                 div { class: "flex items-center justify-between",
@@ -467,9 +481,11 @@ pub fn CalendarPage() -> Element {
                 // Navigation header
                 div { class: "border-b border-border p-4",
                     CalendarNavigation {
-                        month_label: month_label,
+                        year: current_year(),
+                        month: current_month(),
                         on_prev: go_prev,
                         on_next: go_next,
+                        on_pick: pick_month,
                     }
                 }
 
