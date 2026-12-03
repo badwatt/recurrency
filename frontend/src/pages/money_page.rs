@@ -216,7 +216,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 } else {
                     EditKind::Subscription
                 },
-                id: sub.id,
+                id: Some(sub.id),
                 name: sub.name.clone(),
                 amount: sub.amount.to_string(),
                 currency: sub.currency.clone(),
@@ -235,7 +235,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
             let txn = transactions.transactions.iter().find(|txn| txn.id == id)?;
             Some(EditTarget {
                 kind: EditKind::OneOff,
-                id: txn.id,
+                id: Some(txn.id),
                 name: txn.name.clone(),
                 amount: txn.amount.to_string(),
                 currency: txn.currency.clone(),
@@ -254,7 +254,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
             let debt = debts.debts.iter().find(|debt| debt.id == id)?;
             Some(EditTarget {
                 kind: EditKind::Debt,
-                id: debt.id,
+                id: Some(debt.id),
                 name: debt.name.clone(),
                 amount: debt.total_amount.to_string(),
                 currency: debt.currency.clone(),

@@ -39,7 +39,8 @@ impl EditKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct EditTarget {
     pub kind: EditKind,
-    pub id: Uuid,
+    /// No id: the dialog is creating rather than editing.
+    pub id: Option<Uuid>,
     pub name: String,
     pub amount: String,
     pub currency: String,
@@ -136,8 +137,63 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         saving.set(true);
 
         spawn(async move {
-            let saved = match kind {
-                EditKind::Subscription | EditKind::Budget => {
+            let saved = match (kind, id) {
+                (EditKind::Subscription | EditKind::Budget, None) => {
+                    let request = crate::models::subscription::CreateSubscriptionRequest {
+                        name: name.clone(),
+                        amount: value,
+                        currency: currency.clone(),
+                        frequency: if frequency.is_empty() {
+                            "monthly".to_string()
+                        } else {
+                            frequency.clone()
+                        },
+                        schedule_day: None,
+                        schedule_month: None,
+                        recurrence: None,
+                        is_active: Some(true),
+                        start_date: day,
+                        first_payment: None,
+                        end_date: end,
+                        account_id: account_id.unwrap_or(Uuid::nil()),
+                        category_id,
+                        notes: Some(notes.clone()),
+                        logo_url: None,
+                    };
+                    Storage::create_subscription(&request).await.map(|_| ())
+                }
+                (EditKind::OneOff, None) => {
+                    let request = crate::models::transaction::CreateTransactionRequest {
+                        name: name.clone(),
+                        amount: value,
+                        currency: currency.clone(),
+                        date: day,
+                        account_id: account_id.unwrap_or(Uuid::nil()),
+                        category_id,
+                        notes: Some(notes.clone()),
+                        logo_url: None,
+                    };
+                    Storage::create_transaction(&request).await.map(|_| ())
+                }
+                (EditKind::Debt, None) => {
+                    let request = crate::models::debt::CreateDebtRequest {
+                        name: name.clone(),
+                        total_amount: value,
+                        currency: currency.clone(),
+                        account_id: account_id.unwrap_or(Uuid::nil()),
+                        category_id,
+                        debt_type: "manual".to_string(),
+                        monthly_payment: monthly_value,
+                        payment_days: Vec::new(),
+                        first_payment: None,
+                        clear_first_payment: true,
+                        start_date: Some(day),
+                        notes: Some(notes.clone()),
+                        logo_url: None,
+                    };
+                    Storage::create_debt(&request).await.map(|_| ())
+                }
+                (EditKind::Subscription | EditKind::Budget, _) => {
                     let request = crate::models::subscription::UpdateSubscriptionRequest {
                         account_id,
                         category_id,
@@ -155,11 +211,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         notes: Some(notes),
                         ..Default::default()
                     };
-                    Storage::update_subscription(&id, &request)
+                    Storage::update_subscription(&id.unwrap_or_default(), &request)
                         .await
                         .map(|_| ())
                 }
-                EditKind::OneOff => {
+                (EditKind::OneOff, id) => {
                     let request = crate::models::transaction::UpdateTransactionRequest {
                         name: Some(name),
                         amount: Some(value),
@@ -170,9 +226,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         notes: Some(notes),
                         ..Default::default()
                     };
-                    Storage::update_transaction(&id, &request).await.map(|_| ())
+                    Storage::update_transaction(&id.unwrap_or_default(), &request)
+                        .await
+                        .map(|_| ())
                 }
-                EditKind::Debt => {
+                (EditKind::Debt, id) => {
                     let request = crate::models::debt::UpdateDebtRequest {
                         name: Some(name),
                         total_amount: Some(value),
@@ -183,7 +241,9 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         notes: Some(notes),
                         ..Default::default()
                     };
-                    Storage::update_debt(&id, &request).await.map(|_| ())
+                    Storage::update_debt(&id.unwrap_or_default(), &request)
+                        .await
+                        .map(|_| ())
                 }
             };
 
@@ -218,7 +278,9 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
 
     let title = rsx! {
         div { class: "flex flex-wrap items-center gap-2",
-            span { class: "text-lg font-semibold text-foreground", "Edit" }
+            span { class: "text-lg font-semibold text-foreground",
+                {if id.is_some() { "Edit" } else { "Add" }}
+            }
             SelectMenu {
                 value: kind.label().to_string(),
                 options: [
@@ -251,7 +313,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         Dialog {
             open: true,
             on_close: move |_| target.set(None),
-            title: format!("Edit {}", kind.label()),
+            title: if id.is_some() {
+                format!("Edit {}", kind.label())
+            } else {
+                format!("Add {}", kind.label())
+            },
             title_element: title,
             footer: footer,
             div { class: "space-y-4",
