@@ -400,54 +400,24 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         BillingSchedule { recurrence: recurrence }
                     }
                 }
-                if kind == EditKind::OneOff {
-                    Field { label: "Date",
+                if kind == EditKind::OneOff || kind == EditKind::Debt {
+                    Field { label: if kind == EditKind::OneOff { "Date" } else { "Start date" },
                         DatePicker {
                             value: date(),
                             on_input: move |value: String| date.set(value),
                         }
                     }
                 } else {
-                    div { class: "space-y-2",
-                        if show_first() {
-                            DatePicker {
-                                value: date(),
-                                on_input: move |value: String| {
-                                    if value.is_empty() {
-                                        show_first.set(false);
-                                    }
-                                    date.set(value);
-                                },
-                            }
-                        } else {
-                            Button {
-                                variant: ButtonVariant::Outline,
-                                size: ButtonSize::Sm,
-                                onclick: move |_| show_first.set(true),
-                                "Add a first payment"
-                            }
+                    Field { label: "First payment", hint: "Leave empty to start from today.".to_string(),
+                        DatePicker {
+                            value: date(),
+                            on_input: move |value: String| date.set(value),
                         }
                     }
-                }
-                if kind != EditKind::OneOff && kind != EditKind::Debt {
-                    div { class: "space-y-2",
-                        if show_end() {
-                            DatePicker {
-                                value: end_date(),
-                                on_input: move |value: String| {
-                                    if value.is_empty() {
-                                        show_end.set(false);
-                                    }
-                                    end_date.set(value);
-                                },
-                            }
-                        } else {
-                            Button {
-                                variant: ButtonVariant::Outline,
-                                size: ButtonSize::Sm,
-                                onclick: move |_| show_end.set(true),
-                                "Add an end date"
-                            }
+                    Field { label: "End date", hint: "Last billing date (inclusive).".to_string(),
+                        DatePicker {
+                            value: end_date(),
+                            on_input: move |value: String| end_date.set(value),
                         }
                     }
                 }
