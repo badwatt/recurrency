@@ -3,6 +3,8 @@ use dioxus::prelude::*;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
+use dioxus_icons::lucide::{Plus, X};
+
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;
@@ -72,6 +74,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut monthly = use_signal(String::new);
     let mut logo = use_signal(String::new);
     let mut schedule_day = use_signal(String::new);
+    let mut show_end = use_signal(|| false);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
@@ -97,6 +100,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         monthly.set(record.monthly_payment.clone());
         logo.set(record.logo_url.clone());
         schedule_day.set(record.schedule_day.clone());
+        show_end.set(record.end_date.is_some());
         error.set(String::new());
     });
 
@@ -388,18 +392,37 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         }
                     }
                 }
-                div { class: "grid gap-3 sm:grid-cols-2",
-                    Field { label: if kind == EditKind::OneOff { "Date" } else { "First payment" },
-                        DatePicker {
-                            value: date(),
-                            on_input: move |value: String| date.set(value),
-                        }
+                Field { label: if kind == EditKind::OneOff { "Date" } else { "First payment" },
+                    DatePicker {
+                        value: date(),
+                        on_input: move |value: String| date.set(value),
                     }
-                    if kind != EditKind::OneOff && kind != EditKind::Debt {
-                        Field { label: "End date",
+                }
+                if kind != EditKind::OneOff && kind != EditKind::Debt {
+                    div { class: "space-y-2",
+                        if show_end() {
+                            Button {
+                                variant: ButtonVariant::Ghost,
+                                size: ButtonSize::Sm,
+                                class: "px-0 text-muted-foreground".to_string(),
+                                onclick: move |_| {
+                                    end_date.set(String::new());
+                                    show_end.set(false);
+                                },
+                                X { size: 13 }
+                                "Remove end date"
+                            }
                             DatePicker {
                                 value: end_date(),
                                 on_input: move |value: String| end_date.set(value),
+                            }
+                        } else {
+                            Button {
+                                variant: ButtonVariant::Outline,
+                                size: ButtonSize::Sm,
+                                onclick: move |_| show_end.set(true),
+                                Plus { size: 13 }
+                                "Add an end date"
                             }
                         }
                     }
