@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{Copy, FileText, Pause, Pencil, Play, Trash};
+use dioxus_icons::lucide::{Copy, CreditCard, FileText, Pause, Pencil, Play, Trash};
 use rust_decimal::Decimal;
 
 use crate::components::button::{ButtonRadius, ButtonSize, IconButton};
@@ -90,6 +90,9 @@ pub fn MoneyCard(
                 div { class: "flex items-start justify-between gap-2",
                     div { class: "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl",
                         {logo_image_with_fallback(&format!("money-card-{id}"), logo_url.as_deref(), &name, "h-12 w-12 object-contain")}
+                        if logo_url.is_none() {
+                            span { class: "text-muted-foreground", CreditCard { size: 22 } }
+                        }
                     }
                     div { class: "flex items-center gap-1",
                         if let Some(label) = kind_label.clone() {
