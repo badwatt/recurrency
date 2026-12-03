@@ -718,12 +718,6 @@ pub fn Dashboard() -> Element {
     let month_label = today.format("%B %Y").to_string();
 
     let currency = auth_state.currency().to_string();
-    let user_name = auth_state
-        .user
-        .as_ref()
-        .and_then(|u| u.name.clone())
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| "there".to_string());
 
     let upcoming = upcoming_payments(&sub_state.subscriptions, &txns_state.transactions, today);
     let upcoming_top5: Vec<UpcomingPayment> = upcoming.iter().take(5).cloned().collect();
