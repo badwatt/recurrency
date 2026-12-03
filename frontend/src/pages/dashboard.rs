@@ -625,7 +625,7 @@ const ADD_KINDS: [(
     &str,
     crate::state::create_intent::CreateIntent,
     crate::Route,
-); 3] = [
+); 4] = [
     (
         "Subscription",
         crate::state::create_intent::CreateIntent::Subscription,
@@ -640,6 +640,11 @@ const ADD_KINDS: [(
         "Debt",
         crate::state::create_intent::CreateIntent::Debt,
         crate::Route::Debts {},
+    ),
+    (
+        "Budget",
+        crate::state::create_intent::CreateIntent::Subscription,
+        crate::Route::Subscriptions {},
     ),
 ];
 
@@ -773,7 +778,7 @@ pub fn Dashboard() -> Element {
                 div {
                     p { class: "text-sm text-muted-foreground font-medium", "Welcome back, {user_name}" }
                     h1 { class: "text-3xl md:text-4xl font-bold tracking-tighter text-foreground mt-1",
-                        "This month's plan"
+                        {month_label.clone()}
                     }
                     p { class: "text-sm text-muted-foreground mt-2",
                         "What to transfer into each account, and what is still left to pay."
@@ -832,9 +837,8 @@ pub fn Dashboard() -> Element {
                 div { class: "grid lg:grid-cols-[1.15fr_0.85fr]",
                     div { class: "p-6 md:p-8",
                         p { class: "text-xs text-muted-foreground uppercase tracking-[0.18em] font-semibold",
-                            {month_label.clone()}
+                            "To transfer"
                         }
-                        p { class: "text-sm text-muted-foreground mt-5", "Transfer this month" }
                         div { class: "amount-sensitive amount-sensitive-xl text-4xl md:text-6xl font-bold text-foreground tracking-tight font-mono tabular-nums mt-1",
                             "{format_currency(budget_total, &currency)}"
                         }

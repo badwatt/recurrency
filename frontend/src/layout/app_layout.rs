@@ -530,47 +530,26 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
     };
 
     rsx! {
-        div { class: "md:hidden relative z-40 flex flex-col items-end gap-2",
+        div { class: "md:hidden relative z-40",
+            // The menu floats above the button, so the bar keeps its width.
             if open() {
-                if is_configured() {
-                    button {
-                        r#type: "button",
-                        class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
-                        onclick: move |_| {
-                            open.set(false);
-                            *AI_CHAT_OPEN.write() = true;
-                        },
-                        {svg_icon(Icon::Ai, 18)}
-                        "AI agent"
+                div {
+                    class: "absolute bottom-[6.5rem] right-0 flex w-52 flex-col items-stretch gap-2",
+                    for (label, intent, icon) in [
+                        ("Subscription", CreateIntent::Subscription, Icon::Subscriptions),
+                        ("Budget", CreateIntent::Subscription, Icon::Wallet),
+                        ("One-off payment", CreateIntent::Transaction, Icon::Transactions),
+                        ("Debt", CreateIntent::Debt, Icon::Debts),
+                    ] {
+                        button {
+                            key: "{label}",
+                            r#type: "button",
+                            class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
+                            onclick: move |_| choose.call(intent),
+                            {svg_icon(icon, 18)}
+                            {label}
+                        }
                     }
-                }
-                button {
-                    r#type: "button",
-                    class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
-                    onclick: move |_| choose.call(CreateIntent::Subscription),
-                    {svg_icon(Icon::Subscriptions, 18)}
-                    "Subscription"
-                }
-                button {
-                    r#type: "button",
-                    class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
-                    onclick: move |_| choose.call(CreateIntent::Transaction),
-                    {svg_icon(Icon::Transactions, 18)}
-                    "One-off payment"
-                }
-                button {
-                    r#type: "button",
-                    class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
-                    onclick: move |_| choose.call(CreateIntent::Debt),
-                    {svg_icon(Icon::Debts, 18)}
-                    "Debt"
-                }
-                button {
-                    r#type: "button",
-                    class: "inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-medium shadow-lg",
-                    onclick: move |_| choose.call(CreateIntent::Subscription),
-                    {svg_icon(Icon::Wallet, 18)}
-                    "Budget"
                 }
             }
             button {
