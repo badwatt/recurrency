@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Plus, SquareCheck, SquareCheckBig, Tag, Trash,
-    Wallet, X,
+    ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SquareCheck, SquareCheckBig, Tag,
+    Trash, Wallet, X,
 };
 use rust_decimal::Decimal;
 use std::collections::HashSet;
@@ -794,32 +794,65 @@ pub fn MoneyPage() -> Element {
                                     )}
                                 }
                                 div { class: "min-w-0 flex-1",
-                                    p { class: "truncate text-sm font-semibold", {item.name.clone()} }
-                                    p { class: "text-xs text-muted-foreground",
-                                        {format!("Next: {}", format_display_date(&item.date))}
+                                    div { class: "flex items-center gap-2",
+                                        p { class: "truncate text-sm font-semibold", {item.name.clone()} }
+                                        Badge { variant: BadgeVariant::Secondary,
+                                            {item.kind.label().trim_end_matches('s').to_string()}
+                                        }
+                                        Badge {
+                                            variant: if item.active { BadgeVariant::Success } else { BadgeVariant::Muted },
+                                            {if item.active { "Active" } else { "Inactive" }}
+                                        }
                                     }
-                                }
-                                Badge { variant: BadgeVariant::Secondary,
-                                    {item.kind.label().trim_end_matches('s').to_string()}
+                                    div { class: "mt-0.5 flex items-center gap-2 text-xs text-muted-foreground",
+                                        span { "Next: {format_display_date(&item.date)}" }
+                                        span { class: "truncate",
+                                            {ACCOUNTS()
+                                                .get_by_id(&item.account_id)
+                                                .map(|account| account.name.clone())
+                                                .unwrap_or_default()}
+                                        }
+                                        if let Some(category) = CATEGORIES()
+                                            .get_by_id(&item.category_id)
+                                            .filter(|category| !category.is_system)
+                                        {
+                                            span { class: "truncate", {category.name.clone()} }
+                                        }
+                                    }
                                 }
                                 span { class: "w-24 shrink-0 text-right text-sm font-bold tabular-nums",
                                     {format_currency(item.amount, &item.currency)}
                                 }
-                                IconButton {
-                                    label: "Delete".to_string(),
-                                    variant: ButtonVariant::Ghost,
-                                    size: ButtonSize::Icon,
-                                    class: "text-red-500 hover:bg-red-500/10".to_string(),
-                                    onclick: {
-                                        let id = item.id;
-                                        let kind = item.kind;
-                                        move |_| {
-                                            spawn(async move {
-                                                delete_selection(vec![(id, kind)]).await;
-                                            });
-                                        }
-                                    },
-                                    Trash { size: 14 }
+                                div { class: "flex shrink-0 items-center gap-0.5",
+                                    IconButton {
+                                        label: "Open".to_string(),
+                                        variant: ButtonVariant::Ghost,
+                                        size: ButtonSize::Icon,
+                                        class: "text-muted-foreground hover:bg-muted".to_string(),
+                                        onclick: {
+                                            let id = item.id;
+                                            let kind = item.kind;
+                                            move |_| {
+                                                edit_target.set(edit_target_for(kind, id));
+                                            }
+                                        },
+                                        Pencil { size: 14 }
+                                    }
+                                    IconButton {
+                                        label: "Delete".to_string(),
+                                        variant: ButtonVariant::Ghost,
+                                        size: ButtonSize::Icon,
+                                        class: "text-red-500 hover:bg-red-500/10".to_string(),
+                                        onclick: {
+                                            let id = item.id;
+                                            let kind = item.kind;
+                                            move |_| {
+                                                delete_one.set(Some((id, kind)));
+                                                confirm_delete.set(true);
+                                            }
+                                        },
+                                        Trash { size: 14 }
+                                    }
                                 }
                             }
                         }
