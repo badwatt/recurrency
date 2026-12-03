@@ -178,28 +178,29 @@ enum BulkAction {
     Delete,
 }
 
-/// The three kinds of money, and where each one is created.
-const ADD_KINDS: [(
-    &str,
-    crate::state::create_intent::CreateIntent,
-    crate::Route,
-); 3] = [
-    (
-        "Subscription",
-        crate::state::create_intent::CreateIntent::Subscription,
-        crate::Route::Subscriptions {},
-    ),
-    (
-        "One-off payment",
-        crate::state::create_intent::CreateIntent::Transaction,
-        crate::Route::Transactions {},
-    ),
-    (
-        "Debt",
-        crate::state::create_intent::CreateIntent::Debt,
-        crate::Route::Debts {},
-    ),
-];
+/// A record that is not there yet: the dialog creates it.
+fn blank_target(kind: EditKind) -> EditTarget {
+    let today = chrono::Utc::now().date_naive();
+    EditTarget {
+        kind,
+        id: None,
+        name: String::new(),
+        amount: String::new(),
+        currency: crate::state::auth::AUTH().currency().to_string(),
+        date: today,
+        end_date: None,
+        account_id: ACCOUNTS()
+            .accounts
+            .first()
+            .map(|account| account.id)
+            .unwrap_or(uuid::Uuid::nil()),
+        category_id: uuid::Uuid::nil(),
+        notes: String::new(),
+        frequency: "monthly".to_string(),
+        monthly_payment: String::new(),
+        debt_type: String::new(),
+    }
+}
 
 /// The record the editor opens on.
 pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
@@ -420,6 +421,20 @@ pub fn MoneyPage() -> Element {
     let mut pay_amount = use_signal(String::new);
     let mut pay_error = use_signal(String::new);
 
+    // The create button in the bar asks for a kind and comes here.
+    use_effect(move || {
+        let Some(intent) = *crate::state::create_intent::CREATE_INTENT.read() else {
+            return;
+        };
+        let kind = match intent {
+            crate::state::create_intent::CreateIntent::Subscription => EditKind::Subscription,
+            crate::state::create_intent::CreateIntent::Transaction => EditKind::OneOff,
+            crate::state::create_intent::CreateIntent::Debt => EditKind::Debt,
+        };
+        *crate::state::create_intent::CREATE_INTENT.write() = None;
+        edit_target.set(Some(blank_target(kind)));
+    });
+
     // Opened straight from a URL, the lists are still empty: ask for them.
     use_future(move || async move {
         let lists = [
@@ -498,17 +513,16 @@ pub fn MoneyPage() -> Element {
                     }
                     if add_open() {
                         div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
-                            for (label, intent, route) in ADD_KINDS {
+                            for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt] {
                                 button {
-                                    key: "{label}",
+                                    key: "{kind.label()}",
                                     r#type: "button",
                                     class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
                                     onclick: move |_| {
-                                        *crate::state::create_intent::CREATE_INTENT.write() = Some(intent);
+                                        edit_target.set(Some(blank_target(kind)));
                                         add_open.set(false);
-                                        navigator().push(route.clone());
                                     },
-                                    {label}
+                                    {kind.label()}
                                 }
                             }
                         }
