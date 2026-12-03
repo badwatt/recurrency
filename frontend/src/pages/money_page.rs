@@ -43,8 +43,8 @@ impl MoneyKind {
         Self::All,
         Self::Subscription,
         Self::Budget,
-        Self::Debt,
         Self::OneOff,
+        Self::Debt,
     ];
 
     fn label(self) -> &'static str {
@@ -552,8 +552,10 @@ pub fn MoneyPage() -> Element {
                 }
             }
 
-            div { class: "flex flex-wrap items-center gap-2",
-                for option in MoneyKind::ALL {
+            div { class: "flex flex-nowrap items-center gap-2",
+                div {
+                    class: "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                    for option in MoneyKind::ALL {
                     button {
                         key: "{option:?}",
                         r#type: "button",
@@ -568,6 +570,7 @@ pub fn MoneyPage() -> Element {
                             "· {count_of(option)}"
                         }
                     }
+                }
                 }
                 button {
                     r#type: "button",
@@ -843,9 +846,6 @@ pub fn MoneyPage() -> Element {
                                     selected: selected().contains(&item.id),
                                     can_toggle: is_subscription,
                                     progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
-                                    progress_label: debt_progress(kind, &item)
-                                        .map(|(_, label, _)| label)
-                                        .unwrap_or_default(),
                                     can_pay: debt_progress(kind, &item)
                                         .map(|(_, _, can_pay)| can_pay)
                                         .unwrap_or(false),

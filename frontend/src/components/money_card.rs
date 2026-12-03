@@ -33,8 +33,6 @@ pub fn MoneyCard(
     can_toggle: bool,
     /// How far a debt is paid: the filled part of the bar, 0 to 100.
     progress: Option<i64>,
-    /// What the bar says, when it says anything.
-    progress_label: String,
     can_pay: bool,
     on_pay: EventHandler<()>,
     on_select: EventHandler<()>,
@@ -90,6 +88,16 @@ pub fn MoneyCard(
             div {
                 class: "absolute top-0 left-0 right-0 h-[3px]",
                 style: "background: {account_color};",
+            }
+
+            // Only a debt draws its progress on the bottom edge.
+            if let Some(percent) = progress {
+                div { class: "absolute bottom-0 left-0 right-0 h-[3px] bg-muted",
+                    div {
+                        class: "h-full bg-primary",
+                        style: "width: {percent.clamp(0, 100)}%;",
+                    }
+                }
             }
 
             div { class: "relative z-10 flex flex-col p-5 pb-4 gap-3",
@@ -195,19 +203,7 @@ pub fn MoneyCard(
                     }
                 }
 
-                if let Some(percent) = progress {
-                    div { class: "space-y-1",
-                        div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
-                            div {
-                                class: "h-full rounded-full bg-primary",
-                                style: "width: {percent.clamp(0, 100)}%",
-                            }
-                        }
-                        p { class: "text-[11px] font-medium text-muted-foreground",
-                            {progress_label.clone()}
-                        }
-                    }
-                }
+
             }
         }
     }
