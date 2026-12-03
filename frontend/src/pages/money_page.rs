@@ -201,7 +201,7 @@ pub(crate) fn blank_target(kind: EditKind) -> EditTarget {
         notes: String::new(),
         frequency: "monthly".to_string(),
         monthly_payment: String::new(),
-        debt_type: String::new(),
+        debt_type: "manual".to_string(),
         logo_url: String::new(),
         schedule_day: String::new(),
         recurrence: crate::models::subscription::Recurrence::default(),

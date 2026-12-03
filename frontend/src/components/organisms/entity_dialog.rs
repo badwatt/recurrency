@@ -10,6 +10,7 @@ use crate::components::field::Field;
 use crate::components::input::Input;
 use crate::components::logo_search::LogoSearch;
 use crate::components::molecules::billing_schedule::BillingSchedule;
+use crate::components::molecules::money_title::{MoneyTitle, MoneyTitleKind};
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::components::textarea::Textarea;
 use crate::state::accounts::ACCOUNTS;
@@ -34,6 +35,52 @@ impl EditKind {
             Self::OneOff => "One-off payment",
             Self::Debt => "Debt",
         }
+    }
+}
+
+const DEBT_TYPES: [(&str, &str); 2] = [
+    ("manual", "Manual — I record each payment"),
+    ("automatic", "Automatic — paid month by month"),
+];
+
+fn title_kind(kind: EditKind) -> MoneyTitleKind {
+    match kind {
+        EditKind::Subscription => MoneyTitleKind::Subscription,
+        EditKind::Budget => MoneyTitleKind::Budget,
+        EditKind::OneOff => MoneyTitleKind::OneOff,
+        EditKind::Debt => MoneyTitleKind::Debt,
+    }
+}
+
+fn edit_kind(kind: MoneyTitleKind) -> EditKind {
+    match kind {
+        MoneyTitleKind::Subscription => EditKind::Subscription,
+        MoneyTitleKind::Budget => EditKind::Budget,
+        MoneyTitleKind::OneOff => EditKind::OneOff,
+        MoneyTitleKind::Debt => EditKind::Debt,
+    }
+}
+
+fn subtitle_for(kind: EditKind, editing: bool) -> &'static str {
+    match (kind, editing) {
+        (EditKind::Subscription | EditKind::Budget, true) => {
+            "Update the recurring expense or subscription."
+        }
+        (EditKind::Subscription | EditKind::Budget, false) => {
+            "Add a new recurring expense or subscription."
+        }
+        (EditKind::OneOff, true) => "Update the one-off payment.",
+        (EditKind::OneOff, false) => "Add a one-off payment.",
+        (EditKind::Debt, true) => "Update the debt and its payment plan.",
+        (EditKind::Debt, false) => "Add a manual debt or a month-by-month plan.",
+    }
+}
+
+fn name_placeholder(kind: EditKind) -> &'static str {
+    match kind {
+        EditKind::Subscription | EditKind::Budget => "Netflix, Spotify, etc.",
+        EditKind::Debt => "Mortgage, car loan…",
+        EditKind::OneOff => "Coffee, taxi, etc.",
     }
 }
 
@@ -74,8 +121,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut monthly = use_signal(String::new);
     let mut logo = use_signal(String::new);
     let mut schedule_day = use_signal(String::new);
-    let mut show_end = use_signal(|| false);
-    let mut show_first = use_signal(|| false);
+    let mut debt_type = use_signal(String::new);
     let mut recurrence = use_signal(crate::models::subscription::Recurrence::default);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
@@ -127,9 +173,8 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         monthly.set(record.monthly_payment.clone());
         logo.set(record.logo_url.clone());
         schedule_day.set(record.schedule_day.clone());
+        debt_type.set(record.debt_type.clone());
         recurrence.set(record.recurrence.clone());
-        show_end.set(record.end_date.is_some());
-        show_first.set(record.kind != EditKind::OneOff);
         error.set(String::new());
     });
 
@@ -153,6 +198,12 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         .iter()
         .map(|category| SelectOption::new(category.id.to_string(), category.name.clone()))
         .collect::<Vec<_>>();
+    let debt_type_options = DEBT_TYPES
+        .iter()
+        .map(|(value, label)| SelectOption::new(*value, *label))
+        .collect::<Vec<_>>();
+    let subtitle = subtitle_for(kind, id.is_some()).to_string();
+    let name_placeholder = name_placeholder(kind).to_string();
 
     let save = move |_| {
         let Ok(value) = amount().trim().parse::<Decimal>() else {
@@ -175,6 +226,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         let monthly_value = monthly().trim().parse::<Decimal>().ok();
         let logo_value = logo();
         let day_of_month = schedule_day().trim().parse::<i16>().ok();
+        let debt_type_value = debt_type();
         saving.set(true);
 
         spawn(async move {
@@ -228,11 +280,15 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         currency: currency.clone(),
                         account_id: account_id.unwrap_or(Uuid::nil()),
                         category_id,
-                        debt_type: "manual".to_string(),
+                        debt_type: if debt_type_value.is_empty() {
+                            "manual".to_string()
+                        } else {
+                            debt_type_value.clone()
+                        },
                         monthly_payment: monthly_value,
-                        payment_days: Vec::new(),
-                        first_payment: None,
-                        clear_first_payment: true,
+                        payment_days: recurrence().days.clone(),
+                        first_payment: (debt_type_value == "automatic").then_some(day),
+                        clear_first_payment: false,
                         start_date: Some(day),
                         notes: Some(notes.clone()),
                         logo_url: Some(logo_value.clone()),
@@ -273,7 +329,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         account_id,
                         category_id,
                         notes: Some(notes),
-                        ..Default::default()
+                        logo_url: Some(logo_value.clone()),
                     };
                     Storage::update_transaction(&id.unwrap_or_default(), &request)
                         .await
@@ -286,7 +342,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         currency: Some(currency),
                         account_id,
                         category_id,
+                        debt_type: Some(debt_type_value.clone()),
                         monthly_payment: monthly_value,
+                        payment_days: Some(recurrence().days.clone()),
+                        first_payment: Some(day),
+                        start_date: Some(day),
                         notes: Some(notes),
                         logo_url: Some(logo_value.clone()),
                         ..Default::default()
@@ -327,35 +387,14 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     });
 
     let title = rsx! {
-        div { class: "flex flex-wrap items-center gap-2",
-            span { class: "text-lg font-semibold text-foreground",
-                {if id.is_some() { "Edit" } else { "Add" }}
-            }
-            SelectMenu {
-                value: kind.label().to_string(),
-                options: [
-                    EditKind::Subscription,
-                    EditKind::Budget,
-                    EditKind::OneOff,
-                    EditKind::Debt,
-                ]
-                .iter()
-                .map(|option| SelectOption::new(option.label(), option.label()))
-                .collect::<Vec<_>>(),
-                on_change: move |label: String| {
-                    let next = match label.as_str() {
-                        "Budget" => EditKind::Budget,
-                        "One-off payment" => EditKind::OneOff,
-                        "Debt" => EditKind::Debt,
-                        _ => EditKind::Subscription,
-                    };
-                    let mut record = record.clone();
-                    record.kind = next;
-                    target.set(Some(record));
-                },
-                searchable: false,
-                class: "w-44",
-            }
+        MoneyTitle {
+            verb: (if id.is_some() { "Edit" } else { "Add" }).to_string(),
+            kind: title_kind(kind),
+            on_change: move |next: MoneyTitleKind| {
+                let mut record = record.clone();
+                record.kind = edit_kind(next);
+                target.set(Some(record));
+            },
         }
     };
 
@@ -363,17 +402,16 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         Dialog {
             open: true,
             on_close: move |_| target.set(None),
-            title: if id.is_some() {
-                format!("Edit {}", kind.label())
-            } else {
-                format!("Add {}", kind.label())
-            },
+            title: format!("{} {}", if id.is_some() { "Edit" } else { "Add" }, kind.label()),
+            subtitle: subtitle,
             title_element: title,
+            wide: true,
             footer: footer,
-            div { class: "space-y-4",
+            div { class: "space-y-3 px-1 sm:px-2",
                 Field { label: "Name", required: true,
                     Input {
                         value: name(),
+                        placeholder: name_placeholder.clone(),
                         on_input: move |value: String| name.set(value),
                     }
                 }
@@ -382,10 +420,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         Input {
                             value: amount(),
                             r#type: "text",
+                            placeholder: "9.99".to_string(),
                             on_input: move |value: String| amount.set(value),
                         }
                     }
-                    Field { label: "Currency",
+                    Field { label: "Currency", required: true,
                         SelectMenu {
                             value: currency(),
                             options: currency_options.clone(),
@@ -395,10 +434,48 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         }
                     }
                 }
-                if kind == EditKind::Subscription || kind == EditKind::Budget {
-                }
-                if kind == EditKind::OneOff || kind == EditKind::Debt {
-                    Field { label: if kind == EditKind::OneOff { "Date" } else { "Start date" },
+
+                if kind == EditKind::Debt {
+                    Field { label: "Type",
+                        SelectMenu {
+                            value: debt_type(),
+                            options: debt_type_options.clone(),
+                            on_change: move |value: String| debt_type.set(value),
+                            searchable: false,
+                            class: "w-full",
+                        }
+                    }
+                    if debt_type() == "automatic" {
+                        div { class: "grid gap-3 sm:grid-cols-2",
+                            Field { label: "Monthly payment", required: true,
+                                Input {
+                                    value: monthly(),
+                                    r#type: "text",
+                                    placeholder: "250".to_string(),
+                                    on_input: move |value: String| monthly.set(value),
+                                }
+                            }
+                            Field { label: "First payment",
+                                DatePicker {
+                                    value: date(),
+                                    on_input: move |value: String| date.set(value),
+                                }
+                            }
+                        }
+                        BillingSchedule { recurrence: recurrence, first_payment: date }
+                        p { class: "text-xs text-muted-foreground",
+                            "This also creates a monthly subscription for the payment."
+                        }
+                    } else {
+                        Field { label: "Start date",
+                            DatePicker {
+                                value: date(),
+                                on_input: move |value: String| date.set(value),
+                            }
+                        }
+                    }
+                } else if kind == EditKind::OneOff {
+                    Field { label: "Date", required: true,
                         DatePicker {
                             value: date(),
                             on_input: move |value: String| date.set(value),
@@ -443,23 +520,11 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             }
                         }
                     }
+                    BillingSchedule { recurrence: recurrence, first_payment: date }
                 }
-                if kind == EditKind::Subscription || kind == EditKind::Budget {
-                    Field { label: "Billing schedule",
-                        BillingSchedule { recurrence: recurrence }
-                    }
-                }
-                if kind == EditKind::Debt {
-                    Field { label: "Monthly payment",
-                        Input {
-                            value: monthly(),
-                            r#type: "text",
-                            on_input: move |value: String| monthly.set(value),
-                        }
-                    }
-                }
+
                 div { class: "grid gap-3 sm:grid-cols-2",
-                    Field { label: "Account",
+                    Field { label: "Account", required: true,
                         SelectMenu {
                             value: account(),
                             options: account_options.clone(),
@@ -510,19 +575,39 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         }
                     }
                 }
-                Field { label: "Logo",
-                    LogoSearch {
-                        selected_url: logo(),
-                        default_query: name(),
-                        on_select: move |url: String| logo.set(url),
+
+                if kind == EditKind::Subscription || kind == EditKind::Budget {
+                    Field { label: "Logo",
+                        LogoSearch {
+                            selected_url: logo(),
+                            default_query: name(),
+                            on_select: move |url: String| logo.set(url),
+                        }
+                    }
+                    Field { label: "Notes",
+                        Textarea {
+                            value: notes(),
+                            placeholder: "Additional notes…".to_string(),
+                            on_input: move |value: String| notes.set(value),
+                        }
+                    }
+                } else {
+                    Field { label: "Notes",
+                        Textarea {
+                            value: notes(),
+                            placeholder: "Additional notes…".to_string(),
+                            on_input: move |value: String| notes.set(value),
+                        }
+                    }
+                    Field { label: "Logo",
+                        LogoSearch {
+                            selected_url: logo(),
+                            default_query: name(),
+                            on_select: move |url: String| logo.set(url),
+                        }
                     }
                 }
-                Field { label: "Notes",
-                    Textarea {
-                        value: notes(),
-                        on_input: move |value: String| notes.set(value),
-                    }
-                }
+
                 if !error().is_empty() {
                     p { class: "text-sm text-red-500", {error()} }
                 }

@@ -8,11 +8,15 @@ const DIALOG_CARD: &str = "dialog-card bg-card border border-border rounded-none
 /// A choice's card: anchored to the bottom of the phone, only as tall as it needs.
 const SHEET_CARD: &str = "dialog-card bg-card border border-border rounded-t-2xl sm:rounded-lg shadow-lg w-full sm:max-w-lg mx-0 sm:mx-4 mt-auto h-auto max-h-[70vh] sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden";
 
+/// The form dialogs: as wide as the shell's add and edit forms.
+const WIDE_DIALOG_CARD: &str = "dialog-card bg-card border border-border rounded-none sm:rounded-lg shadow-lg w-full sm:max-w-[720px] mx-0 sm:mx-4 h-dvh sm:h-auto sm:max-h-[85vh] flex flex-col overflow-hidden";
+
 #[component]
 pub fn Dialog(
     open: bool,
     on_close: EventHandler<()>,
     title: String,
+    #[props(default)] subtitle: String,
     footer: Option<Element>,
     /// A title that is more than words: a picker, for instance.
     #[props(default)]
@@ -20,6 +24,9 @@ pub fn Dialog(
     /// Anchor to the bottom of a phone instead of filling it: for a choice.
     #[props(default)]
     sheet: bool,
+    /// The wide form surface, with room for the billing schedule.
+    #[props(default)]
+    wide: bool,
     children: Element,
 ) -> Element {
     // The form inside can re-render while the user reads it: keep the scroll.
@@ -75,7 +82,13 @@ pub fn Dialog(
         return rsx! {};
     }
 
-    let card_class = if sheet { SHEET_CARD } else { DIALOG_CARD };
+    let card_class = if sheet {
+        SHEET_CARD
+    } else if wide {
+        WIDE_DIALOG_CARD
+    } else {
+        DIALOG_CARD
+    };
 
     rsx! {
         // Backdrop overlay
@@ -94,11 +107,16 @@ pub fn Dialog(
                 onclick: move |e| e.stop_propagation(),
 
                 // Header
-                div { class: "flex items-center justify-between p-4 sm:p-6 border-b border-border shrink-0",
-                    if let Some(element) = title_element {
-                        {element}
-                    } else {
-                        h2 { class: "text-lg font-semibold text-foreground", {title} }
+                div { class: "flex items-start justify-between gap-3 p-4 sm:p-6 border-b border-border shrink-0",
+                    div { class: "min-w-0",
+                        if let Some(element) = title_element {
+                            {element}
+                        } else {
+                            h2 { class: "text-lg font-semibold text-foreground", {title} }
+                        }
+                        if !subtitle.is_empty() {
+                            p { class: "mt-0.5 text-xs text-muted-foreground", {subtitle} }
+                        }
                     }
                     IconButton {
                         label: "Close dialog".to_string(),

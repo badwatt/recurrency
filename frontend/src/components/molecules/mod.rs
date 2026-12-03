@@ -4,6 +4,7 @@ pub mod date_picker;
 pub mod entry_form;
 pub mod label_combobox;
 pub mod list_toolbar;
+pub mod money_title;
 pub mod month_picker;
 pub mod popover;
 pub mod privacy_toggle;
