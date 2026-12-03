@@ -13,7 +13,7 @@ use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
 use crate::components::input::Input;
 use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
-use crate::components::page_header::PageHeader;
+use crate::components::page_layout::PageLayout;
 use crate::components::search_input::SearchInput;
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::state::accounts::ACCOUNTS;
@@ -509,13 +509,10 @@ pub fn MoneyPage() -> Element {
     let needle_delete = needle.clone();
 
     rsx! {
-        div { class: "space-y-5 px-4 py-5 md:px-6",
-            div { class: "flex items-start justify-between gap-3",
-                PageHeader {
-                    title: "Money".to_string(),
-                    subtitle: "Subscriptions, one-off payments and debts in one place.".to_string(),
-                    actions: rsx! {},
-                }
+        PageLayout {
+            title: "Money".to_string(),
+            subtitle: "Subscriptions, one-off payments and debts in one place.".to_string(),
+            actions: rsx! {
                 div { class: "relative shrink-0",
                     Button {
                         variant: ButtonVariant::Primary,
@@ -541,7 +538,7 @@ pub fn MoneyPage() -> Element {
                         }
                     }
                 }
-            }
+            },
 
             // On a phone the bar's magnifier has nowhere to type: the field lives here.
             div { class: "md:hidden",

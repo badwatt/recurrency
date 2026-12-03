@@ -40,6 +40,7 @@ pub mod label_dialog;
 pub mod money_card;
 pub mod month_picker;
 pub mod page_header;
+pub mod page_layout;
 pub mod popover;
 pub mod privacy_toggle;
 pub mod skeleton;
