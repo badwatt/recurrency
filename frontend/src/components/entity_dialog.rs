@@ -1,0 +1,307 @@
+use chrono::NaiveDate;
+use dioxus::prelude::*;
+use rust_decimal::Decimal;
+use uuid::Uuid;
+
+use crate::components::button::{Button, ButtonSize, ButtonVariant};
+use crate::components::date_picker::DatePicker;
+use crate::components::dialog::Dialog;
+use crate::components::field::Field;
+use crate::components::input::Input;
+use crate::components::select_menu::{SelectMenu, SelectOption};
+use crate::components::textarea::Textarea;
+use crate::state::accounts::ACCOUNTS;
+use crate::state::categories::CATEGORIES;
+use crate::storage::provider::Storage;
+use crate::utils::constants::CURRENCIES;
+
+/// What the shared editor is editing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditKind {
+    Subscription,
+    Budget,
+    OneOff,
+    Debt,
+}
+
+impl EditKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Subscription => "Subscription",
+            Self::Budget => "Budget",
+            Self::OneOff => "One-off payment",
+            Self::Debt => "Debt",
+        }
+    }
+}
+
+/// Everything the editor needs to open on an existing record.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditTarget {
+    pub kind: EditKind,
+    pub id: Uuid,
+    pub name: String,
+    pub amount: String,
+    pub currency: String,
+    pub date: NaiveDate,
+    pub end_date: Option<NaiveDate>,
+    pub account_id: Uuid,
+    pub category_id: Uuid,
+    pub notes: String,
+    pub frequency: String,
+    pub monthly_payment: String,
+    pub debt_type: String,
+}
+
+/// One dialog for every kind of money: the same fields, the same endpoints.
+#[component]
+pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<()>) -> Element {
+    let mut name = use_signal(String::new);
+    let mut amount = use_signal(String::new);
+    let mut date = use_signal(String::new);
+    let mut end_date = use_signal(String::new);
+    let mut currency = use_signal(String::new);
+    let mut account = use_signal(String::new);
+    let mut category = use_signal(String::new);
+    let mut notes = use_signal(String::new);
+    let mut frequency = use_signal(String::new);
+    let mut monthly = use_signal(String::new);
+    let mut saving = use_signal(|| false);
+    let mut error = use_signal(String::new);
+
+    // Opening on a record fills the form once.
+    use_effect(move || {
+        let Some(record) = target() else {
+            return;
+        };
+        name.set(record.name.clone());
+        amount.set(record.amount.clone());
+        date.set(record.date.to_string());
+        end_date.set(
+            record
+                .end_date
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+        );
+        currency.set(record.currency.clone());
+        account.set(record.account_id.to_string());
+        category.set(record.category_id.to_string());
+        notes.set(record.notes.clone());
+        frequency.set(record.frequency.clone());
+        monthly.set(record.monthly_payment.clone());
+        error.set(String::new());
+    });
+
+    let Some(record) = target() else {
+        return rsx! {};
+    };
+    let kind = record.kind;
+    let id = record.id;
+    let saving_value = saving();
+    let currency_options = CURRENCIES
+        .iter()
+        .map(|(code, name)| SelectOption::new(*code, *name))
+        .collect::<Vec<_>>();
+    let account_options = ACCOUNTS()
+        .accounts
+        .iter()
+        .map(|account| SelectOption::new(account.id.to_string(), account.name.clone()))
+        .collect::<Vec<_>>();
+    let category_options = CATEGORIES()
+        .categories
+        .iter()
+        .filter(|category| !category.is_system)
+        .map(|category| SelectOption::new(category.id.to_string(), category.name.clone()))
+        .collect::<Vec<_>>();
+
+    let save = move |_| {
+        let Ok(value) = amount().trim().parse::<Decimal>() else {
+            error.set("Write an amount".to_string());
+            return;
+        };
+        let Ok(day) = date().parse::<NaiveDate>() else {
+            error.set("Write a date".to_string());
+            return;
+        };
+        let account_id = Uuid::parse_str(&account()).ok();
+        let category_id = Uuid::parse_str(&category()).ok();
+        let end = end_date().parse::<NaiveDate>().ok();
+        let kind = kind;
+        let id = id;
+        let name = name();
+        let currency = currency();
+        let notes = notes();
+        let frequency = frequency();
+        let monthly_value = monthly().trim().parse::<Decimal>().ok();
+        saving.set(true);
+
+        spawn(async move {
+            let saved = match kind {
+                EditKind::Subscription | EditKind::Budget => {
+                    let request = crate::models::subscription::UpdateSubscriptionRequest {
+                        account_id,
+                        category_id,
+                        name: Some(name),
+                        amount: Some(value),
+                        currency: Some(currency),
+                        frequency: Some(if frequency.is_empty() {
+                            "monthly".to_string()
+                        } else {
+                            frequency
+                        }),
+                        start_date: Some(day),
+                        end_date: end,
+                        clear_end_date: end.is_none(),
+                        notes: Some(notes),
+                        ..Default::default()
+                    };
+                    Storage::update_subscription(&id, &request)
+                        .await
+                        .map(|_| ())
+                }
+                EditKind::OneOff => {
+                    let request = crate::models::transaction::UpdateTransactionRequest {
+                        name: Some(name),
+                        amount: Some(value),
+                        currency: Some(currency),
+                        date: Some(day),
+                        account_id,
+                        category_id,
+                        notes: Some(notes),
+                        ..Default::default()
+                    };
+                    Storage::update_transaction(&id, &request).await.map(|_| ())
+                }
+                EditKind::Debt => {
+                    let request = crate::models::debt::UpdateDebtRequest {
+                        name: Some(name),
+                        total_amount: Some(value),
+                        currency: Some(currency),
+                        account_id,
+                        category_id,
+                        monthly_payment: monthly_value,
+                        notes: Some(notes),
+                        ..Default::default()
+                    };
+                    Storage::update_debt(&id, &request).await.map(|_| ())
+                }
+            };
+
+            match saved {
+                Ok(()) => {
+                    target.set(None);
+                    on_saved.call(());
+                }
+                Err(failure) => error.set(failure.to_string()),
+            }
+            saving.set(false);
+        });
+    };
+
+    let footer = Some(rsx! {
+        div { class: "flex justify-end gap-2",
+            Button {
+                variant: ButtonVariant::Outline,
+                size: ButtonSize::Sm,
+                onclick: move |_| target.set(None),
+                "Cancel"
+            }
+            Button {
+                variant: ButtonVariant::Primary,
+                size: ButtonSize::Sm,
+                disabled: saving_value,
+                onclick: save,
+                if saving_value { "Saving…" } else { "Save" }
+            }
+        }
+    });
+
+    rsx! {
+        Dialog {
+            open: true,
+            on_close: move |_| target.set(None),
+            title: format!("Edit {}", kind.label()),
+            footer: footer,
+            div { class: "space-y-4",
+                Field { label: "Name", required: true,
+                    Input {
+                        value: name(),
+                        on_input: move |value: String| name.set(value),
+                    }
+                }
+                div { class: "grid gap-3 sm:grid-cols-2",
+                    Field { label: "Amount", required: true,
+                        Input {
+                            value: amount(),
+                            r#type: "text",
+                            on_input: move |value: String| amount.set(value),
+                        }
+                    }
+                    Field { label: "Currency",
+                        SelectMenu {
+                            value: currency(),
+                            options: currency_options.clone(),
+                            on_change: move |value: String| currency.set(value),
+                            searchable: true,
+                            class: "w-full",
+                        }
+                    }
+                }
+                div { class: "grid gap-3 sm:grid-cols-2",
+                    Field { label: if kind == EditKind::OneOff { "Date" } else { "Start date" },
+                        DatePicker {
+                            value: date(),
+                            on_input: move |value: String| date.set(value),
+                        }
+                    }
+                    if kind != EditKind::OneOff && kind != EditKind::Debt {
+                        Field { label: "End date",
+                            DatePicker {
+                                value: end_date(),
+                                on_input: move |value: String| end_date.set(value),
+                            }
+                        }
+                    }
+                }
+                if kind == EditKind::Debt {
+                    Field { label: "Monthly payment",
+                        Input {
+                            value: monthly(),
+                            r#type: "text",
+                            on_input: move |value: String| monthly.set(value),
+                        }
+                    }
+                }
+                div { class: "grid gap-3 sm:grid-cols-2",
+                    Field { label: "Account",
+                        SelectMenu {
+                            value: account(),
+                            options: account_options.clone(),
+                            on_change: move |value: String| account.set(value),
+                            searchable: true,
+                            class: "w-full",
+                        }
+                    }
+                    Field { label: "Category",
+                        SelectMenu {
+                            value: category(),
+                            options: category_options.clone(),
+                            on_change: move |value: String| category.set(value),
+                            searchable: true,
+                            class: "w-full",
+                        }
+                    }
+                }
+                Field { label: "Notes",
+                    Textarea {
+                        value: notes(),
+                        on_input: move |value: String| notes.set(value),
+                    }
+                }
+                if !error().is_empty() {
+                    p { class: "text-sm text-red-500", {error()} }
+                }
+            }
+        }
+    }
+}

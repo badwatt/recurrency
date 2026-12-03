@@ -33,6 +33,7 @@ pub mod update_banner;
 pub mod label_combobox;
 pub use label_combobox::{AccountCombobox, CategoryCombobox};
 pub use logo_image::logo_image_with_fallback;
+pub mod entity_dialog;
 pub mod entry_form;
 pub mod field;
 pub mod money_card;

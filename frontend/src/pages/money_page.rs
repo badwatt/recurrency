@@ -9,6 +9,7 @@ use crate::components::badge::{Badge, BadgeVariant};
 use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
+use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
 use crate::components::input::Input;
 use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
@@ -200,6 +201,79 @@ const ADD_KINDS: [(
     ),
 ];
 
+/// The record the editor opens on.
+fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
+    match kind {
+        MoneyKind::Subscription | MoneyKind::Budget => {
+            let subscriptions = SUBSCRIPTIONS();
+            let sub = subscriptions
+                .subscriptions
+                .iter()
+                .find(|sub| sub.id == id)?;
+            Some(EditTarget {
+                kind: if kind == MoneyKind::Budget {
+                    EditKind::Budget
+                } else {
+                    EditKind::Subscription
+                },
+                id: sub.id,
+                name: sub.name.clone(),
+                amount: sub.amount.to_string(),
+                currency: sub.currency.clone(),
+                date: sub.start_date,
+                end_date: sub.end_date,
+                account_id: sub.account_id,
+                category_id: sub.category_id,
+                notes: sub.notes.clone().unwrap_or_default(),
+                frequency: sub.frequency.clone(),
+                monthly_payment: String::new(),
+                debt_type: String::new(),
+            })
+        }
+        MoneyKind::OneOff => {
+            let transactions = TRANSACTIONS();
+            let txn = transactions.transactions.iter().find(|txn| txn.id == id)?;
+            Some(EditTarget {
+                kind: EditKind::OneOff,
+                id: txn.id,
+                name: txn.name.clone(),
+                amount: txn.amount.to_string(),
+                currency: txn.currency.clone(),
+                date: txn.date,
+                end_date: None,
+                account_id: txn.account_id,
+                category_id: txn.category_id,
+                notes: txn.notes.clone().unwrap_or_default(),
+                frequency: String::new(),
+                monthly_payment: String::new(),
+                debt_type: String::new(),
+            })
+        }
+        MoneyKind::Debt | MoneyKind::All => {
+            let debts = DEBTS();
+            let debt = debts.debts.iter().find(|debt| debt.id == id)?;
+            Some(EditTarget {
+                kind: EditKind::Debt,
+                id: debt.id,
+                name: debt.name.clone(),
+                amount: debt.total_amount.to_string(),
+                currency: debt.currency.clone(),
+                date: debt.start_date,
+                end_date: None,
+                account_id: debt.account_id,
+                category_id: debt.category_id,
+                notes: debt.notes.clone().unwrap_or_default(),
+                frequency: String::new(),
+                monthly_payment: debt
+                    .monthly_payment
+                    .map(|value| value.to_string())
+                    .unwrap_or_default(),
+                debt_type: debt.debt_type.clone(),
+            })
+        }
+    }
+}
+
 /// How far a debt is: instalments when the plan has them, the paid share of the
 /// amount otherwise. A debt always shows its bar.
 fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, String, bool)> {
@@ -342,6 +416,7 @@ pub fn MoneyPage() -> Element {
     let mut sort_open = use_signal(|| false);
     let mut as_list = use_signal(|| false);
     let mut pay_for = use_signal(|| None::<Uuid>);
+    let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
     let mut pay_amount = use_signal(String::new);
     let mut pay_error = use_signal(String::new);
 
@@ -770,11 +845,8 @@ pub fn MoneyPage() -> Element {
                                         });
                                     },
                                     on_edit: move |_| {
-                                        navigator().push(match kind {
-                                            MoneyKind::Subscription | MoneyKind::Budget => crate::Route::Subscriptions {},
-                                            MoneyKind::Debt => crate::Route::Debts {},
-                                            _ => crate::Route::Transactions {},
-                                        });
+                                        let record = edit_target_for(kind, id);
+                                        edit_target.set(record);
                                     },
                                     on_delete: move |_| {
                                         spawn(async move {
@@ -845,6 +917,15 @@ pub fn MoneyPage() -> Element {
                     searchable: true,
                     placeholder: "Choose…",
                     class: "w-full",
+                }
+            }
+
+            EntityDialog {
+                target: edit_target,
+                on_saved: move |_| {
+                    spawn(async move {
+                        reload_money().await;
+                    });
                 }
             }
 
