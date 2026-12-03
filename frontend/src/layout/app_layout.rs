@@ -13,7 +13,7 @@ use crate::theme::hooks::apply_theme_class;
 use crate::utils::scroll::scroll_to_top;
 #[cfg(all(target_os = "linux", feature = "desktop"))]
 use dioxus::desktop::use_muda_event_handler;
-use dioxus_icons::lucide::Search;
+use dioxus_icons::lucide::{Search, X};
 
 // Branded app loader (auth init, pre-WASM)
 #[allow(non_snake_case)]
@@ -31,7 +31,7 @@ pub fn AppLoader() -> Element {
 }
 use crate::state::auth::AUTH;
 use crate::state::create_intent::{CREATE_INTENT, CreateIntent};
-use crate::state::money_search::MONEY_SEARCH;
+use crate::state::money_search::{MONEY_SEARCH, SEARCH_OPEN};
 use dioxus::prelude::*;
 
 /// Icon enum for nav and theme icons.
@@ -279,6 +279,7 @@ pub fn AppLayout() -> Element {
             | crate::Route::Categories {}
     );
 
+    let on_money = matches!(&current_route, crate::Route::Money {});
     rsx! {
         a {
             href: "#main-content",
@@ -364,21 +365,26 @@ pub fn AppLayout() -> Element {
                                 class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
                                 oninput: move |event| {
                                     *MONEY_SEARCH.write() = event.value();
-                                    if !matches!(current_route, crate::Route::Money {}) {
+                                    if !on_money {
                                         nav.push(crate::Route::Money {});
                                     }
                                 },
                             }
                         }
                     }
-                    // On a phone the magnifier opens Money, which shows the field.
+                    // On a phone the magnifier unfolds the search bar.
                     IconButton {
                         label: "Search".to_string(),
-                        variant: ButtonVariant::Outline,
+                        variant: if SEARCH_OPEN() { ButtonVariant::Primary } else { ButtonVariant::Outline },
                         size: ButtonSize::Icon,
                         class: "md:hidden".to_string(),
                         onclick: move |_| {
-                            nav.push(crate::Route::Money {});
+                            *SEARCH_OPEN.write() = !SEARCH_OPEN();
+                            if SEARCH_OPEN() {
+                                let _ = dioxus::document::eval(
+                                    "setTimeout(function(){var f=document.getElementById('money-search'); if(f) f.focus();}, 80);",
+                                );
+                            }
                         },
                         Search { size: 16 }
                     }
@@ -400,6 +406,38 @@ pub fn AppLayout() -> Element {
                             class: "inline-flex items-center justify-center rounded-full p-0.5 ring-primary/40 hover:ring-2 transition-all",
                             UserAvatar {}
                         }
+                    }
+                }
+            }
+
+            if SEARCH_OPEN() {
+                div {
+                    class: "flex items-center gap-2 border-b border-border/50 bg-background/95 px-3 py-2 md:hidden",
+                    div { class: "relative flex-1",
+                        span { class: "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground",
+                            Search { size: 14 }
+                        }
+                        input {
+                            id: "money-search-mobile",
+                            r#type: "text",
+                            aria_label: "Search money",
+                            placeholder: "Search",
+                            value: "{money_search}",
+                            class: "h-10 w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
+                            oninput: move |event| {
+                                *MONEY_SEARCH.write() = event.value();
+                                if !on_money {
+                                    nav.push(crate::Route::Money {});
+                                }
+                            },
+                        }
+                    }
+                    IconButton {
+                        label: "Close search".to_string(),
+                        variant: ButtonVariant::Ghost,
+                        size: ButtonSize::Icon,
+                        onclick: move |_| *SEARCH_OPEN.write() = false,
+                        X { size: 16 }
                     }
                 }
             }
