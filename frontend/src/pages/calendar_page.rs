@@ -6,7 +6,7 @@ use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, 
 use crate::components::dialog::Dialog;
 use crate::components::logo_image_with_fallback;
 use crate::components::month_picker::MonthPicker;
-use crate::components::page_header::PageHeader;
+use crate::components::page_layout::PageLayout;
 use crate::components::skeleton::{Skeleton, SkeletonCalendar};
 use crate::models::subscription::CalendarItem;
 use crate::pages::dashboard::{build_month_budgets, total_budget, total_pending};
@@ -358,11 +358,10 @@ pub fn CalendarPage() -> Element {
     };
 
     rsx! {
-        div { class: "p-4 md:p-6 flex flex-col gap-6 page-enter",
-            // Header
-            div { class: "flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3",
-                PageHeader { title: "Calendar", subtitle: "Upcoming payments" }
-            }
+        PageLayout {
+            title: "Calendar".to_string(),
+            subtitle: "Upcoming payments".to_string(),
+            actions: rsx! {},
 
             div { class: "grid grid-cols-1 gap-3 sm:grid-cols-2",
                 div { class: "rounded-xl border border-border/60 bg-card p-4",
