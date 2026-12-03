@@ -120,20 +120,6 @@ pub fn MoneyCard(
                     ConvertedAmount { amount: amount, currency: currency.clone() }
                 }
 
-                if let Some(percent) = progress {
-                    div { class: "space-y-1",
-                        div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
-                            div {
-                                class: "h-full rounded-full bg-primary",
-                                style: "width: {percent.clamp(0, 100)}%",
-                            }
-                        }
-                        p { class: "text-[11px] font-medium text-muted-foreground",
-                            {progress_label.clone()}
-                        }
-                    }
-                }
-
                 div { class: "flex flex-wrap items-center gap-1.5",
                     span {
                         class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
@@ -149,19 +135,19 @@ pub fn MoneyCard(
                             {label}
                         }
                     }
+                    if can_pay {
+                        Button {
+                            variant: ButtonVariant::Outline,
+                            size: ButtonSize::Xs,
+                            class: "ml-auto".to_string(),
+                            onclick: move |_| on_pay.call(()),
+                            "Pay"
+                        }
+                    }
                 }
 
                 if !selection_mode {
                     div { class: "mt-auto flex items-center gap-0.5 pt-1",
-                        if can_pay {
-                            Button {
-                                variant: ButtonVariant::Outline,
-                                size: ButtonSize::Xs,
-                                class: "mr-1".to_string(),
-                                onclick: move |_| on_pay.call(()),
-                                "Pay"
-                            }
-                        }
                         Tooltip { content: notes.clone(),
                             IconButton {
                                 label: "Notes".to_string(),
@@ -205,6 +191,20 @@ pub fn MoneyCard(
                             class: "text-red-500 hover:bg-red-500/10".to_string(),
                             onclick: move |_| on_delete.call(()),
                             Trash { size: 14 }
+                        }
+                    }
+                }
+
+                if let Some(percent) = progress {
+                    div { class: "space-y-1",
+                        div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
+                            div {
+                                class: "h-full rounded-full bg-primary",
+                                style: "width: {percent.clamp(0, 100)}%",
+                            }
+                        }
+                        p { class: "text-[11px] font-medium text-muted-foreground",
+                            {progress_label.clone()}
                         }
                     }
                 }
