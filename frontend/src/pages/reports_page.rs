@@ -2,7 +2,7 @@ use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, 
 use crate::components::card::{Card, CardRadius};
 use crate::components::chart::{DonutChart, DonutData, LineChart, LineData};
 use crate::components::month_picker::MonthPicker;
-use crate::components::page_header::PageHeader;
+use crate::components::page_layout::PageLayout;
 use crate::components::popover::{Popover, PopoverAlign};
 use crate::components::skeleton::{ReportCardSkeleton, ReportDonutSkeleton, ReportTableSkeleton};
 use crate::components::toast::TOAST;
@@ -425,10 +425,10 @@ pub fn ReportsPage() -> Element {
     };
 
     rsx! {
-        div { class: "p-4 md:p-6 flex flex-col gap-6 overflow-x-hidden page-enter",
-            // Header
-            div { class: "flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3",
-                PageHeader { title: "Reports", subtitle: "Analyze your spending patterns" }
+        PageLayout {
+            title: "Reports".to_string(),
+            subtitle: "Analyze your spending patterns".to_string(),
+            actions: rsx! {
                 div { class: "flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3",
                     div { class: "flex items-center gap-2",
                         IconButton {
@@ -508,8 +508,7 @@ pub fn ReportsPage() -> Element {
                         }
                     }
                 }
-            }
-
+            },
             {if is_loading() {
                 rsx! {
                     div { class: "flex flex-col gap-6",
