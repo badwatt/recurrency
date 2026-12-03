@@ -1,5 +1,6 @@
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::card::Card;
+use crate::components::entity_dialog::EntityDialog;
 use crate::components::segmented::{SegmentOption, SegmentedControl};
 use chrono::{Datelike, Local, NaiveDate};
 use dioxus::prelude::*;
@@ -18,6 +19,7 @@ use crate::models::transaction::Transaction;
 use crate::state::accounts::ACCOUNTS;
 use crate::state::auth::AUTH;
 use crate::state::categories::CATEGORIES;
+use crate::state::debts::DEBTS;
 use crate::state::rates::RatesState;
 use crate::state::subscriptions::SUBSCRIPTIONS;
 use crate::state::transactions::TRANSACTIONS;
@@ -717,9 +719,10 @@ pub fn Dashboard() -> Element {
         .unwrap_or_else(|| "there".to_string());
 
     let upcoming = upcoming_payments(&sub_state.subscriptions, &txns_state.transactions, today);
-    let upcoming_top5: Vec<_> = upcoming.iter().take(5).collect();
+    let upcoming_top5: Vec<UpcomingPayment> = upcoming.iter().take(5).cloned().collect();
 
     let mut add_open = use_signal(|| false);
+    let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
     let mut hovered_account = use_signal(|| None::<Uuid>);
     let mut hovered_category = use_signal(|| None::<Uuid>);
     let mut ledger_view = use_signal(|| LedgerView::Accounts);
@@ -806,6 +809,23 @@ pub fn Dashboard() -> Element {
                 }
             }
 
+
+            EntityDialog {
+                target: edit_target,
+                on_saved: move |_| {
+                    spawn(async move {
+                        if let Ok(data) = Storage::list_subscriptions().await {
+                            SUBSCRIPTIONS.write().set_data(data);
+                        }
+                        if let Ok(data) = Storage::list_transactions().await {
+                            TRANSACTIONS.write().set_data(data);
+                        }
+                        if let Ok(data) = Storage::list_debts().await {
+                            DEBTS.write().set_data(data);
+                        }
+                    });
+                }
+            }
 
             // Hero: fixed budget + pending from today
             div { class: "rounded-2xl border border-border/60 bg-card overflow-hidden",
@@ -930,6 +950,24 @@ pub fn Dashboard() -> Element {
                                             div {
                                                 key: "{payment.id}",
                                                 class: row_class.to_string(),
+                                                onclick: move |_| {
+                                                    let kind = if payment.is_transaction {
+                                                        crate::pages::money_page::MoneyKind::OneOff
+                                                    } else if DEBTS()
+                                                        .debts
+                                                        .iter()
+                                                        .any(|debt| debt.id == payment.id)
+                                                    {
+                                                        crate::pages::money_page::MoneyKind::Debt
+                                                    } else {
+                                                        crate::pages::money_page::MoneyKind::Subscription
+                                                    };
+                                                    if let Some(record) =
+                                                        crate::pages::money_page::edit_target_for(kind, payment.id)
+                                                    {
+                                                        edit_target.set(Some(record));
+                                                    }
+                                                },
                                                 onmouseenter: move |_| {
                                                     hovered_account.set(Some(account_id));
                                                     hovered_category.set(Some(category_id));

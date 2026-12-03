@@ -202,7 +202,7 @@ const ADD_KINDS: [(
 ];
 
 /// The record the editor opens on.
-fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
+pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
     match kind {
         MoneyKind::Subscription | MoneyKind::Budget => {
             let subscriptions = SUBSCRIPTIONS();
