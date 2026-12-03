@@ -964,9 +964,13 @@ pub fn Dashboard() -> Element {
                                         let days_label = next_billing_days_text(Some(payment.date));
                                         let today_flag = is_today_fn(payment.date);
                                         let logo_url = payment.logo_url.clone();
-                                        let linked = hovered_account() == Some(account_id)
-                                            || (ledger_view() == LedgerView::Categories
-                                                && hovered_category() == Some(category_id));
+                                        // Only the dimension on screen decides what
+                                        // lights up: by account, or by category.
+                                        let linked = if ledger_view() == LedgerView::Categories {
+                                            hovered_category() == Some(category_id)
+                                        } else {
+                                            hovered_account() == Some(account_id)
+                                        };
                                         let row_class = if linked {
                                             "flex items-center justify-between py-2.5 -mx-2 px-2 rounded-lg bg-primary/5 transition-colors"
                                         } else {
