@@ -784,8 +784,31 @@ pub fn MoneyPage() -> Element {
                         for item in visible.clone() {
                             div {
                                 key: "{item.id}",
-                                class: "flex items-center gap-3 rounded-xl border border-border/40 bg-card/80 px-4 py-3",
-                                div { class: "flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted",
+                                class: "relative flex items-center gap-3 overflow-hidden rounded-xl border border-border/40 bg-card/80 px-4 py-3",
+                                if let Some(url) = item.logo_url.as_deref() {
+                                    img {
+                                        src: url.to_string(),
+                                        alt: "",
+                                        aria_hidden: "true",
+                                        class: "pointer-events-none absolute inset-0 h-full w-full select-none object-cover",
+                                        style: "opacity:0.28; filter:blur(52px) saturate(1.7); transform:scale(1.35);",
+                                    }
+                                    div {
+                                        class: "pointer-events-none absolute inset-0",
+                                        style: "background-color: var(--card); opacity: 0.75;",
+                                    }
+                                }
+                                if let Some(percent) = debt_progress(item.kind, &item)
+                                    .map(|(percent, _, _)| percent)
+                                {
+                                    div { class: "absolute bottom-0 left-0 right-0 h-[3px] bg-muted",
+                                        div {
+                                            class: "h-full bg-primary",
+                                            style: "width: {percent.clamp(0, 100)}%;",
+                                        }
+                                    }
+                                }
+                                div { class: "relative z-10 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted",
                                     {logo_image_with_fallback(
                                         &format!("money-row-{}", item.id),
                                         item.logo_url.as_deref(),
@@ -793,7 +816,7 @@ pub fn MoneyPage() -> Element {
                                         "h-9 w-9 object-contain",
                                     )}
                                 }
-                                div { class: "min-w-0 flex-1",
+                                div { class: "relative z-10 min-w-0 flex-1",
                                     div { class: "flex items-center gap-2",
                                         p { class: "truncate text-sm font-semibold", {item.name.clone()} }
                                         Badge { variant: BadgeVariant::Secondary,
