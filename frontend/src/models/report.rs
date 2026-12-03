@@ -6,9 +6,13 @@ pub struct MonthlySummary {
     pub year: i32,
     pub month: u32,
     pub subscriptions_total: Decimal,
+    /// The API names this kind "one-off payments"; the old key still answers.
+    #[serde(rename = "one_off_payments_total", alias = "transactions_total")]
     pub transactions_total: Decimal,
     pub overall_total: Decimal,
     pub subscriptions_count: i64,
+    /// Same key change as the total above.
+    #[serde(rename = "one_off_payments_count", alias = "transactions_count")]
     pub transactions_count: i64,
 }
 

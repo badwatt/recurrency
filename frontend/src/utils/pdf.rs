@@ -62,7 +62,7 @@ pub fn build_report_pdf(
     );
     let summary = &report.monthly_summary;
     let footer_right = format!(
-        "{} active subscriptions · {} transactions",
+        "{} active subscriptions · {} one-off payments",
         summary.subscriptions_count, summary.transactions_count
     );
     let mut pdf = Pdf::new(period, footer_right);

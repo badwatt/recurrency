@@ -461,7 +461,7 @@ pub fn TransactionsPage() -> Element {
                                     // Month header
                                     div { class: "flex items-center justify-between rounded-lg bg-muted/50 px-4 py-2",
                                         span { class: "text-sm font-semibold text-muted-foreground",
-                                            "{group.label} · {group.transactions.len()} transactions"
+                                            "{group.label} · {group.transactions.len()} one-off payments"
                                         }
                                         span { class: "amount-sensitive text-sm font-bold",
                                             {format_currency(group.total, &currency)}
