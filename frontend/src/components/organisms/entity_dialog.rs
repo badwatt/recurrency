@@ -77,6 +77,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut logo = use_signal(String::new);
     let mut schedule_day = use_signal(String::new);
     let mut show_end = use_signal(|| false);
+    let mut show_first = use_signal(|| false);
     let mut recurrence = use_signal(crate::models::subscription::Recurrence::default);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
@@ -130,6 +131,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         schedule_day.set(record.schedule_day.clone());
         recurrence.set(record.recurrence.clone());
         show_end.set(record.end_date.is_some());
+        show_first.set(record.kind != EditKind::OneOff);
         error.set(String::new());
     });
 
@@ -400,36 +402,52 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                         BillingSchedule { recurrence: recurrence }
                     }
                 }
-                Field { label: if kind == EditKind::OneOff { "Date" } else { "First payment" },
-                    DatePicker {
-                        value: date(),
-                        on_input: move |value: String| date.set(value),
+                if kind == EditKind::OneOff {
+                    Field { label: "Date",
+                        DatePicker {
+                            value: date(),
+                            on_input: move |value: String| date.set(value),
+                        }
+                    }
+                } else {
+                    div { class: "space-y-2",
+                        if show_first() {
+                            DatePicker {
+                                value: date(),
+                                on_input: move |value: String| {
+                                    if value.is_empty() {
+                                        show_first.set(false);
+                                    }
+                                    date.set(value);
+                                },
+                            }
+                        } else {
+                            Button {
+                                variant: ButtonVariant::Outline,
+                                size: ButtonSize::Sm,
+                                onclick: move |_| show_first.set(true),
+                                "Add a first payment"
+                            }
+                        }
                     }
                 }
                 if kind != EditKind::OneOff && kind != EditKind::Debt {
                     div { class: "space-y-2",
                         if show_end() {
-                            Button {
-                                variant: ButtonVariant::Ghost,
-                                size: ButtonSize::Sm,
-                                class: "px-0 text-muted-foreground".to_string(),
-                                onclick: move |_| {
-                                    end_date.set(String::new());
-                                    show_end.set(false);
-                                },
-                                X { size: 13 }
-                                "Remove end date"
-                            }
                             DatePicker {
                                 value: end_date(),
-                                on_input: move |value: String| end_date.set(value),
+                                on_input: move |value: String| {
+                                    if value.is_empty() {
+                                        show_end.set(false);
+                                    }
+                                    end_date.set(value);
+                                },
                             }
                         } else {
                             Button {
                                 variant: ButtonVariant::Outline,
                                 size: ButtonSize::Sm,
                                 onclick: move |_| show_end.set(true),
-                                Plus { size: 13 }
                                 "Add an end date"
                             }
                         }
