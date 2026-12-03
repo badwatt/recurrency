@@ -378,6 +378,22 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             on_change: move |value: String| account.set(value),
                             searchable: true,
                             class: "w-full",
+                            create_label: Some("Create account".to_string()),
+                            on_create: Some(EventHandler::new(move |name: String| {
+                                spawn(async move {
+                                    let request = crate::models::account::CreateAccountRequest {
+                                        name,
+                                        icon: Some("Wallet".to_string()),
+                                        color: Some("#6b7280".to_string()),
+                                    };
+                                    if let Ok(created) = Storage::create_account(&request).await {
+                                        if let Ok(data) = Storage::list_accounts().await {
+                                            ACCOUNTS.write().set_data(data);
+                                        }
+                                        account.set(created.id.to_string());
+                                    }
+                                });
+                            })),
                         }
                     }
                     Field { label: "Category",
@@ -387,6 +403,22 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                             on_change: move |value: String| category.set(value),
                             searchable: true,
                             class: "w-full",
+                            create_label: Some("Create category".to_string()),
+                            on_create: Some(EventHandler::new(move |name: String| {
+                                spawn(async move {
+                                    let request = crate::models::category::CreateCategoryRequest {
+                                        name,
+                                        icon: Some("Tag".to_string()),
+                                        color: Some("#6b7280".to_string()),
+                                    };
+                                    if let Ok(created) = Storage::create_category(&request).await {
+                                        if let Ok(data) = Storage::list_categories().await {
+                                            CATEGORIES.write().set_data(data);
+                                        }
+                                        category.set(created.id.to_string());
+                                    }
+                                });
+                            })),
                         }
                     }
                 }

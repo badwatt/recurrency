@@ -30,6 +30,9 @@ pub fn SelectMenu(
     disabled: Option<bool>,
     class: Option<String>,
     id: Option<String>,
+    /// When the search matches nothing, offer to create it (the label).
+    create_label: Option<String>,
+    on_create: Option<EventHandler<String>>,
 ) -> Element {
     let searchable = searchable.unwrap_or(false);
     let placeholder = placeholder.unwrap_or_else(|| "Select...".to_string());
@@ -70,6 +73,12 @@ pub fn SelectMenu(
                 || option.label.to_lowercase().contains(&query_value)
         })
         .collect();
+
+    let typed = query().trim().to_string();
+    let can_create = !typed.is_empty()
+        && !visible
+            .iter()
+            .any(|option| option.label.to_lowercase() == typed.to_lowercase());
 
     rsx! {
         div { class: "relative {extra_class}",
@@ -173,6 +182,23 @@ pub fn SelectMenu(
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                    if let Some(label) = create_label.clone() {
+                        if let Some(event) = on_create {
+                            if can_create {
+                                button {
+                                    r#type: "button",
+                                    class: "mt-1 flex w-full items-center gap-2 border-t border-border/60 px-3 py-2 text-left text-sm text-primary hover:bg-muted",
+                                    onclick: move |_| {
+                                        let value = typed.clone();
+                                        open.set(false);
+                                        query.set(String::new());
+                                        event.call(value);
+                                    },
+                                    {format!("{label} \u{201c}{typed}\u{201d}")}
                                 }
                             }
                         }

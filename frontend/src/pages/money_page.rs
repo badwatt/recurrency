@@ -887,7 +887,7 @@ pub fn MoneyPage() -> Element {
                                         }
                                     },
                                     on_notes: move |_| {
-                                        if let Some(mut record) = edit_target_for(kind, id) {
+                                        if let Some(record) = edit_target_for(kind, id) {
                                             edit_target.set(Some(record));
                                         }
                                     },
