@@ -129,6 +129,11 @@ impl Default for Recurrence {
     }
 }
 
+/// What the API calls a plain subscription when the field is missing.
+fn default_subscription_kind() -> String {
+    "subscription".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Subscription {
     pub id: Uuid,
@@ -150,6 +155,9 @@ pub struct Subscription {
     #[serde(default)]
     pub end_date: Option<NaiveDate>,
     pub next_billing_date: Option<NaiveDate>,
+    /// `subscription` or `budget`: the same recurrence, a different kind of money.
+    #[serde(default = "default_subscription_kind")]
+    pub kind: String,
     pub is_active: bool,
     pub notes: Option<String>,
     pub logo_url: Option<String>,
@@ -239,6 +247,7 @@ mod tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(NaiveDate::from_ymd_opt(2024, 2, 1).unwrap()),
+            kind: "subscription".to_string(),
             is_active: true,
             notes: None,
             logo_url: None,
@@ -504,7 +513,8 @@ mod subscription_tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
-            is_active: active,
+            kind: "subscription".to_string(),
+            is_active: true,
             notes: None,
             logo_url: None,
             created_at: chrono::DateTime::UNIX_EPOCH,
@@ -655,6 +665,7 @@ mod subscription_tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
+            kind: "subscription".to_string(),
             is_active: false,
             notes: None,
             logo_url: None,
@@ -706,6 +717,7 @@ mod subscription_tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
+            kind: "subscription".to_string(),
             is_active: true,
             notes: None,
             logo_url: None,
@@ -732,6 +744,7 @@ mod subscription_tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: None,
+            kind: "subscription".to_string(),
             is_active: true,
             notes: None,
             logo_url: None,
@@ -759,6 +772,7 @@ mod subscription_tests {
                 start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
                 end_date: None,
                 next_billing_date: None,
+                kind: "subscription".to_string(),
                 is_active: true,
                 notes: None,
                 logo_url: None,
@@ -803,6 +817,7 @@ mod subscription_tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: Some(next),
+            kind: "subscription".to_string(),
             is_active: true,
             notes: None,
             logo_url: None,

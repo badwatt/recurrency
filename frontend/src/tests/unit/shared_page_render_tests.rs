@@ -323,6 +323,7 @@ fn sample_subscription(
             None,
         ),
         start_date: start,
+        kind: "subscription".to_string(),
         end_date: None,
         next_billing_date: Some(start),
         is_active: true,

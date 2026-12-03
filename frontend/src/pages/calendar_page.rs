@@ -235,11 +235,6 @@ pub fn CalendarPage() -> Element {
     let month_pending_display = format_currency(month_pending, &currency);
     let days = calendar_days(year, month, &first_day);
     let now = Local::now().date_naive();
-    let month_label = format!(
-        "{} {}",
-        MONTH_NAMES.get(month as usize).unwrap_or(&""),
-        year
-    );
     let weekday_headers = if first_day == "sunday" {
         WEEKDAYS_SUNDAY
     } else {

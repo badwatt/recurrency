@@ -1301,6 +1301,7 @@ mod tests {
             start_date,
             end_date: None,
             next_billing_date,
+            kind: "subscription".to_string(),
             is_active,
             notes: None,
             logo_url: None,

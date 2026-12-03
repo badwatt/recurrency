@@ -125,6 +125,7 @@ mod tests {
             start_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             end_date: None,
             next_billing_date: next_billing,
+            kind: "subscription".to_string(),
             is_active: active,
             notes: None,
             logo_url: None,

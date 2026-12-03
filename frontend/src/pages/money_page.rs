@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{Eye, EyeOff, Plus, Trash, X};
+use dioxus_icons::lucide::{Eye, EyeOff, PiggyBank, Plus, Receipt, Repeat, Trash, Wallet, X};
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -31,17 +31,25 @@ pub enum MoneyKind {
     #[default]
     All,
     Subscription,
+    Budget,
     Debt,
     OneOff,
 }
 
 impl MoneyKind {
-    const ALL: [Self; 4] = [Self::All, Self::Subscription, Self::Debt, Self::OneOff];
+    const ALL: [Self; 5] = [
+        Self::All,
+        Self::Subscription,
+        Self::Budget,
+        Self::Debt,
+        Self::OneOff,
+    ];
 
     fn label(self) -> &'static str {
         match self {
             Self::All => "All",
             Self::Subscription => "Subscriptions",
+            Self::Budget => "Budgets",
             Self::Debt => "Debts",
             Self::OneOff => "One-off payments",
         }
@@ -74,7 +82,11 @@ fn items() -> Vec<MoneyItem> {
         .iter()
         .map(|sub| MoneyItem {
             id: sub.id,
-            kind: MoneyKind::Subscription,
+            kind: if sub.kind == "budget" {
+                MoneyKind::Budget
+            } else {
+                MoneyKind::Subscription
+            },
             name: sub.name.clone(),
             amount: sub.amount,
             currency: sub.currency.clone(),
@@ -173,7 +185,7 @@ fn chosen_items(selected: &HashSet<Uuid>, kinds: &[(Uuid, MoneyKind)]) -> Vec<(U
 async fn apply_to_selection(chosen: Vec<(Uuid, MoneyKind)>, field: BulkField, value: Uuid) {
     for (id, kind) in chosen {
         match kind {
-            MoneyKind::Subscription => {
+            MoneyKind::Subscription | MoneyKind::Budget => {
                 let req = crate::models::subscription::UpdateSubscriptionRequest {
                     account_id: (field == BulkField::Account).then_some(value),
                     category_id: (field == BulkField::Category).then_some(value),
@@ -205,7 +217,7 @@ async fn apply_to_selection(chosen: Vec<(Uuid, MoneyKind)>, field: BulkField, va
 /// Only a subscription carries a stopped flag; debts stop when nothing is owed.
 async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) {
     for (id, kind) in chosen {
-        if kind == MoneyKind::Subscription {
+        if matches!(kind, MoneyKind::Subscription | MoneyKind::Budget) {
             let req = crate::models::subscription::UpdateSubscriptionRequest {
                 is_active: Some(active),
                 ..Default::default()
@@ -219,7 +231,7 @@ async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) 
 async fn delete_selection(chosen: Vec<(Uuid, MoneyKind)>) {
     for (id, kind) in chosen {
         match kind {
-            MoneyKind::Subscription => {
+            MoneyKind::Subscription | MoneyKind::Budget => {
                 let _ = Storage::delete_subscription(&id).await;
             }
             MoneyKind::OneOff => {
@@ -278,7 +290,13 @@ pub fn MoneyPage() -> Element {
     let needle = MONEY_SEARCH().trim().to_lowercase();
     let kind = filter();
     let all = items();
-    let counts = [MoneyKind::Subscription, MoneyKind::Debt, MoneyKind::OneOff].map(|wanted| {
+    let counts = [
+        MoneyKind::Subscription,
+        MoneyKind::Budget,
+        MoneyKind::Debt,
+        MoneyKind::OneOff,
+    ]
+    .map(|wanted| {
         (
             wanted,
             all.iter().filter(|item| item.kind == wanted).count(),
@@ -496,7 +514,7 @@ pub fn MoneyPage() -> Element {
                             class: if selected().contains(&item.id) {
                                 "p-4 ring-1 ring-primary/50"
                             } else {
-                                "p-4"
+                                "p-4 transition-colors hover:bg-muted/40"
                             },
                             div {
                                 class: if selecting() { "flex cursor-pointer flex-col gap-3" } else { "flex flex-col gap-3" },
@@ -530,7 +548,17 @@ pub fn MoneyPage() -> Element {
                                     }
                                 }
                                 div {
-                                    h2 { class: "truncate font-semibold", "{item.name}" }
+                                    div { class: "flex items-center gap-1.5",
+                                        span { class: "text-muted-foreground",
+                                            match item.kind {
+                                                MoneyKind::Subscription => rsx! { Repeat { size: 14 } },
+                                                MoneyKind::Budget => rsx! { PiggyBank { size: 14 } },
+                                                MoneyKind::Debt => rsx! { Wallet { size: 14 } },
+                                                _ => rsx! { Receipt { size: 14 } },
+                                            }
+                                        }
+                                        h2 { class: "truncate font-semibold", "{item.name}" }
+                                    }
                                     p { class: "text-xs text-muted-foreground",
                                         "Next: {format_display_date(&item.date)}"
                                     }
