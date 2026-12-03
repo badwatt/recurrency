@@ -18,7 +18,6 @@ use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_layout::PageLayout;
 use crate::components::search_input::SearchInput;
-use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::state::accounts::ACCOUNTS;
 use crate::state::categories::CATEGORIES;
 use crate::state::debts::DEBTS;
@@ -28,6 +27,7 @@ use crate::state::transactions::TRANSACTIONS;
 use crate::storage::provider::Storage;
 use crate::utils::dates::format_display_date;
 use crate::utils::format::format_currency;
+use crate::utils::icons::icon_display;
 
 /// Everything the user pays for is money: a subscription, a debt or a one-off
 /// payment. One screen, one list, and a chip to narrow it down.
@@ -511,7 +511,8 @@ pub fn MoneyPage() -> Element {
     let needle_all = needle.clone();
     let needle_all_for_all = needle.clone();
     let needle_dialog = needle.clone();
-    let needle_delete = needle.clone();
+    let needle_sheet_account = needle.clone();
+    let needle_sheet_category = needle.clone();
 
     rsx! {
         PageLayout {
@@ -945,49 +946,75 @@ pub fn MoneyPage() -> Element {
                 }
                 .to_string(),
                 sheet: true,
-                SelectMenu {
-                    value: bulk_value(),
-                    options: match bulk_field() {
-                        Some(BulkField::Account) => ACCOUNTS()
-                            .accounts
-                            .iter()
-                            .map(|account| SelectOption::new(account.id.to_string(), account.name.clone()))
-                            .collect::<Vec<_>>(),
-                        _ => CATEGORIES()
-                            .categories
-                            .iter()
-                            .filter(|category| !category.is_system)
-                            .map(|category| {
-                                SelectOption::new(category.id.to_string(), category.name.clone())
-                            })
-                            .collect::<Vec<_>>(),
-                    },
-                    on_change: move |value: String| {
-                        let Ok(id) = Uuid::parse_str(&value) else {
-                            return;
-                        };
-                        let Some(field) = bulk_field() else {
-                            return;
-                        };
-                        let chosen = chosen_items(
-                            &selected(),
-                            &visible_kinds_for(filter(), &needle_delete, inactive_only()),
-                        );
-                        if chosen.is_empty() {
-                            return;
-                        }
-                        busy.set(true);
-                        spawn(async move {
-                            apply_to_selection(chosen, field, id).await;
-                            busy.set(false);
-                            bulk_field.set(None);
-                            bulk_value.set(String::new());
-                            selected.write().clear();
-                        });
-                    },
-                    searchable: true,
-                    placeholder: "Choose…",
-                    class: "w-full",
+                // The sheet lists the choices as rows, the way the design's
+                // pickers do, instead of asking twice through a select.
+                div { class: "max-h-[55vh] space-y-1 overflow-y-auto",
+                    match bulk_field() {
+                        Some(BulkField::Account) => rsx! {
+                            for account in ACCOUNTS().accounts {
+                                button {
+                                    key: "{account.id}",
+                                    r#type: "button",
+                                    class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                                    onclick: {
+                                        let id = account.id;
+                                        let needle = needle_sheet_account.clone();
+                                        move |_| {
+                                            let Some(field) = bulk_field() else { return; };
+                                            let chosen = chosen_items(
+                                                &selected(),
+                                                &visible_kinds_for(filter(), &needle, inactive_only()),
+                                            );
+                                            if chosen.is_empty() { return; }
+                                            busy.set(true);
+                                            spawn(async move {
+                                                apply_to_selection(chosen, field, id).await;
+                                                busy.set(false);
+                                                bulk_field.set(None);
+                                                selected.write().clear();
+                                            });
+                                        }
+                                    },
+                                    span { class: "flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+                                                                                {icon_display(&account.icon.clone().unwrap_or_else(|| "Wallet".to_string()))}
+                                    }
+                                    {account.name.clone()}
+                                }
+                            }
+                        },
+                        _ => rsx! {
+                            for category in CATEGORIES().categories.iter().filter(|category| !category.is_system) {
+                                button {
+                                    key: "{category.id}",
+                                    r#type: "button",
+                                    class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                                    onclick: {
+                                        let id = category.id;
+                                        let needle = needle_sheet_category.clone();
+                                        move |_| {
+                                            let Some(field) = bulk_field() else { return; };
+                                            let chosen = chosen_items(
+                                                &selected(),
+                                                &visible_kinds_for(filter(), &needle, inactive_only()),
+                                            );
+                                            if chosen.is_empty() { return; }
+                                            busy.set(true);
+                                            spawn(async move {
+                                                apply_to_selection(chosen, field, id).await;
+                                                busy.set(false);
+                                                bulk_field.set(None);
+                                                selected.write().clear();
+                                            });
+                                        }
+                                    },
+                                    span { class: "flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+                                                                                {icon_display(&category.icon.clone().unwrap_or_else(|| "Tag".to_string()))}
+                                    }
+                                    {category.name.clone()}
+                                }
+                            }
+                        },
+                    }
                 }
             }
 
