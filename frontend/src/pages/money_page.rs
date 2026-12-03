@@ -523,7 +523,7 @@ pub fn MoneyPage() -> Element {
                     description: "Add a subscription, a debt or a one-off payment to see it here.".to_string(),
                 }
             } else {
-                div { class: "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                div { class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
                     for item in visible {
                         {
                             let accounts = ACCOUNTS();
