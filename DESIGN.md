@@ -733,7 +733,11 @@ new instruction here.
 - **A debt payment is also an expense**, manual or automatic: recording it
   creates a one-off payment for the same amount, keeps the two linked (deleting
   either removes the other), and that row shows the *Debt payment* badge and
-  opens the debt's history. The pay dialog asks for the amount and the date,
+  opens the debt's history. These rows are their own **Debt payments** type: they
+  never appear among the one-off cards, have no history button, and are only
+  Active in their own month. Under the **Debts** pill a second pill slides out
+  (width and opacity, 200 ms); the debt card counts its payments and unfolds
+  them as a deck beneath itself. The pay dialog asks for the amount and the date,
   today by default, so an earlier payment can be recorded where it belongs; the
   history's own **Add payment** button reopens it for that debt. An automatic debt also shows two amounts:
   the monthly instalment large and `Pending €…` small below it, which is what is

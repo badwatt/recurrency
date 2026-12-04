@@ -1198,6 +1198,7 @@ pub fn Dashboard() -> Element {
                                             MoneyKind::Budget => "Budget",
                                             MoneyKind::Debt => "Debt",
                                             MoneyKind::OneOff => "One-off payment",
+                                            MoneyKind::DebtPayment => "Debt payment",
                                             MoneyKind::All => "",
                                         };
                                         // Only the dimension on screen decides what

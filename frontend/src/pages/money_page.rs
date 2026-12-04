@@ -39,6 +39,8 @@ pub enum MoneyKind {
     Budget,
     Debt,
     OneOff,
+    /// The expense a recorded debt payment produced; shown under its debt.
+    DebtPayment,
 }
 
 impl MoneyKind {
@@ -57,11 +59,15 @@ impl MoneyKind {
             Self::Budget => "Budgets",
             Self::Debt => "Debts",
             Self::OneOff => "One-off payments",
+            Self::DebtPayment => "Debt payments",
         }
     }
 
     fn matches(self, kind: Self) -> bool {
-        self == Self::All || self == kind
+        match self {
+            Self::All => kind != Self::DebtPayment,
+            other => other == kind,
+        }
     }
 }
 
@@ -118,6 +124,9 @@ impl MoneyItem {
     }
 
     fn status_label(&self) -> &'static str {
+        if self.kind == MoneyKind::DebtPayment {
+            return if self.active { "Paid" } else { "Inactive" };
+        }
         if self.active && self.paid_before(chrono::Local::now().date_naive()) {
             "Paid"
         } else if self.active {
@@ -140,29 +149,23 @@ impl MoneyItem {
     }
 
     fn kind_label(&self) -> String {
-        match (self.kind, self.debt_id) {
-            (MoneyKind::OneOff, Some(_)) => "Debt payment".to_string(),
-            (kind, _) => kind.label().trim_end_matches('s').to_string(),
-        }
+        self.kind.label().trim_end_matches('s').to_string()
     }
 
     fn can_history(&self) -> bool {
-        self.kind == MoneyKind::Debt || self.debt_id.is_some()
+        self.kind == MoneyKind::Debt
     }
 
     /// The debt whose history this row opens.
     fn history_debt(&self) -> Option<Uuid> {
-        match self.kind {
-            MoneyKind::Debt => Some(self.id),
-            _ => self.debt_id,
-        }
+        (self.kind == MoneyKind::Debt).then_some(self.id)
     }
 
     fn can_toggle(&self) -> bool {
         match self.kind {
             MoneyKind::Subscription | MoneyKind::Budget | MoneyKind::OneOff => true,
             MoneyKind::Debt => !self.finished,
-            MoneyKind::All => false,
+            MoneyKind::DebtPayment | MoneyKind::All => false,
         }
     }
 }
@@ -234,7 +237,11 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
             let this_month = in_current_month(txn.date, today);
             MoneyItem {
                 id: txn.id,
-                kind: MoneyKind::OneOff,
+                kind: if txn.debt_id.is_some() {
+                    MoneyKind::DebtPayment
+                } else {
+                    MoneyKind::OneOff
+                },
                 name: txn.name.clone(),
                 amount: txn.amount,
                 currency: txn.currency.clone(),
@@ -423,7 +430,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                     .unwrap_or_default(),
             })
         }
-        MoneyKind::OneOff => {
+        MoneyKind::OneOff | MoneyKind::DebtPayment => {
             let transactions = TRANSACTIONS();
             let txn = transactions.transactions.iter().find(|txn| txn.id == id)?;
             Some(EditTarget {
@@ -545,7 +552,8 @@ async fn apply_to_selection(chosen: Vec<(Uuid, MoneyKind)>, field: BulkField, va
                 };
                 let _ = Storage::update_transaction(&id, &req).await;
             }
-            MoneyKind::Debt | MoneyKind::All => {
+            MoneyKind::DebtPayment | MoneyKind::All => continue,
+            MoneyKind::Debt => {
                 let req = crate::models::debt::UpdateDebtRequest {
                     account_id: (field == BulkField::Account).then_some(value),
                     category_id: (field == BulkField::Category).then_some(value),
@@ -614,7 +622,7 @@ async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) 
                     Err(error) => Err(error),
                 }
             }
-            MoneyKind::All => continue,
+            MoneyKind::DebtPayment | MoneyKind::All => continue,
         };
         if result.is_ok() {
             changed.insert(id);
@@ -648,9 +656,10 @@ async fn delete_selection(chosen: Vec<(Uuid, MoneyKind)>) {
             MoneyKind::OneOff => {
                 let _ = Storage::delete_transaction(&id).await;
             }
-            MoneyKind::Debt | MoneyKind::All => {
+            MoneyKind::Debt => {
                 let _ = Storage::delete_debt(&id).await;
             }
+            MoneyKind::DebtPayment | MoneyKind::All => {}
         }
     }
     reload_money().await;
@@ -783,6 +792,27 @@ pub fn MoneyPage() -> Element {
             .filter(|item| wanted.matches(item.kind))
             .count()
     });
+    let debt_payment_count = all
+        .iter()
+        .filter(|item| item.active != inactive_only())
+        .filter(|item| item.kind == MoneyKind::DebtPayment)
+        .count();
+    // The payments of each debt, newest last, for the deck under its card.
+    let mut payments_by_debt: std::collections::HashMap<Uuid, Vec<MoneyItem>> =
+        std::collections::HashMap::new();
+    for item in all
+        .iter()
+        .filter(|item| item.kind == MoneyKind::DebtPayment && item.active && item.debt_id.is_some())
+    {
+        payments_by_debt
+            .entry(item.debt_id.unwrap_or_default())
+            .or_default()
+            .push(item.clone());
+    }
+    for rows in payments_by_debt.values_mut() {
+        rows.sort_by_key(|row| row.date);
+    }
+    let mut expanded_debts = use_signal(std::collections::HashSet::<Uuid>::new);
     let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
@@ -868,6 +898,27 @@ pub fn MoneyPage() -> Element {
                                 onclick: move |_| filter.set(option),
                                 {option.label()}
                                 span { class: "text-xs tabular-nums text-muted-foreground", "{count}" }
+                            }
+                        }
+                        // A second pill slides out of Debts, the way a nested
+                        // menu unfolds: only while a debt view is open.
+                        div {
+                            class: if matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment) {
+                                "max-w-[220px] overflow-hidden opacity-100 transition-all duration-200 ease-out"
+                            } else {
+                                "max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-in"
+                            },
+                            button {
+                                r#type: "button",
+                                aria_label: format!("Debt payments {debt_payment_count}"),
+                                class: if filter() == MoneyKind::DebtPayment {
+                                    "ml-2 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
+                                } else {
+                                    "ml-2 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                },
+                                onclick: move |_| filter.set(MoneyKind::DebtPayment),
+                                "Debt payments"
+                                span { class: "text-xs tabular-nums text-muted-foreground", "{debt_payment_count}" }
                             }
                         }
                     }
@@ -1141,7 +1192,15 @@ pub fn MoneyPage() -> Element {
                             let kind = item.kind;
                             let name = item.name.clone();
                             let toggle_active = item.enabled;
+                            let deck: Vec<MoneyItem> = if kind == MoneyKind::Debt {
+                                payments_by_debt.get(&id).cloned().unwrap_or_default()
+                            } else {
+                                Vec::new()
+                            };
+                            let open = expanded_debts().contains(&id);
+                            let deck_count = deck.len();
                             rsx! {
+                                div { class: "flex flex-col gap-2",
                                 MoneyCard {
                                     key: "{item.id}",
                                     id: item.id.to_string(),
@@ -1172,6 +1231,14 @@ pub fn MoneyPage() -> Element {
                                         .map(|(_, _, can_pay)| can_pay)
                                         .unwrap_or(false),
                                     can_history: item.can_history(),
+                                    expanded: open,
+                                    payment_count: deck_count,
+                                    on_expand: move |_| {
+                                        let mut open = expanded_debts.write();
+                                        if !open.remove(&id) {
+                                            open.insert(id);
+                                        }
+                                    },
                                     on_duplicate: move |_| {
                                         if let Some(record) = edit_target_for(kind, id) {
                                             let mut copy = record;
@@ -1229,6 +1296,29 @@ pub fn MoneyPage() -> Element {
                                         delete_one.set(Some((id, kind)));
                                         confirm_delete.set(true);
                                     },
+                                }
+                                // The debt's payments sit in a deck under its card.
+                                if kind == MoneyKind::Debt && open && !deck.is_empty() {
+                                    div { class: "rounded-xl border border-border/40 bg-muted/20 p-2",
+                                        div { class: "flex flex-col gap-1",
+                                            for payment in deck.iter() {
+                                                div {
+                                                    key: "{payment.id}",
+                                                    class: "flex items-center justify-between gap-2 rounded-lg bg-card/60 px-2.5 py-1.5",
+                                                    div { class: "flex min-w-0 items-center gap-2",
+                                                        span { class: "shrink-0 text-[11px] text-muted-foreground",
+                                                            {format_display_date(&payment.date)}
+                                                        }
+                                                        span { class: "truncate text-xs", {payment.name.clone()} }
+                                                    }
+                                                    span { class: "shrink-0 text-xs font-semibold tabular-nums",
+                                                        {format_currency(payment.amount, &payment.currency)}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 }
                             }
                         }
@@ -1574,16 +1664,16 @@ mod tests {
     }
 
     #[test]
-    fn a_debt_payment_names_itself_and_opens_the_debt_history() {
-        let debt = Uuid::new_v4();
+    fn a_debt_payment_is_its_own_kind_without_a_history_button() {
         let mut payment = item(
-            MoneyKind::OneOff,
+            MoneyKind::DebtPayment,
             NaiveDate::from_ymd_opt(2026, 12, 3).unwrap(),
         );
-        payment.debt_id = Some(debt);
+        payment.debt_id = Some(Uuid::new_v4());
 
         assert_eq!(payment.kind_label(), "Debt payment");
-        assert_eq!(payment.history_debt(), Some(debt));
+        assert!(!payment.can_history());
+        assert!(!payment.can_toggle());
     }
 
     #[test]

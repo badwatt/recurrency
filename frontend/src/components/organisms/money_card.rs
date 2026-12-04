@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    Copy, CreditCard, FileText, HandCoins, History, Pause, Pencil, Play, Trash,
+    ChevronDown, Copy, CreditCard, FileText, HandCoins, History, Pause, Pencil, Play, Trash,
 };
 use rust_decimal::Decimal;
 
@@ -28,6 +28,11 @@ pub fn MoneyCard(
     finalized: bool,
     /// A one-off payment already paid in the month it still counts for.
     paid: bool,
+    /// How many of this debt's payments can be unfolded under the card.
+    #[props(default)]
+    payment_count: usize,
+    #[props(default)] expanded: bool,
+    #[props(default)] on_expand: EventHandler<()>,
     next_text: String,
     amount: Decimal,
     /// A smaller line under the amount, e.g. an automatic debt's total.
@@ -101,6 +106,8 @@ pub fn MoneyCard(
             onclick: move |_| {
                 if selection_mode {
                     on_select.call(());
+                } else if payment_count > 0 {
+                    on_expand.call(());
                 }
             },
 
@@ -192,14 +199,25 @@ pub fn MoneyCard(
                         }
                     }
                     if !selection_mode {
-                        div { class: "ml-auto flex items-center gap-0.5",
+                        div {
+                            class: "ml-auto flex items-center gap-0.5",
+                            onclick: move |e| e.stop_propagation(),
                             DebtActions { can_history, can_pay, on_history, on_pay }
                         }
                     }
                 }
 
+                if payment_count > 0 && !selection_mode {
+                    div { class: "flex items-center gap-1 text-[11px] text-muted-foreground",
+                        ChevronDown { size: 14, class: if expanded { "rotate-180 transition-transform" } else { "transition-transform" } }
+                        {if expanded { "Hide payments".to_string() } else { format!("{payment_count} payments") }}
+                    }
+                }
+
                 if !selection_mode {
-                    div { class: "mt-auto flex flex-wrap items-center gap-0.5 pt-1 min-[900px]:mt-0 min-[900px]:pt-0",
+                    div {
+                        class: "mt-auto flex flex-wrap items-center gap-0.5 pt-1 min-[900px]:mt-0 min-[900px]:pt-0",
+                        onclick: move |e| e.stop_propagation(),
                         Tooltip { content: notes,
                             IconButton {
                                 label: "Notes".to_string(),
