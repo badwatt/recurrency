@@ -49,7 +49,7 @@ impl BackupServiceTrait for SqlxBackupService {
         .fetch_all(&self.pool)
         .await?;
         let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at FROM one_off_payments WHERE user_id = $1 ORDER BY date",
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused FROM one_off_payments WHERE user_id = $1 ORDER BY date",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -187,7 +187,7 @@ impl BackupServiceTrait for SqlxBackupService {
         }
         for one_off_payment in &backup.one_off_payments {
             sqlx::query(
-                "INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+                "INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
             )
             .bind(one_off_payment.id)
             .bind(user_id)
@@ -201,6 +201,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(&one_off_payment.logo_url)
             .bind(one_off_payment.created_at)
             .bind(one_off_payment.updated_at)
+            .bind(one_off_payment.is_paused)
             .execute(&mut *tx)
             .await?;
         }

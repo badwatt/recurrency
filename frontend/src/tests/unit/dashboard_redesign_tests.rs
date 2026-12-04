@@ -131,7 +131,7 @@ fn dashboard_has_one_upcoming_list_and_no_manual_panel() {
         "upcoming payments must describe the date range"
     );
     assert!(
-        production.contains("One-time"),
+        production.contains("One-off payment"),
         "one-time one-off payments must be identifiable in the upcoming list"
     );
 }

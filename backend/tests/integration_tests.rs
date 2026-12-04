@@ -2940,6 +2940,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
         axum::extract::Path(created.id),
         headers.clone(),
         Json(UpdateOneOffPaymentRequest {
+            is_paused: Some(true),
             name: Some("Updated one_off_payment".into()),
             amount: None,
             currency: None,
@@ -2965,7 +2966,7 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     )
     .await
     .unwrap();
-    assert_eq!(in_range.len(), 1);
+    assert!(in_range.first().expect("payment in date range").is_paused);
 
     let status = backend::one_off_payments::handlers::delete(
         State(state.clone()),

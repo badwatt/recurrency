@@ -120,12 +120,14 @@ reports turn the same data into trends and category breakdowns.
 
 ## Features
 
-- **Monthly plan** — transfer total, pending amount and budget progress per
-  account.
+- **Monthly plan** — transfer total and budget progress. Upcoming Payments and
+  the pending totals by account and category use the same charges due from
+  today through the end of the month.
 - **Recurring payments** — daily, weekly, monthly, yearly or custom intervals,
   including “last day of the month”.
-- **One-time expenses** — transactions that share the same accounts, categories
-  and reports as subscriptions.
+- **One-time expenses** — payments that share the same accounts, categories and
+  reports as subscriptions. Pause or resume them from their Money card or in
+  bulk without changing the recorded date.
 - **Debts** — manual balances or automatic month-by-month payments. Set a first
   payment and pause or reactivate debts individually or from Money’s bulk actions.
   Automatic payments skipped while paused aren’t collected on reactivation.

@@ -115,12 +115,12 @@ const APPLE_TOUCH_ICON: Asset = asset!("/assets/icons/clock-256.png");
 fn font_face_css() -> String {
     format!(
         r#"
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg400}) format('woff2'); font-weight: 400; font-display: block; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg500}) format('woff2'); font-weight: 500; font-display: block; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 600; font-display: block; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 700; font-display: block; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg800}) format('woff2'); font-weight: 800; font-display: block; font-style: normal; }}
-        @font-face {{ font-family: 'JetBrains Mono'; src: url({jm}) format('woff2'); font-weight: 400 700; font-display: block; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg400}) format('woff2'); font-weight: 400; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg500}) format('woff2'); font-weight: 500; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 600; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 700; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg800}) format('woff2'); font-weight: 800; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'JetBrains Mono'; src: url({jm}) format('woff2'); font-weight: 400 700; font-display: optional; font-style: normal; }}
         "#,
         cg400 = CABINET_GROTESK_400,
         cg500 = CABINET_GROTESK_500,
@@ -281,87 +281,23 @@ Thanks for using Recurrency. If it saves you money, consider starring the projec
         }
     });
 
-    // Reveal the app only after the static stylesheet and fonts are ready.
-    // The loader is plain HTML/CSS, so it is painted before WASM and Tailwind.
+    // Uncover the first styled render without waiting for images or fonts.
     use_effect(move || {
-        let _ = dioxus::document::eval(
+        dioxus::document::eval(
             r#"
-            (function () {
-                var done = false;
-                function removeLoaders() {
-                    ['recurrency-loader', 'pre-wasm-loader', 'dxloader'].forEach(function (id) {
-                        var el = document.getElementById(id);
-                        if (el) el.remove();
-                    });
+            requestAnimationFrame(function reveal() {
+                const main = document.getElementById('main');
+                const cssApplied = getComputedStyle(document.documentElement)
+                    .getPropertyValue('--recurrency-css-ready').trim() === '1';
+                if (!cssApplied || !main?.firstElementChild) {
+                    requestAnimationFrame(reveal);
+                    return;
                 }
-                function cssApplied() {
-                    try {
-                        return getComputedStyle(document.documentElement)
-                            .getPropertyValue('--recurrency-css-ready')
-                            .trim() === '1';
-                    } catch (_) {
-                        return false;
-                    }
+                main.style.visibility = 'visible';
+                for (const id of ['recurrency-loader', 'pre-wasm-loader', 'dxloader']) {
+                    document.getElementById(id)?.remove();
                 }
-                function reveal(force) {
-                    if (done) return;
-                    var main = document.getElementById('main');
-                    // The CSS link is loaded asynchronously. Keep the loader
-                    // until both the stylesheet and the first Dioxus element
-                    // exist: revealing earlier causes the exact FOUC we saw.
-                    if (!force && (!cssApplied() || !main || main.childElementCount === 0)) {
-                        setTimeout(function () { reveal(false); }, 50);
-                        return;
-                    }
-                    done = true;
-                    if (main) main.style.visibility = 'visible';
-                    requestAnimationFrame(function () {
-                        requestAnimationFrame(removeLoaders);
-                    });
-                }
-                function loadFonts() {
-                    // Loading the weights explicitly avoids revealing the app
-                    // before a weight used only by the header has been fetched.
-                    // A late swap would reflow every text node after the loader
-                    // is gone.
-                    if (!document.fonts || !document.fonts.load) {
-                        return Promise.resolve();
-                    }
-                    var faces = [
-                        '400 1em "Cabinet Grotesk"',
-                        '500 1em "Cabinet Grotesk"',
-                        '600 1em "Cabinet Grotesk"',
-                        '700 1em "Cabinet Grotesk"',
-                        '800 1em "Cabinet Grotesk"',
-                        '400 1em "JetBrains Mono"'
-                    ];
-                    return Promise.all(faces.map(function (face) {
-                        return document.fonts.load(face).catch(function () {});
-                    })).then(function () {
-                        return document.fonts.ready;
-                    });
-                }
-                function afterWindowLoad() {
-                    var fonts = document.fonts
-                        ? Promise.race([
-                            loadFonts(),
-                            new Promise(function (resolve) { setTimeout(resolve, 1500); })
-                          ])
-                        : Promise.resolve();
-                    fonts.then(function () {
-                        requestAnimationFrame(function () {
-                            requestAnimationFrame(function () { reveal(false); });
-                        });
-                    });
-                }
-
-                if (document.readyState === 'complete') {
-                    afterWindowLoad();
-                } else {
-                    window.addEventListener('load', afterWindowLoad, { once: true });
-                }
-                setTimeout(function () { reveal(false); }, 6000);
-            })();
+            });
             "#,
         );
     });

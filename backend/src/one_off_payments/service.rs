@@ -145,7 +145,7 @@ impl OneOffPaymentService {
             r#"
             INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
-            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at
+            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
             "#,
         )
         .bind(Uuid::new_v4())
@@ -167,7 +167,7 @@ impl OneOffPaymentService {
 
     pub async fn get_all(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<OneOffPayment>> {
         let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at 
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
              FROM one_off_payments WHERE user_id = $1 ORDER BY date DESC",
         )
         .bind(user_id)
@@ -179,7 +179,7 @@ impl OneOffPaymentService {
 
     pub async fn get_by_id(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment> {
         let one_off_payment = sqlx::query_as::<_, OneOffPayment>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at 
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
              FROM one_off_payments WHERE id = $1 AND user_id = $2",
         )
         .bind(id)
@@ -213,9 +213,9 @@ impl OneOffPaymentService {
         let one_off_payment = sqlx::query_as::<_, OneOffPayment>(
             r#"
             UPDATE one_off_payments 
-            SET name = $1, amount = $2, currency = $3, date = $4, account_id = $5, category_id = $6, notes = $7, logo_url = $8, updated_at = $9
+            SET name = $1, amount = $2, currency = $3, date = $4, account_id = $5, category_id = $6, notes = $7, logo_url = $8, updated_at = $9, is_paused = COALESCE($12, is_paused)
             WHERE id = $10 AND user_id = $11
-            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at
+            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
             "#,
         )
         .bind(&name)
@@ -229,6 +229,7 @@ impl OneOffPaymentService {
         .bind(Utc::now())
         .bind(id)
         .bind(user_id)
+        .bind(req.is_paused)
         .fetch_one(pool)
         .await?;
 
@@ -269,7 +270,7 @@ impl OneOffPaymentService {
     ) -> AppResult<Vec<OneOffPayment>> {
         let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
             r#"
-            SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at 
+            SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
             FROM one_off_payments 
             WHERE user_id = $1 AND date >= $2 AND date <= $3
             ORDER BY date DESC
@@ -297,6 +298,7 @@ mod tests {
         logo_url: Option<&str>,
     ) -> OneOffPayment {
         OneOffPayment {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -321,6 +323,7 @@ mod tests {
         logo_url: Option<&str>,
     ) -> UpdateOneOffPaymentRequest {
         UpdateOneOffPaymentRequest {
+            is_paused: None,
             name: name.map(String::from),
             amount,
             currency: currency.map(String::from),
@@ -407,6 +410,7 @@ mod tests {
             Some("http://logo.png"),
         );
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             name: Some("Changed".to_string()),
             amount: None,
             currency: None,
@@ -485,6 +489,7 @@ mod tests {
     fn resolve_update_preserves_category_id() {
         let cat_id = Uuid::new_v4();
         let existing = OneOffPayment {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -513,6 +518,7 @@ mod tests {
             None,
         ); // 19.99
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             account_id: None,
             name: None,
             amount: Some(rust_decimal::Decimal::new(2999, 2)),
@@ -624,6 +630,7 @@ mod tests {
     fn resolve_update_category_only() {
         let cat_id = Uuid::new_v4();
         let existing = OneOffPayment {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id: Uuid::new_v4(),
@@ -638,6 +645,7 @@ mod tests {
             updated_at: chrono::Utc::now(),
         };
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             account_id: None,
             name: None,
             amount: None,
@@ -675,6 +683,7 @@ mod tests {
             None,
         );
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             name: None,
             amount: Some(rust_decimal::Decimal::new(50, 3)),
             currency: None,
@@ -817,6 +826,7 @@ mod tests {
             Some("http://x.png"),
         );
         let r = UpdateOneOffPaymentRequest {
+            is_paused: None,
             name: None,
             amount: None,
             currency: None,

@@ -35,6 +35,8 @@ pub fn MoneyCard(
     selection_mode: bool,
     selected: bool,
     can_toggle: bool,
+    /// User-controlled state for the play/pause button.
+    toggle_active: bool,
     /// How far a debt is paid: the filled part of the bar, 0 to 100.
     progress: Option<i64>,
     can_pay: bool,
@@ -190,12 +192,12 @@ pub fn MoneyCard(
                         }
                         if can_toggle {
                             IconButton {
-                                label: (if is_active { "Pause" } else { "Activate" }).to_string(),
+                                label: (if toggle_active { "Pause" } else { "Activate" }).to_string(),
                                 size: ButtonSize::IconSm,
                                 radius: ButtonRadius::Lg,
                                 class: "hover:bg-muted".to_string(),
                                 onclick: move |_| on_toggle.call(()),
-                                if is_active { Pause { size: 14 } } else { Play { size: 14 } }
+                                if toggle_active { Pause { size: 14 } } else { Play { size: 14 } }
                             }
                         }
                         IconButton {

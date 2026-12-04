@@ -42,6 +42,8 @@
         document.documentElement.className = className;
         document.documentElement.style.backgroundColor = color;
         document.documentElement.style.color = text;
+        document.documentElement.style.setProperty('--recurrency-boot-bg', color);
+        document.documentElement.style.setProperty('--recurrency-boot-fg', text);
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
         try {
           window.RecurrencyAndroid?.setSystemBars?.(color, name === 'light' || name === 'latte' || name === 'solarized-light');
@@ -112,43 +114,26 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background-color: inherit;
-      color: inherit;
-      font-family: 'Cabinet Grotesk', system-ui, -apple-system, sans-serif;
+      font-family: system-ui, sans-serif;
+    }
+    #recurrency-loader {
+      background-color: var(--recurrency-boot-bg, inherit);
+      color: var(--recurrency-boot-fg, inherit);
     }
     .recurrency-spinner {
-      position: relative;
-      width: 48px;
-      height: 48px;
-    }
-    .recurrency-spinner::before,
-    .recurrency-spinner::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border: 3px solid rgba(205, 214, 244, 0.16);
-      border-top-color: #6366f1;
+      box-sizing: border-box;
+      width: 40px;
+      height: 40px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
       border-radius: 50%;
       animation: recurrency-spin 0.9s linear infinite;
     }
-    .recurrency-spinner::after {
-      inset: 7px;
-      border-top-color: transparent;
-      border-bottom-color: #818cf8;
-      animation-duration: 1.4s;
-      animation-direction: reverse;
-    }
-    html.light .recurrency-spinner::before,
-    html.light .recurrency-spinner::after {
-      border-color: rgba(33, 33, 33, 0.14);
-      border-top-color: #6366f1;
-    }
-    html.light .recurrency-spinner::after {
-      border-top-color: transparent;
-      border-bottom-color: #818cf8;
+    @media (prefers-reduced-motion: reduce) {
+      .recurrency-spinner { animation: none; }
     }
     .recurrency-brand {
-      margin-top: 24px;
+      margin-top: 16px;
       font-size: 20px;
       font-weight: 700;
       letter-spacing: -0.02em;
@@ -158,17 +143,7 @@
       font-size: 13px;
       opacity: 0.7;
     }
-    .recurrency-dots span {
-      animation: recurrency-dot 1.2s infinite;
-      opacity: 0;
-    }
-    .recurrency-dots span:nth-child(2) { animation-delay: 0.2s; }
-    .recurrency-dots span:nth-child(3) { animation-delay: 0.4s; }
     @keyframes recurrency-spin { to { transform: rotate(360deg); } }
-    @keyframes recurrency-dot {
-      0%, 60%, 100% { opacity: 0; }
-      30% { opacity: 1; }
-    }
   </style>
   <noscript><style>#recurrency-loader{display:none}#main{visibility:visible}</style></noscript>
   <!-- Same clock favicon during loading and after the WASM bundle mounts. -->
@@ -201,7 +176,7 @@
   <div id="recurrency-loader" class="recurrency-loader" role="status" aria-live="polite">
     <div class="recurrency-spinner" aria-hidden="true"></div>
     <div class="recurrency-brand">Recurrency</div>
-    <div class="recurrency-tagline">Every expense is a subscription<span class="recurrency-dots"><span>.</span><span>.</span><span>.</span></span></div>
+    <div class="recurrency-tagline">Loading…</div>
   </div>
   <div id="main"></div>
 </body>

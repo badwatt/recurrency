@@ -902,6 +902,7 @@ impl MockOneOffPaymentService {
         }
 
         let one_off_payment = OneOffPayment {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id,
             account_id: Uuid::new_v4(),
@@ -970,6 +971,9 @@ impl MockOneOffPaymentService {
         }
         if let Some(amount) = req.amount {
             t.amount = amount;
+        }
+        if let Some(is_paused) = req.is_paused {
+            t.is_paused = is_paused;
         }
         t.updated_at = Utc::now();
 
@@ -2693,6 +2697,7 @@ mod tests {
                 .unwrap();
 
             let req = UpdateOneOffPaymentRequest {
+                is_paused: None,
                 name: Some("Updated".to_string()),
                 amount: Some(Decimal::from_str("50.00").unwrap()),
                 currency: None,
@@ -2712,6 +2717,7 @@ mod tests {
         pub async fn update_not_found() {
             let mock = MockOneOffPaymentService::success();
             let req = UpdateOneOffPaymentRequest {
+                is_paused: None,
                 account_id: None,
                 name: Some("X".to_string()),
                 amount: None,
@@ -2729,6 +2735,7 @@ mod tests {
         pub async fn update_failure() {
             let mock = MockOneOffPaymentService::failure("DB error");
             let req = UpdateOneOffPaymentRequest {
+                is_paused: None,
                 account_id: None,
                 name: None,
                 amount: None,
@@ -2834,6 +2841,7 @@ mod tests {
             let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let t = OneOffPayment {
+                is_paused: false,
                 id: Uuid::new_v4(),
                 user_id,
                 account_id: Uuid::new_v4(),
@@ -2856,6 +2864,7 @@ mod tests {
         pub async fn with_transactions_constructor() {
             let user_id = Uuid::new_v4();
             let t = OneOffPayment {
+                is_paused: false,
                 account_id: Uuid::new_v4(),
                 id: Uuid::new_v4(),
                 user_id,
@@ -3511,6 +3520,7 @@ mod tests {
         #[test]
         fn one_off_payment_clone_preserves_fields() {
             let trans = OneOffPayment {
+                is_paused: false,
                 account_id: Uuid::new_v4(),
                 id: Uuid::new_v4(),
                 user_id: Uuid::new_v4(),

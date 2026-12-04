@@ -21,10 +21,7 @@ pub fn AppLoader() -> Element {
         div { class: "recurrency-loader", role: "status", aria_live: "polite",
             div { class: "recurrency-spinner", aria_hidden: "true" }
             div { class: "recurrency-brand", "Recurrency" }
-            div { class: "recurrency-tagline",
-                "Every expense is a subscription"
-                span { class: "recurrency-dots", span { "." } span { "." } span { "." } }
-            }
+            div { class: "recurrency-tagline", "Loading…" }
         }
     }
 }

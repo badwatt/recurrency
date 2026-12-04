@@ -125,6 +125,34 @@ async fn paused(name: &str) -> bool {
 }
 
 #[test]
+fn one_off_card_can_pause_and_resume_a_payment() {
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        Storage::create_transaction(&crate::models::transaction::CreateTransactionRequest {
+            name: "One-time purchase".into(),
+            amount: rust_decimal::Decimal::ONE,
+            currency: "EUR".into(),
+            date: chrono::Local::now().date_naive(),
+            account_id: uuid::Uuid::nil(),
+            category_id: None,
+            notes: None,
+            logo_url: None,
+        })
+        .await
+        .expect("store the one-off payment");
+        settle(&mut dom).await;
+        click(&mut dom, "Pause").await;
+        assert!(!html(&dom).contains("One-time purchase"));
+        click(&mut dom, "Show only what has stopped").await;
+        click(&mut dom, "Activate").await;
+        assert!(!html(&dom).contains("One-time purchase"));
+        click(&mut dom, "Show everything").await;
+        assert!(html(&dom).contains("One-time purchase"));
+    });
+}
+
+#[test]
 fn money_filter_all_shows_the_total_without_a_separator() {
     let fixture = Fixture::new();
     fixture.seed();

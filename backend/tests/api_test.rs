@@ -63,6 +63,7 @@ mod tests {
         #[test]
         fn test_transaction_date_format() {
             let tx = OneOffPayment {
+                is_paused: false,
                 id: None,
                 name: "Coffee".to_string(),
                 amount: "5.00".to_string(),
@@ -188,6 +189,7 @@ mod tests {
         #[test]
         fn test_transaction_serialization() {
             let tx = OneOffPayment {
+                is_paused: false,
                 id: Some("456".to_string()),
                 name: "Coffee".to_string(),
                 amount: "5.00".to_string(),

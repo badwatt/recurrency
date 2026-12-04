@@ -58,6 +58,7 @@ mod tests {
     #[test]
     fn transaction_model_fields() {
         let txn = Transaction {
+            is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -80,6 +81,7 @@ mod tests {
     #[test]
     fn transaction_with_notes() {
         let txn = Transaction {
+            is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -132,6 +134,7 @@ mod tests {
     #[test]
     fn update_transaction_request_partial() {
         let req = UpdateTransactionRequest {
+            is_paused: None,
             account_id: None,
             name: Some("Updated".into()),
             amount: Some(dec!(30.00)),
@@ -165,6 +168,7 @@ mod tests {
     #[test]
     fn transaction_serialization_roundtrip() {
         let txn = Transaction {
+            is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -210,6 +214,7 @@ mod tests {
 
     fn sample_transaction() -> Transaction {
         Transaction {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::nil(),
             account_id: Uuid::nil(),

@@ -1215,6 +1215,7 @@ fn make_transaction(
     date: NaiveDate,
 ) -> crate::models::transaction::Transaction {
     crate::models::transaction::Transaction {
+        is_paused: false,
         id: Uuid::new_v4(),
         user_id: Uuid::nil(),
         account_id: Uuid::nil(),
@@ -1382,6 +1383,7 @@ fn calendar_entries_merge_subscriptions_and_transactions() {
         NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
     );
     let transaction = crate::models::transaction::Transaction {
+        is_paused: false,
         account_id: Uuid::nil(),
         id: Uuid::new_v4(),
         user_id: Uuid::nil(),

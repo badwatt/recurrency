@@ -173,6 +173,7 @@ pub fn TransactionDialog(open: Signal<bool>, editing_id: Signal<Option<Uuid>>) -
                 Storage::update_transaction(
                     &id,
                     &UpdateTransactionRequest {
+                        is_paused: None,
                         account_id: if account_id.is_nil() {
                             None
                         } else {

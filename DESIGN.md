@@ -198,7 +198,8 @@ Observed scale:
 | `text-6xl` | 60px | dashboard hero amount on desktop |
 
 Fonts are registered as Dioxus assets in `dioxus/src/lib.rs`, not imported
-from a CDN. The loader waits for the critical faces before revealing the app.
+from a CDN. The web loader does not wait for fonts; bundled faces use
+`font-display: optional` to avoid a late layout shift on a cold load.
 `font-display: block` avoids a late swap reflowing the interface after mount.
 
 ---
@@ -390,14 +391,16 @@ calendar, ledger and chart legend. Never assign a new palette colour per render.
 
 ### Loader
 
-The loader is part of the product surface. The same markup and colours exist in
-`index.html`, the Android bootstrap and `AppLoader`:
+The loader is part of the product surface. Web, Android, desktop and
+`AppLoader` use the same presentation:
 
-- full-screen theme background;
-- two-ring spinner in primary tones;
-- wordmark and tagline;
-- loading dots;
-- no layout shift when the app replaces it.
+- full-screen theme background; on the web its initial background and text
+  colors stay fixed while the application stylesheet arrives;
+- one 40 px foreground ring with a 2 px stroke and a 900 ms rotation, static
+  for reduced motion; the wordmark follows after 16 px, with `Loading…` 6 px below;
+- system font for the loader; no image, font or window-load wait before the
+  first styled render. The previous dual rings and animated tagline dots made
+  the screen busier and the style handoff could flash a different theme.
 
 ---
 
@@ -633,7 +636,9 @@ new instruction here.
 - **Inactive items are hidden until asked for**: an eye at the start of the
   controls shows them, and the page always opens on what is still running.
   A one-off payment counts as Active in its recorded calendar month only and
-  moves to Inactive automatically outside it. In both Money views, a one-off
+  moves to Inactive automatically outside it. A separate, saved pause state
+  drives the Play/Pause action on every Money card and in bulk. Resuming a
+  one-off does not move it to the current month or remove it from paid history. In both Money views, a one-off
   from an earlier day that still counts for this month uses the card fill at
   40% opacity instead of 80%, with no change to text opacity or its Active
   badge. Grid cards keep their normal opaque hover fill. Previously all active
@@ -708,8 +713,15 @@ new instruction here.
   immediately and moves the control below them with an up chevron. The list
   includes subscriptions, budgets, one-off payments and debts. A manual debt
   uses its first payment date; automatic installments use the debt's schedule
-  without duplicating its linked subscription. Previously the list stopped at
-  five and only drew from subscriptions and one-off payments.
+  without duplicating its linked subscription. At 900 px and wider, every type
+  has an 11 px badge in its own 112 px column immediately before the 112 px
+  amount column; below that breakpoint the type column is hidden. Previously
+  only some types had badges, inline below the name.
+- **Pending totals** in the hero, accounts and categories all use the same
+  scheduled charges as Upcoming Payments, including today's charges and
+  excluding paused future payments. Paid history before today remains in the
+  monthly totals. The five lists load together instead of progressively
+  reflowing the dashboard; upcoming rows use placeholders before the first load.
 - **Rows open the editor in place** — the account row opens the account editor,
   the category row the category editor, an upcoming payment the linked form —
   without leaving the dashboard.

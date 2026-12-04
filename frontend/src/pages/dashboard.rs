@@ -283,8 +283,26 @@ pub fn build_account_budgets(
     )
 }
 
+/// A month with either calculated pending amounts (Calendar) or the exact
+/// scheduled charges shown in Dashboard's Upcoming Payments.
+#[derive(Clone, Copy)]
+struct LedgerMonth<'a> {
+    year: i32,
+    month: u32,
+    pending_from: Option<NaiveDate>,
+    upcoming: Option<&'a [UpcomingPayment]>,
+}
+
+impl LedgerMonth<'_> {
+    fn includes_recorded(&self, date: NaiveDate) -> bool {
+        date.year() == self.year
+            && date.month() == self.month
+            && (self.upcoming.is_none() || self.pending_from.is_none_or(|today| date < today))
+    }
+}
+
 /// Build the transfer plan for an arbitrary month. `pending_from` is the
-/// inclusive cutoff used for charges that still need paying.
+/// inclusive cutoff for recurring charges that still need paying.
 pub fn build_month_budgets(
     accounts: &[Account],
     subscriptions: &[Subscription],
@@ -294,6 +312,33 @@ pub fn build_month_budgets(
     pending_from: Option<NaiveDate>,
     rates: &RatesState,
 ) -> Vec<AccountBudget> {
+    account_ledger(
+        accounts,
+        subscriptions,
+        transactions,
+        LedgerMonth {
+            year,
+            month,
+            pending_from,
+            upcoming: None,
+        },
+        rates,
+    )
+}
+
+fn account_ledger(
+    accounts: &[Account],
+    subscriptions: &[Subscription],
+    transactions: &[Transaction],
+    period: LedgerMonth<'_>,
+    rates: &RatesState,
+) -> Vec<AccountBudget> {
+    let LedgerMonth {
+        year,
+        month,
+        pending_from,
+        upcoming,
+    } = period;
     let mut plan: HashMap<Uuid, AccountBudget> = accounts
         .iter()
         .map(|account| {
@@ -319,6 +364,7 @@ pub fn build_month_budgets(
         })
         .collect();
 
+    let mut counted_recurring = std::collections::HashSet::new();
     for sub in subscriptions.iter().filter(|s| s.is_active) {
         let occurrences = crate::utils::recurrence::occurrences_in_month(
             sub.payment_anchor,
@@ -328,24 +374,19 @@ pub fn build_month_budgets(
             month,
             sub.amount,
         );
-        if occurrences.is_empty() {
+        let mut occurrences = occurrences
+            .into_iter()
+            .filter(|(date, _)| period.includes_recorded(*date))
+            .peekable();
+        if occurrences.peek().is_none() {
             continue;
         }
-        let entry = plan.entry(sub.account_id).or_insert_with(|| AccountBudget {
-            account_id: sub.account_id,
-            name: "No account".to_string(),
-            color: "#6b7280".to_string(),
-            icon: "Tag".to_string(),
-            subscriptions: Decimal::ZERO,
-            manual: Decimal::ZERO,
-            budget: Decimal::ZERO,
-            pending: Decimal::ZERO,
-            subscription_count: 0,
-            manual_count: 0,
-            pending_count: 0,
-        });
+        let entry = plan
+            .entry(sub.account_id)
+            .or_insert_with(|| empty_account_budget(sub.account_id));
 
         entry.subscription_count += 1;
+        counted_recurring.insert(sub.id);
         for (date, amount) in occurrences {
             let amount = rates.convert(amount, &sub.currency);
             entry.subscriptions += amount;
@@ -359,33 +400,43 @@ pub fn build_month_budgets(
 
     for txn in transactions
         .iter()
-        .filter(|t| t.date.year() == year && t.date.month() == month)
+        .filter(|t| period.includes_recorded(t.date))
     {
-        let entry = plan.entry(txn.account_id).or_insert_with(|| AccountBudget {
-            account_id: txn.account_id,
-            name: "No account".to_string(),
-            color: "#6b7280".to_string(),
-            icon: "Tag".to_string(),
-            subscriptions: Decimal::ZERO,
-            manual: Decimal::ZERO,
-            budget: Decimal::ZERO,
-            pending: Decimal::ZERO,
-            subscription_count: 0,
-            manual_count: 0,
-            pending_count: 0,
-        });
+        let entry = plan
+            .entry(txn.account_id)
+            .or_insert_with(|| empty_account_budget(txn.account_id));
         let amount = rates.convert(txn.amount, &txn.currency);
         entry.manual += amount;
         entry.budget += amount;
         entry.manual_count += 1;
         // A manual payment recorded on the cutoff day is already paid; only
         // later manual payments remain pending.
-        if pending_from.is_some_and(|cutoff| txn.date > cutoff) {
+        if !txn.is_paused && pending_from.is_some_and(|cutoff| txn.date > cutoff) {
             entry.pending += amount;
             entry.pending_count += 1;
         }
     }
 
+    for charge in upcoming.unwrap_or_default() {
+        let entry = plan
+            .entry(charge.account_id)
+            .or_insert_with(|| empty_account_budget(charge.account_id));
+        let amount = rates.convert(charge.amount, &charge.currency);
+        if charge.kind == MoneyKind::OneOff {
+            entry.manual += amount;
+            entry.manual_count += 1;
+        } else {
+            entry.subscriptions += amount;
+            if matches!(charge.kind, MoneyKind::Subscription | MoneyKind::Budget)
+                && counted_recurring.insert(charge.id)
+            {
+                entry.subscription_count += 1;
+            }
+        }
+        entry.budget += amount;
+        entry.pending += amount;
+        entry.pending_count += 1;
+    }
     let mut result: Vec<AccountBudget> = plan.into_values().collect();
     result.sort_by(|a, b| {
         b.budget
@@ -394,6 +445,22 @@ pub fn build_month_budgets(
             .then_with(|| a.name.cmp(&b.name))
     });
     result
+}
+
+fn empty_account_budget(account_id: Uuid) -> AccountBudget {
+    AccountBudget {
+        account_id,
+        name: "No account".to_string(),
+        color: "#6b7280".to_string(),
+        icon: "Tag".to_string(),
+        subscriptions: Decimal::ZERO,
+        manual: Decimal::ZERO,
+        budget: Decimal::ZERO,
+        pending: Decimal::ZERO,
+        subscription_count: 0,
+        manual_count: 0,
+        pending_count: 0,
+    }
 }
 
 pub fn total_budget(plan: &[AccountBudget]) -> Decimal {
@@ -425,6 +492,33 @@ pub fn build_category_budgets(
     pending_from: Option<NaiveDate>,
     rates: &RatesState,
 ) -> Vec<CategoryBudget> {
+    category_ledger(
+        categories,
+        subscriptions,
+        transactions,
+        LedgerMonth {
+            year,
+            month,
+            pending_from,
+            upcoming: None,
+        },
+        rates,
+    )
+}
+
+fn category_ledger(
+    categories: &[Category],
+    subscriptions: &[Subscription],
+    transactions: &[Transaction],
+    period: LedgerMonth<'_>,
+    rates: &RatesState,
+) -> Vec<CategoryBudget> {
+    let LedgerMonth {
+        year,
+        month,
+        pending_from,
+        upcoming,
+    } = period;
     let mut plan: HashMap<Uuid, CategoryBudget> = HashMap::new();
 
     let mut add = |category_id: Uuid, amount: Decimal, pending: bool| {
@@ -465,7 +559,10 @@ pub fn build_category_budgets(
             month,
             subscription.amount,
         );
-        for (date, amount) in occurrences {
+        for (date, amount) in occurrences
+            .into_iter()
+            .filter(|(date, _)| period.includes_recorded(*date))
+        {
             add(
                 subscription.category_id,
                 rates.convert(amount, &subscription.currency),
@@ -476,15 +573,22 @@ pub fn build_category_budgets(
 
     for transaction in transactions
         .iter()
-        .filter(|transaction| transaction.date.year() == year && transaction.date.month() == month)
+        .filter(|transaction| period.includes_recorded(transaction.date))
     {
         add(
             transaction.category_id,
             rates.convert(transaction.amount, &transaction.currency),
-            pending_from.is_some_and(|cutoff| transaction.date > cutoff),
+            !transaction.is_paused && pending_from.is_some_and(|cutoff| transaction.date > cutoff),
         );
     }
 
+    for charge in upcoming.unwrap_or_default() {
+        add(
+            charge.category_id,
+            rates.convert(charge.amount, &charge.currency),
+            true,
+        );
+    }
     let mut result: Vec<CategoryBudget> = plan.into_values().collect();
     result.sort_by(|a, b| b.amount.cmp(&a.amount).then_with(|| a.name.cmp(&b.name)));
     result
@@ -625,7 +729,7 @@ pub fn upcoming_payments(
 
     for transaction in transactions
         .iter()
-        .filter(|transaction| month.contains(&transaction.date))
+        .filter(|transaction| !transaction.is_paused && month.contains(&transaction.date))
     {
         items.push(UpcomingPayment {
             id: transaction.id,
@@ -766,23 +870,33 @@ pub fn Dashboard() -> Element {
                 CATEGORIES.write().set_loading();
             }
 
-            match Storage::list_accounts().await {
+            if DEBTS().debts.is_empty() {
+                DEBTS.write().set_loading();
+            }
+            let (accounts, subscriptions, transactions, categories, debts) = futures_util::join!(
+                Storage::list_accounts(),
+                Storage::list_subscriptions(),
+                Storage::list_transactions(),
+                Storage::list_categories(),
+                Storage::list_debts(),
+            );
+            match accounts {
                 Ok(data) => ACCOUNTS.write().set_data(data),
                 Err(e) => ACCOUNTS.write().set_error(e.to_string()),
             }
-            match Storage::list_subscriptions().await {
+            match subscriptions {
                 Ok(data) => SUBSCRIPTIONS.write().set_data(data),
                 Err(e) => SUBSCRIPTIONS.write().set_error(e.to_string()),
             }
-            match Storage::list_transactions().await {
+            match transactions {
                 Ok(data) => TRANSACTIONS.write().set_data(data),
                 Err(e) => TRANSACTIONS.write().set_error(e.to_string()),
             }
-            match Storage::list_categories().await {
+            match categories {
                 Ok(data) => CATEGORIES.write().set_data(data),
                 Err(e) => CATEGORIES.write().set_error(e.to_string()),
             }
-            match Storage::list_debts().await {
+            match debts {
                 Ok(data) => DEBTS.write().set_data(data),
                 Err(e) => DEBTS.write().set_error(e.to_string()),
             }
@@ -796,12 +910,26 @@ pub fn Dashboard() -> Element {
     let auth_state = AUTH();
 
     let today = Local::now().date_naive();
-    let visible = build_account_budgets(
+    let debts_state = DEBTS();
+    let upcoming = upcoming_payments(
+        &sub_state.subscriptions,
+        &txns_state.transactions,
+        &debts_state.debts,
+        today,
+    );
+    let period = LedgerMonth {
+        year: today.year(),
+        month: today.month(),
+        pending_from: Some(today),
+        upcoming: Some(&upcoming),
+    };
+    let rates = crate::state::rates::RATES();
+    let visible = account_ledger(
         &accounts_state.accounts,
         &sub_state.subscriptions,
         &txns_state.transactions,
-        today,
-        &crate::state::rates::RATES(),
+        period,
+        &rates,
     );
 
     let budget_total = total_budget(&visible);
@@ -817,12 +945,6 @@ pub fn Dashboard() -> Element {
 
     let currency = auth_state.currency().to_string();
 
-    let upcoming = upcoming_payments(
-        &sub_state.subscriptions,
-        &txns_state.transactions,
-        &DEBTS().debts,
-        today,
-    );
     const UPCOMING_PREVIEW: usize = 5;
     let mut upcoming_expanded = use_signal(|| false);
     let has_more_upcoming = upcoming.len() > UPCOMING_PREVIEW;
@@ -838,14 +960,12 @@ pub fn Dashboard() -> Element {
     let mut hovered_account = use_signal(|| None::<Uuid>);
     let mut hovered_category = use_signal(|| None::<Uuid>);
     let mut ledger_view = use_signal(|| LedgerView::Accounts);
-    let category_plan = build_category_budgets(
+    let category_plan = category_ledger(
         &categories_state.categories,
         &sub_state.subscriptions,
         &txns_state.transactions,
-        today.year(),
-        today.month(),
-        Some(today),
-        &crate::state::rates::RATES(),
+        period,
+        &rates,
     );
     let category_total: Decimal = category_plan.iter().map(|category| category.amount).sum();
     let category_pending_total: Decimal =
@@ -874,7 +994,8 @@ pub fn Dashboard() -> Element {
     let is_loading = (sub_state.is_loading && sub_state.subscriptions.is_empty())
         || (accounts_state.is_loading && accounts_state.accounts.is_empty())
         || (txns_state.is_loading && txns_state.transactions.is_empty())
-        || (categories_state.is_loading && categories_state.categories.is_empty());
+        || (categories_state.is_loading && categories_state.categories.is_empty())
+        || (debts_state.is_loading && debts_state.debts.is_empty());
 
     let nav = navigator();
 
@@ -1000,7 +1121,7 @@ pub fn Dashboard() -> Element {
                 }
             }
 
-            if visible.is_empty() {
+            if !is_loading && visible.is_empty() {
                 div { class: "rounded-xl border border-border/60 bg-card p-6 text-center",
                     p { class: "font-semibold", "No money items yet" }
                     p { class: "mt-1 text-sm text-muted-foreground",
@@ -1036,7 +1157,13 @@ pub fn Dashboard() -> Element {
                             }
                         }
                         if upcoming.is_empty() {
-                            p { class: "p-6 pt-2 text-sm text-muted-foreground", "No upcoming payments this month." }
+                            if is_loading {
+                                div { class: "px-5 pb-4 md:px-6", aria_busy: "true",
+                                    for _ in 0..UPCOMING_PREVIEW { DashboardRowSkeleton {} }
+                                }
+                            } else {
+                                p { class: "p-6 pt-2 text-sm text-muted-foreground", "No upcoming payments this month." }
+                            }
                         } else {
                             div { id: "dashboard-upcoming-payments", class: "px-5 md:px-6 pb-4 space-y-1",
                                 for payment in upcoming.into_iter().take(upcoming_limit) {
@@ -1055,10 +1182,11 @@ pub fn Dashboard() -> Element {
                                         let today_flag = is_today_fn(payment.date);
                                         let kind = payment.kind;
                                         let kind_label = match kind {
-                                            MoneyKind::Budget => Some("Budget"),
-                                            MoneyKind::Debt => Some("Debt"),
-                                            MoneyKind::OneOff => Some("One-time"),
-                                            MoneyKind::Subscription | MoneyKind::All => None,
+                                            MoneyKind::Subscription => "Subscription",
+                                            MoneyKind::Budget => "Budget",
+                                            MoneyKind::Debt => "Debt",
+                                            MoneyKind::OneOff => "One-off payment",
+                                            MoneyKind::All => "",
                                         };
                                         // Only the dimension on screen decides what
                                         // lights up: by account, or by category.
@@ -1068,14 +1196,14 @@ pub fn Dashboard() -> Element {
                                             hovered_account() == Some(account_id)
                                         };
                                         let row_class = if linked {
-                                            "flex items-center justify-between py-2.5 -mx-2 px-2 rounded-lg bg-primary/5 transition-colors"
+                                            "bg-primary/5"
                                         } else {
-                                            "flex items-center justify-between py-2.5 -mx-2 px-2 rounded-lg transition-colors"
+                                            ""
                                         };
                                         rsx! {
                                             div {
                                                 key: "{payment.id}-{payment.date}",
-                                                class: format!("{row_class} cursor-pointer"),
+                                                class: "-mx-2 grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2.5 transition-colors min-[900px]:grid-cols-[minmax(0,1fr)_7rem_7rem] {row_class}",
                                                 onclick: move |_| {
                                                     if let Some(record) =
                                                         crate::pages::money_page::edit_target_for(kind, payment.id)
@@ -1099,15 +1227,13 @@ pub fn Dashboard() -> Element {
                                                     }
                                                     div { class: "min-w-0",
                                                         p { class: "text-sm font-medium text-foreground truncate", {payment.name.clone()} }
-                                                        div { class: "flex items-center gap-1.5 text-xs text-muted-foreground",
-                                                            span { "{account_name} · {date_str}" }
-                                                            if let Some(label) = kind_label {
-                                                                span { class: "rounded bg-muted px-1 py-0.5 text-[9px] uppercase tracking-wider text-muted-foreground", {label} }
-                                                            }
-                                                        }
+                                                        p { class: "truncate text-xs text-muted-foreground", "{account_name} · {date_str}" }
                                                     }
                                                 }
-                                                div { class: "text-right shrink-0 ml-4",
+                                                div { class: "hidden min-[900px]:block",
+                                                    span { class: "inline-flex whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground", {kind_label} }
+                                                }
+                                                div { class: "text-right",
                                                     p { class: "text-sm font-semibold font-mono tabular-nums text-foreground",
                                                         ConvertedAmount { amount: payment.amount, currency: payment.currency.clone() }
                                                     }
@@ -1513,6 +1639,7 @@ mod tests {
 
     fn transaction(account_id: Uuid, amount: Decimal, date: NaiveDate) -> Transaction {
         Transaction {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
             account_id,
@@ -1770,6 +1897,47 @@ mod tests {
         assert_eq!(payments[2].date, date(2026, 11, 25));
         assert_eq!(payments[2].kind, MoneyKind::Subscription);
         assert_eq!(payments[2].amount, dec!(10));
+    }
+
+    #[test]
+    fn ledgers_use_the_same_pending_charges_as_upcoming_payments() {
+        let account = account("Main");
+        let today = date(2026, 11, 25);
+        let mut off_cycle = subscription(
+            account.id,
+            dec!(10),
+            "monthly",
+            date(2026, 11, 1),
+            Some(today),
+            true,
+        );
+        let historical = transaction(account.id, dec!(7), date(2026, 11, 10));
+        let today_payment = transaction(account.id, dec!(3), today);
+        let mut paused = transaction(account.id, dec!(90), today);
+        paused.is_paused = true;
+        off_cycle.category_id = today_payment.category_id;
+        let subscriptions = [off_cycle];
+        let transactions = [historical, today_payment, paused];
+        let upcoming = upcoming_payments(&subscriptions, &transactions, &[], today);
+        let period = LedgerMonth {
+            year: 2026,
+            month: 11,
+            pending_from: Some(today),
+            upcoming: Some(&upcoming),
+        };
+        let rates = RatesState::default();
+        let accounts = account_ledger(&[account], &subscriptions, &transactions, period, &rates);
+        let categories = category_ledger(&[], &subscriptions, &transactions, period, &rates);
+        let category_pending: Decimal = categories.iter().map(|category| category.pending).sum();
+
+        assert_eq!(
+            (
+                total_pending(&accounts),
+                category_pending,
+                accounts[0].pending_count
+            ),
+            (dec!(13), dec!(13), 2)
+        );
     }
 
     #[test]

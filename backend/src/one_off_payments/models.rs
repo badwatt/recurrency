@@ -16,6 +16,9 @@ pub struct OneOffPayment {
     pub date: NaiveDate,
     pub notes: Option<String>,
     pub logo_url: Option<String>,
+    /// Whether this payment is excluded from pending charges.
+    #[serde(default)]
+    pub is_paused: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -43,6 +46,8 @@ pub struct UpdateOneOffPaymentRequest {
     pub category_id: Option<Uuid>,
     pub notes: Option<String>,
     pub logo_url: Option<String>,
+    /// Set only when changing the stored pause state.
+    pub is_paused: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -59,6 +64,7 @@ pub struct OneOffPaymentResponse {
     pub logo_url: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub is_paused: bool,
 }
 
 impl From<OneOffPayment> for OneOffPaymentResponse {
@@ -74,6 +80,7 @@ impl From<OneOffPayment> for OneOffPaymentResponse {
             date: t.date,
             notes: t.notes,
             logo_url: t.logo_url,
+            is_paused: t.is_paused,
             created_at: t.created_at,
             updated_at: t.updated_at,
         }
@@ -103,6 +110,7 @@ mod tests {
     #[test]
     fn update_transaction_all_none() {
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             account_id: None,
             name: None,
             amount: None,
@@ -119,6 +127,7 @@ mod tests {
     #[test]
     fn update_transaction_some_fields() {
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             name: Some("New Name".to_string()),
             amount: Some(Decimal::TEN),
             currency: None,
@@ -138,6 +147,7 @@ mod tests {
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
         let resp = OneOffPaymentResponse {
+            is_paused: false,
             account_id: Uuid::new_v4(),
             id: uid,
             user_id,
@@ -162,6 +172,7 @@ mod tests {
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
         let t = OneOffPayment {
+            is_paused: false,
             account_id: Uuid::new_v4(),
             id: uid,
             user_id,
@@ -200,6 +211,7 @@ mod tests {
     #[test]
     fn one_off_payment_with_logo_url() {
         let t = OneOffPayment {
+            is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -220,6 +232,7 @@ mod tests {
     #[test]
     fn one_off_payment_without_optional_fields() {
         let t = OneOffPayment {
+            is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -257,6 +270,7 @@ mod tests {
     #[test]
     fn update_transaction_with_logo_url() {
         let req = UpdateOneOffPaymentRequest {
+            is_paused: None,
             account_id: None,
             name: None,
             amount: None,
@@ -272,6 +286,7 @@ mod tests {
     #[test]
     fn one_off_payment_response_with_notes_and_logo() {
         let resp = OneOffPaymentResponse {
+            is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -296,6 +311,7 @@ mod tests {
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
         let t = OneOffPayment {
+            is_paused: false,
             id: uid,
             user_id,
             account_id: Uuid::new_v4(),

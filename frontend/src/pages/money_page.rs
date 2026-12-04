@@ -80,6 +80,8 @@ struct MoneyItem {
     /// When the record last changed, which is what the last-modified sort uses.
     updated: i64,
     active: bool,
+    /// User-controlled state, which can differ from this month's visibility.
+    enabled: bool,
     logo_url: Option<String>,
     account_id: Uuid,
     category_id: Uuid,
@@ -112,9 +114,9 @@ impl MoneyItem {
 
     fn can_toggle(&self) -> bool {
         match self.kind {
-            MoneyKind::Subscription | MoneyKind::Budget => true,
+            MoneyKind::Subscription | MoneyKind::Budget | MoneyKind::OneOff => true,
             MoneyKind::Debt => !self.finished,
-            MoneyKind::OneOff | MoneyKind::All => false,
+            MoneyKind::All => false,
         }
     }
 }
@@ -148,6 +150,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 next_date: sub.next_billing_date,
                 updated: sub.updated_at.timestamp_millis(),
                 active,
+                enabled: sub.is_active,
                 logo_url: sub.logo_url.clone(),
                 account_id: sub.account_id,
                 category_id: sub.category_id,
@@ -165,6 +168,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
             next_date: debt.next_payment_date,
             updated: debt.updated_at.timestamp_millis(),
             active: debt.is_active,
+            enabled: debt.is_active,
             logo_url: debt.logo_url.clone(),
             account_id: debt.account_id,
             category_id: debt.category_id,
@@ -172,7 +176,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
             finished: debt.remaining_amount <= Decimal::ZERO,
         }))
         .chain(txns.transactions.iter().map(|txn| {
-            let active = in_current_month(txn.date, today);
+            let this_month = in_current_month(txn.date, today);
             MoneyItem {
                 id: txn.id,
                 kind: MoneyKind::OneOff,
@@ -182,12 +186,13 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 date: txn.date,
                 next_date: Some(txn.date),
                 updated: txn.updated_at.timestamp_millis(),
-                active,
+                active: this_month && !txn.is_paused,
+                enabled: !txn.is_paused,
                 logo_url: txn.logo_url.clone(),
                 account_id: txn.account_id,
                 category_id: txn.category_id,
                 notes: txn.notes.clone().unwrap_or_default(),
-                finished: !active,
+                finished: !this_month,
             }
         }))
         .collect()
@@ -515,7 +520,16 @@ async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) 
             )
             .await
             .map(|_| ()),
-            MoneyKind::OneOff | MoneyKind::All => continue,
+            MoneyKind::OneOff => Storage::update_transaction(
+                &id,
+                &crate::models::transaction::UpdateTransactionRequest {
+                    is_paused: Some(!active),
+                    ..Default::default()
+                },
+            )
+            .await
+            .map(|_| ()),
+            MoneyKind::All => continue,
         };
         if result.is_ok() {
             changed.insert(id);
@@ -1101,7 +1115,7 @@ pub fn MoneyPage() -> Element {
                             let id = item.id;
                             let kind = item.kind;
                             let name = item.name.clone();
-                            let toggle_active = item.active;
+                            let toggle_active = item.enabled;
                             rsx! {
                                 MoneyCard {
                                     key: "{item.id}",
@@ -1124,6 +1138,7 @@ pub fn MoneyPage() -> Element {
                                     selection_mode: selecting(),
                                     selected: selected().contains(&item.id),
                                     can_toggle: item.can_toggle(),
+                                    toggle_active,
                                     progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
                                     can_pay: debt_progress(kind, &item)
                                         .map(|(_, _, can_pay)| can_pay)
@@ -1473,6 +1488,7 @@ mod tests {
             next_date: Some(date),
             updated: 0,
             active: true,
+            enabled: true,
             logo_url: None,
             account_id: Uuid::nil(),
             category_id: Uuid::nil(),

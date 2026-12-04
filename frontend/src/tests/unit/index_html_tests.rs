@@ -151,9 +151,17 @@ fn index_html_loader_styles_moved_to_tailwind_src() {
     assert!(!css.contains("backdrop-filter"));
     assert!(css.contains(".recurrency-loader"));
     assert!(css.contains(".recurrency-spinner"));
-    assert!(css.contains("html.light .recurrency-loader"));
-    assert!(css.contains("html.dark .recurrency-loader"));
-    assert!(css.contains("html.mocha .recurrency-loader"));
+    let style = css
+        .split_once(".recurrency-loader {")
+        .expect("loader styles")
+        .1;
+    assert!(
+        style
+            .split('}')
+            .next()
+            .expect("loader style block")
+            .contains("background-color: hsl(var(--background))")
+    );
 }
 
 #[test]
@@ -285,6 +293,19 @@ fn all_platforms_use_the_same_loader_markup() {
     assert!(android.contains("recurrency-spinner"));
     let desktop = include_str!("../../../../vendor/dioxus-desktop/src/assets/prod.index.html");
     assert!(desktop.contains("recurrency-spinner"));
+}
+
+#[test]
+fn startup_reveals_on_the_first_styled_render_without_waiting_for_window_load() {
+    let source = include_str!("../../lib.rs");
+    let reveal = source
+        .split_once("requestAnimationFrame(function reveal()")
+        .expect("startup reveal")
+        .1;
+    let reveal = reveal
+        .split_once("</script>")
+        .map_or(reveal, |(effect, _)| effect);
+    assert!(!reveal.contains("afterWindowLoad") && !reveal.contains("document.fonts.ready"));
 }
 
 #[test]

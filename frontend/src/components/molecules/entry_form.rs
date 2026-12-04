@@ -193,6 +193,7 @@ impl EntryForm {
         let amount = self.parse_amount()?;
         let category = self.parse_category_id();
         Some(crate::models::transaction::UpdateTransactionRequest {
+            is_paused: None,
             account_id: None,
             name: Some(self.name.clone()),
             amount: Some(amount),

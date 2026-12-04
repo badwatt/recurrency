@@ -421,6 +421,7 @@ pub async fn create_transaction(req: &CreateTransactionRequest) -> Result<Transa
         req.account_id
     };
     let txn = Transaction {
+        is_paused: false,
         account_id,
         id: Uuid::new_v4(),
         user_id: Uuid::nil(),
@@ -490,6 +491,9 @@ pub async fn update_transaction(
     }
     if let Some(logo_url) = &req.logo_url {
         txn.logo_url = Some(logo_url.clone());
+    }
+    if let Some(is_paused) = req.is_paused {
+        txn.is_paused = is_paused;
     }
     txn.updated_at = Utc::now();
     let updated = txn.clone();
@@ -1842,6 +1846,7 @@ mod tests {
 
     fn stored_transaction(category_id: Uuid) -> Transaction {
         Transaction {
+            is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::nil(),
             account_id: Uuid::nil(),
@@ -2038,6 +2043,7 @@ mod tests {
             let updated = update_transaction(
                 &transaction.id,
                 &UpdateTransactionRequest {
+                    is_paused: None,
                     name: Some("Lunch".into()),
                     amount: Some(dec!(12.25)),
                     currency: Some("USD".into()),

@@ -1,0 +1,1 @@
+ALTER TABLE one_off_payments ADD COLUMN is_paused BOOLEAN NOT NULL DEFAULT FALSE;
