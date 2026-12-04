@@ -7,6 +7,10 @@ use dioxus::prelude::*;
 use dioxus_icons::lucide::{Calendar, ChevronLeft, ChevronRight};
 
 const WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+const SHORT_MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 const MAX_MONTH_DAYS: u32 = 31;
 
 fn parse_date(value: &str) -> Option<NaiveDate> {
@@ -78,6 +82,7 @@ pub fn DatePicker(
     crate::state::back::use_closes_on_back("date picker", open(), move || open.set(false));
     let initial = parse_date(&value).unwrap_or_else(|| chrono::Local::now().date_naive());
     let mut view = use_signal(|| month_start(initial));
+    let mut choosing = use_signal(|| false);
     let selected = parse_date(&value);
     let min_date = parse_date(&min);
     let max_date = parse_date(&max);
@@ -147,21 +152,64 @@ pub fn DatePicker(
                             onclick: move |event| event.stop_propagation(),
                         div { class: "mb-3 flex items-center justify-between gap-2",
                             IconButton {
-                                label: "Previous month".to_string(),
+                                label: (if choosing() { "Previous year" } else { "Previous month" }).to_string(),
                                 variant: ButtonVariant::Ghost,
                                 size: ButtonSize::IconSm,
-                                onclick: move |_| view.set(shift_month(view(), -1)),
+                                onclick: move |_| {
+                                    if choosing() {
+                                        let year = view().year() - 1;
+                                        view.set(view().with_year(year).unwrap_or(view()));
+                                    } else {
+                                        view.set(shift_month(view(), -1));
+                                    }
+                                },
                                 ChevronLeft { size: 16 }
                             }
-                            p { class: "text-sm font-semibold", {view().format("%B %Y").to_string()} }
+                            button {
+                                r#type: "button",
+                                aria_label: "Choose month".to_string(),
+                                aria_expanded: choosing().to_string(),
+                                class: "rounded-md px-2 py-1 text-sm font-semibold transition-colors hover:bg-accent",
+                                onclick: move |_| choosing.toggle(),
+                                {view().format("%B %Y").to_string()}
+                            }
                             IconButton {
-                                label: "Next month".to_string(),
+                                label: (if choosing() { "Next year" } else { "Next month" }).to_string(),
                                 variant: ButtonVariant::Ghost,
                                 size: ButtonSize::IconSm,
-                                onclick: move |_| view.set(shift_month(view(), 1)),
+                                onclick: move |_| {
+                                    if choosing() {
+                                        let year = view().year() + 1;
+                                        view.set(view().with_year(year).unwrap_or(view()));
+                                    } else {
+                                        view.set(shift_month(view(), 1));
+                                    }
+                                },
                                 ChevronRight { size: 16 }
                             }
                         }
+                        if choosing() {
+                            div { class: "mb-2 grid grid-cols-3 gap-1",
+                                for (index, name) in SHORT_MONTHS.iter().enumerate() {
+                                    button {
+                                        key: "{name}",
+                                        r#type: "button",
+                                        class: if view().month() == index as u32 + 1 {
+                                            "rounded-md bg-primary px-2 py-2 text-xs font-semibold text-primary-foreground"
+                                        } else {
+                                            "rounded-md px-2 py-2 text-xs text-foreground transition-colors hover:bg-accent"
+                                        },
+                                        onclick: move |_| {
+                                            if let Some(date) = view().with_month(index as u32 + 1) {
+                                                view.set(date);
+                                            }
+                                            choosing.set(false);
+                                        },
+                                        {*name}
+                                    }
+                                }
+                            }
+                        } else {
                         div { class: "mb-1 grid grid-cols-7 gap-1",
                             for day in WEEKDAYS {
                                 div { class: "py-1 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground", {day} }
@@ -204,6 +252,7 @@ pub fn DatePicker(
                                     }
                                 }
                             }
+                        }
                         }
                         div { class: "mt-3 flex items-center justify-between border-t border-border/60 pt-3",
                             Button {

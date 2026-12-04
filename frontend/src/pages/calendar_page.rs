@@ -45,7 +45,6 @@ fn CalendarNavigation(
                 month: month,
                 on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
                 class: "min-w-0 w-full".to_string(),
-                align_right: true,
                 on_prev: move |event| on_prev.call(event),
                 on_next: move |event| on_next.call(event),
             }

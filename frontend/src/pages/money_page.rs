@@ -790,7 +790,7 @@ pub fn MoneyPage() -> Element {
     let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
-        .filter(|item| item.active != inactive_only())
+        .filter(|item| !needle.is_empty() || item.active != inactive_only())
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
     let descending = sort_descending();
@@ -1429,6 +1429,9 @@ pub fn MoneyPage() -> Element {
                                         Ok(_) => {
                                             reload_money().await;
                                             pay_for.set(None);
+                                            crate::components::toast::TOAST.write().success(
+                                                "Payment recorded. It is now a one-off payment in this month."
+                                            );
                                         }
                                         Err(error) => pay_error.set(error.to_string()),
                                     }

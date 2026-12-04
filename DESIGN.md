@@ -623,7 +623,9 @@ new instruction here.
   way to create an item. Wider screens keep the list and the page-level button.
 - **Filters are chips** under the header (`All n`, `Subscriptions n`, …),
   without the previous middle dot. Every count follows the view: the eyes show
-  Active or Inactive numbers, never both. All totals every payment type in view. They
+  Active or Inactive numbers, never both. All totals every payment type in view.
+  A non-empty search looks through both views, so an inactive item is still found
+  without toggling the eye. They
   they share one control row with what acts on the list: the selection toggle,
   the sort and (at 900 px and wider) the view switch sit at the right of the same line, on the same
   gutters as the chips. A phone wraps the controls onto their own line, still
@@ -719,6 +721,9 @@ new instruction here.
   that opened it. The card cannot close the editor behind it; the form fields
   are also filled only when the editor's target changes, so refreshing the
   account list cannot undo that selection.
+- **The date picker's month heading is a button**: clicking `June 2026` swaps the
+  day grid for a year arrow pair and the twelve months, exactly like the month
+  control on Calendar and Reports.
 - **First payment is the first charge, then the schedule takes over.** A new
   record leaves it empty and shows *Add first payment*; saving without one
   infers the next agreed day (the schedule's next day-of-month, or the first day
@@ -794,8 +799,9 @@ new instruction here.
   pill. There is no Today button: the pill's picker already offers *This month*,
   and one job keeps one control.
 - **The month selector carries its arrows inside the pill**: previous, the
-  month, next, one rounded border. On a phone it still takes the full width, and
-  no arrows sit beside it.
+  month, next, one rounded border. Its dropdown is the same width and hangs
+  directly from the control, so the panel reads as an extension of it. On a
+  phone it still takes the full width, and no arrows sit beside it.
 - **On a phone the month navigation takes the full width** inside the page
   gutters, in both Calendar and Reports. The arrows stay on either side while
   the middle month button grows to fill all remaining space. This replaces

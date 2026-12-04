@@ -289,6 +289,9 @@ pub fn DebtsPage() -> Element {
                 Ok(_) => {
                     pay_open.set(false);
                     load.call(());
+                    crate::components::toast::TOAST
+                        .write()
+                        .success("Payment recorded. It is now a one-off payment in this month.");
                 }
                 Err(err) => pay_error.set(err.to_string()),
             }
@@ -901,6 +904,11 @@ pub fn DebtsPage() -> Element {
                             div { class: "flex items-center justify-between rounded-md border border-border/50 p-2 text-sm",
                                 div {
                                     p { "Payment {number}/{count} · {payment.paid_on}" }
+                                    if payment.one_off_payment_id.is_some() {
+                                        span { class: "ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
+                                            "One-off"
+                                        }
+                                    }
                                     if let Some(note) = payment.note.clone() {
                                         p { class: "text-xs text-muted-foreground", {note} }
                                     }

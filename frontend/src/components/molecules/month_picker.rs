@@ -40,9 +40,6 @@ pub fn MonthPicker(
     #[props(default)] label: String,
     #[props(default)] class: String,
     #[props(default)] compact: bool,
-    /// Hang the panel from the right edge: for a control that sits on the right.
-    #[props(default)]
-    align_right: bool,
     /// Draw the previous/next arrows inside the control instead of beside it.
     #[props(default)]
     on_prev: Option<EventHandler<MouseEvent>>,
@@ -106,11 +103,8 @@ pub fn MonthPicker(
                     onclick: move |_| open.set(false),
                 }
                 div {
-                    class: if align_right {
-                        "absolute right-0 top-[calc(100%+6px)] z-50 w-[268px] rounded-xl border border-border/60 bg-card p-2 shadow-xl"
-                    } else {
-                        "absolute left-0 top-[calc(100%+6px)] z-50 w-[268px] rounded-xl border border-border/60 bg-card p-2 shadow-xl"
-                    },
+                    // The panel is the control's own width, hanging from it.
+                    class: "absolute inset-x-0 top-[calc(100%+6px)] z-50 w-full rounded-xl border border-border/60 bg-card p-2 shadow-xl",
                     onclick: move |event| event.stop_propagation(),
                     div { class: "flex w-full items-center justify-between",
                         button {
