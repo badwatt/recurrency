@@ -125,6 +125,17 @@ async fn paused(name: &str) -> bool {
 }
 
 #[test]
+fn money_filter_all_shows_the_total_without_a_separator() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        assert!(html(&dom).contains("aria-label=\"All 2\""));
+    });
+}
+
+#[test]
 fn pausing_the_selection_changes_every_kind_and_takes_it_out_of_view() {
     let fixture = Fixture::new();
     fixture.seed();
@@ -250,7 +261,9 @@ fn money_sort_changes_the_order_and_can_reverse_it() {
     runtime.block_on(async {
         settle(&mut dom).await;
         click(&mut dom, "Sort").await;
-        assert!(html(&dom).contains("Last modified"));
+        let menu = html(&dom);
+        assert!(menu.contains("Upcoming payments") && menu.contains("Ascending"));
+        assert!(menu.contains("Last modified"));
         click(&mut dom, "Name").await;
         let ascending = html(&dom);
         assert!(
@@ -275,7 +288,7 @@ fn the_add_menu_opens_the_editor_for_every_kind() {
     runtime.block_on(async {
         settle(&mut dom).await;
         for kind in ["Subscription", "Budget", "One-off payment", "Debt"] {
-            click(&mut dom, "Add").await;
+            click(&mut dom, "Add payment").await;
             click(&mut dom, kind).await;
             assert!(html(&dom).contains("Save item"), "{kind} opens the editor");
             click(&mut dom, "Cancel editing").await;
@@ -358,7 +371,7 @@ fn a_one_off_payment_counts_until_its_month_is_over() {
         .build()
         .expect("fixture runtime");
     runtime.block_on(async {
-        let today = chrono::Utc::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         let last_month = today
             .checked_sub_months(chrono::Months::new(1))
             .expect("prior month");

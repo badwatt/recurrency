@@ -17,6 +17,8 @@ use crate::utils::icons::icon_display;
 pub fn MoneyCard(
     id: String,
     name: String,
+    /// Background class kept separate from content opacity so paid items stay readable.
+    surface_class: &'static str,
     logo_url: Option<String>,
     kind_label: Option<String>,
     status_label: String,
@@ -70,7 +72,7 @@ pub fn MoneyCard(
 
     rsx! {
         div {
-            class: "group relative overflow-hidden rounded-xl border {card_border} bg-card/80 hover:bg-card hover:scale-[1.02] transition-all duration-300 {base_opacity} {selection}",
+            class: "group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card hover:scale-[1.02] transition-all duration-300 {base_opacity} {selection}",
             aria_label: selection_label,
             aria_pressed: selection_mode.then(|| selected.to_string()),
             onclick: move |_| {

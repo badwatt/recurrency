@@ -598,9 +598,11 @@ new instruction here.
   shortcut open Money and replace the top row with the search bar below the safe
   area: background token, 1 px bottom border, 56 px row, 16 px gutters, and an
   8 px gap. The 34 px field grows and keeps the card fill, 14 px magnifier,
-  13 px text and `/` hint; the 34 px close button has an 18 px X. Focus moves
-  to the field on open and back to the top magnifier on X or Escape. `/` and
-  Ctrl+K can also open it. Previously the compact trigger used an outlined
+  13 px text; the 34 px close button has an 18 px X. The boxed `/` hint is
+  desktop-only, inset 12 px from the field's right edge. Focus moves to the
+  field on open and back to the top magnifier on X. Escape clears the compact
+  query without closing or blurring the field; previously it closed the bar.
+  `/` and Ctrl+K can also open it. Previously the compact trigger used an outlined
   button and could target the hidden desktop field; the bare control and focused
   top row match NSH.
 - **Android back**: the keyboard first, then whatever overlay is open, then
@@ -613,16 +615,30 @@ new instruction here.
   share one filter row and one sort. Below 900 px, Money only shows the grid:
   the view switch and page-level `Add` button are hidden, and the FAB is the
   way to create an item. Wider screens keep the list and the page-level button.
-- **Filters are chips** under the header (`All · n`, `Subscriptions · n`, …) and
+- **Filters are chips** under the header (`All n`, `Subscriptions n`, …),
+  without the previous middle dot. All totals every payment type. They
   they share one control row with what acts on the list: the selection toggle,
   the sort and (at 900 px and wider) the view switch sit at the right of the same line, on the same
   gutters as the chips. A phone wraps the controls onto their own line, still
   flush right, and the chips wrap so no type hides behind a drag.
+- **Grid/List are two 36 px square buttons** with 8 px corners, a 4 px gap and
+  16 px icons; the selected view uses the primary fill and the other is outlined.
+  These replace the previous shared pill. The bulk status actions use 15 px
+  Pause and Play icons rather than eyes; the separate visibility filter keeps its eye.
+- **Add payment** is shared by desktop Money and Dashboard: a 44 px primary
+  button with 12 px corners, 20 px plus, 14 px label and 14 px menu chevron.
+  It replaces the 32 px `Add` button. Below 900 px creation stays in the FAB.
+  Add and the view buttons use the shared hover and press colors; switching
+  views replaces the layout immediately.
 - **Inactive items are hidden until asked for**: an eye at the start of the
   controls shows them, and the page always opens on what is still running.
   A one-off payment counts as Active in its recorded calendar month only and
-  moves to Inactive automatically outside it. Subscriptions and budgets are
-  inactive if paused or past their end date; paid-off debts are inactive too.
+  moves to Inactive automatically outside it. In both Money views, a one-off
+  from an earlier day that still counts for this month uses the card fill at
+  40% opacity instead of 80%, with no change to text opacity or its Active
+  badge. Grid cards keep their normal opaque hover fill. Previously all active
+  payments shared the same fill. Subscriptions and budgets are inactive if
+  paused or past their end date; paid-off debts are inactive too.
   The previous Money view marked one-off payments Active regardless of date.
 - **Grid breakpoints follow Tailwind**: one column, then 2 at 640 px, 3 at
   1024 px and 4 at 1280 px, measured from the page width.
@@ -638,9 +654,15 @@ new instruction here.
 - **A logo is drawn without a tile** behind it: the image itself, at 85 % of the
   box, on a neutral tile only as a fallback.
 - **Money's search and filters are the page's, the sort is per device** and
-  defaults to Date, Ascending. `Sort by` offers Date, Name, Amount and Last
-  modified, plus a separate Ascending/Descending switch. In ascending date
-  order, items with no next payment come last; descending reverses the order.
+  defaults to Upcoming payments, Ascending (the closest payment first).
+  `Sort by` offers Upcoming payments, Name, Amount and Last modified, plus a
+  separate Ascending/Descending switch. Upcoming payments replaces the label
+  Date without resetting the saved sort. In the active view's ascending order,
+  one-off payments from earlier in the current month
+  stay visible for accounting but sort after today's and upcoming charges.
+  Items with no next date come last. Descending and the Inactive view keep
+  their chronological date ordering. Previously, a payment from day 1 could
+  appear before the next charge on day 3.
   The compact bottom sheet uses 16 px gutters, a 16 px top radius, a dimmed
   backdrop, 48 px rows, and 24 px plus the safe area at the bottom. The wide
   layout anchors a 210 px popover to the sort trigger with 34 px field rows.
@@ -677,13 +699,17 @@ new instruction here.
   Accounts are the default grouping; categories are optional.
 - **The hero is a wave, not a chart**: the whole bar is a sine drawn inside the
   fill — period 26 px, height 20 px, thickness 4.5 px, at most 280 px wide. It
-  starts coloured at the left, paints the track only ahead of the crest and
-  shifts phase in place.
-- **Upcoming payments**: the current month only, five rows before the list
-  expands, one press to expand all and collapse all. The chevron is two buttons
-  so the direction follows the state. Debts are included, a manual debt on its
-  own day and a linked subscription labelled *Debt*. The amount sits in the right
-  column with its badge before it; on compact the badge column is dropped.
+  uses a muted-foreground track at 60% and a primary stroke through the
+  pending percentage (warning when over budget). The track remains visible at
+  0%. The previous paths set a color but no stroke, making the wave invisible.
+- **Upcoming payments**: from today through the end of the month, ordered by
+  date. Five rows show initially. If there are more, a full-width 44 px button
+  below the last row shows a 20 px down chevron. Expanding reveals the rest
+  immediately and moves the control below them with an up chevron. The list
+  includes subscriptions, budgets, one-off payments and debts. A manual debt
+  uses its first payment date; automatic installments use the debt's schedule
+  without duplicating its linked subscription. Previously the list stopped at
+  five and only drew from subscriptions and one-off payments.
 - **Rows open the editor in place** — the account row opens the account editor,
   the category row the category editor, an upcoming payment the linked form —
   without leaving the dashboard.
@@ -707,7 +733,8 @@ new instruction here.
 ### 15.5 Reports and exports
 
 - **The header keeps the month group and Export on one line** on wide screens.
-  On a phone Export sits on a separate row so the month group can take the full width.
+  On a phone Export is right-aligned on its own row above the full-width month
+  group, replacing the left-aligned row below it. The menu aligns to its right edge.
 - **Export offers PDF and CSV**, right-aligned and never clipped to "Exp".
 - **The PDF is one designed page**: a header band, the total, three figure
   cards, the category bars and the trend columns in a bold sans face, named

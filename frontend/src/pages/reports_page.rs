@@ -430,7 +430,7 @@ pub fn ReportsPage() -> Element {
             subtitle: "Analyze your spending patterns".to_string(),
             actions: rsx! {
                 div { class: "flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3",
-                    div { class: "flex w-full items-center gap-2 sm:w-auto",
+                    div { class: "order-2 flex w-full items-center gap-2 sm:order-1 sm:w-auto",
                         IconButton {
                             label: "Previous month".to_string(),
                             variant: ButtonVariant::Outline,
@@ -474,7 +474,7 @@ pub fn ReportsPage() -> Element {
                         }
                     }
 
-                    div { class: "relative shrink-0 self-start sm:self-auto",
+                    div { class: "relative order-1 shrink-0 self-end sm:order-2 sm:self-auto",
                         Button {
                             variant: ButtonVariant::Outline,
                             aria_expanded: Some((if export_open() { "true" } else { "false" }).to_string()),
@@ -486,7 +486,7 @@ pub fn ReportsPage() -> Element {
                         Popover {
                             open: export_open(),
                             on_close: move |_| export_open.set(false),
-                            align: PopoverAlign::EndSm,
+                            align: PopoverAlign::End,
                             class: "w-36 overflow-hidden p-0".to_string(),
                             Button {
                                 variant: ButtonVariant::Ghost,

@@ -1,15 +1,15 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ArrowDownUp, Check, ChevronDown, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SquareCheck,
-    SquareCheckBig, Tag, Trash, Wallet, X,
+    ArrowDownUp, Check, ChevronDown, Eye, EyeOff, LayoutGrid, List, Pause, Pencil, Play, Plus,
+    SquareCheck, SquareCheckBig, Tag, Trash, Wallet, X,
 };
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::components::badge::{Badge, BadgeVariant};
-use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
+use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
 use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
@@ -88,6 +88,18 @@ struct MoneyItem {
 }
 
 impl MoneyItem {
+    fn paid_before(&self, today: NaiveDate) -> bool {
+        self.kind == MoneyKind::OneOff && self.date < today
+    }
+
+    fn surface_class(&self, today: NaiveDate) -> &'static str {
+        if self.active && self.paid_before(today) {
+            "bg-card/40"
+        } else {
+            "bg-card/80"
+        }
+    }
+
     fn payment_detail(&self) -> String {
         if self.kind == MoneyKind::OneOff {
             return format_display_date(&self.date);
@@ -107,11 +119,10 @@ impl MoneyItem {
     }
 }
 
-fn items() -> Vec<MoneyItem> {
+fn items(today: NaiveDate) -> Vec<MoneyItem> {
     let subs = SUBSCRIPTIONS();
     let txns = TRANSACTIONS();
     let debts = DEBTS();
-    let today = chrono::Utc::now().date_naive();
 
     subs.subscriptions
         .iter()
@@ -220,7 +231,7 @@ impl MoneySort {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Date => "Date",
+            Self::Date => "Upcoming payments",
             Self::Name => "Name",
             Self::Amount => "Amount",
             Self::Updated => "Last modified",
@@ -253,14 +264,22 @@ impl MoneySort {
     }
 }
 
-/// By the chosen field, with what has no next date last.
-fn compare(a: &MoneyItem, b: &MoneyItem, sort: MoneySort) -> std::cmp::Ordering {
+/// By the chosen field. The active, ascending date view puts already-paid
+/// one-offs after upcoming charges without removing them from this month.
+fn compare(
+    a: &MoneyItem,
+    b: &MoneyItem,
+    sort: MoneySort,
+    upcoming_from: Option<NaiveDate>,
+) -> std::cmp::Ordering {
     match sort {
-        MoneySort::Date => a
-            .next_date
-            .is_none()
-            .cmp(&b.next_date.is_none())
-            .then(a.next_date.cmp(&b.next_date)),
+        MoneySort::Date => {
+            let key = |item: &MoneyItem| {
+                let paid = upcoming_from.is_some_and(|today| item.paid_before(today));
+                (item.next_date.is_none(), paid, item.next_date)
+            };
+            key(a).cmp(&key(b))
+        }
         MoneySort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
         MoneySort::Amount => a.amount.cmp(&b.amount),
         MoneySort::Updated => a.updated.cmp(&b.updated),
@@ -421,7 +440,7 @@ fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, String, bool
 
 /// What the current filters show, as (id, kind).
 fn visible_kinds_for(kind: MoneyKind, needle: &str, inactive_only: bool) -> Vec<(Uuid, MoneyKind)> {
-    items()
+    items(chrono::Local::now().date_naive())
         .into_iter()
         .filter(|item| kind.matches(item.kind))
         .filter(|item| item.active != inactive_only)
@@ -542,6 +561,25 @@ async fn reload_money() {
     }
 }
 
+/// Desktop entry point for the payment creation menu, shared with Dashboard.
+#[component]
+pub(crate) fn AddPaymentButton(mut open: Signal<bool>) -> Element {
+    rsx! {
+        Button {
+            variant: ButtonVariant::Primary,
+            size: ButtonSize::Lg,
+            radius: ButtonRadius::Xl,
+            class: "hidden min-[900px]:inline-flex".to_string(),
+            aria_label: Some("Add payment".to_string()),
+            aria_expanded: Some(open().to_string()),
+            onclick: move |_| open.toggle(),
+            Plus { size: 20 }
+            "Add payment"
+            ChevronDown { size: 14 }
+        }
+    }
+}
+
 #[component]
 pub fn MoneyPage() -> Element {
     let mut filter = use_signal(|| MoneyKind::All);
@@ -618,34 +656,21 @@ pub fn MoneyPage() -> Element {
     });
     let needle = MONEY_SEARCH().trim().to_lowercase();
     let kind = filter();
-    let all = items();
-    let counts = [
-        MoneyKind::Subscription,
-        MoneyKind::Budget,
-        MoneyKind::Debt,
-        MoneyKind::OneOff,
-    ]
-    .map(|wanted| {
-        (
-            wanted,
-            all.iter().filter(|item| item.kind == wanted).count(),
-        )
-    });
-    let count_of = |wanted: MoneyKind| {
-        counts
-            .iter()
-            .find(|(kind, _)| *kind == wanted)
-            .map(|(_, count)| *count)
-            .unwrap_or_default()
-    };
+    let today = chrono::Local::now().date_naive();
+    let all = items(today);
+    let counts =
+        MoneyKind::ALL.map(|wanted| all.iter().filter(|item| wanted.matches(item.kind)).count());
     let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
         .filter(|item| item.active != inactive_only())
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
-    visible.sort_by(|a, b| compare(a, b, sort()));
-    if sort_descending() {
+    let descending = sort_descending();
+    let upcoming_from = (!inactive_only() && !descending).then_some(today);
+    let order = sort();
+    visible.sort_by(|a, b| compare(a, b, order, upcoming_from));
+    if descending {
         visible.reverse();
     }
 
@@ -678,15 +703,7 @@ pub fn MoneyPage() -> Element {
             subtitle: "Subscriptions, one-off payments and debts in one place.".to_string(),
             actions: rsx! {
                 div { class: "relative shrink-0",
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        size: ButtonSize::Sm,
-                        class: "hidden min-[900px]:inline-flex".to_string(),
-                        aria_label: Some("Add".to_string()),
-                        onclick: move |_| add_open.toggle(),
-                        Plus { size: 14 }
-                        "Add"
-                    }
+                    AddPaymentButton { open: add_open }
                     if add_open() {
                         div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
                             for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt] {
@@ -710,7 +727,7 @@ pub fn MoneyPage() -> Element {
             div { class: "flex flex-nowrap items-center gap-2",
                 div {
                     class: "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-                    for option in MoneyKind::ALL {
+                    for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
                     button {
                         key: "{option:?}",
                         r#type: "button",
@@ -719,11 +736,10 @@ pub fn MoneyPage() -> Element {
                         } else {
                             "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
                         },
+                        aria_label: format!("{} {count}", option.label()),
                         onclick: move |_| filter.set(option),
                         {option.label()}
-                        span { class: "text-xs tabular-nums text-muted-foreground",
-                            "· {count_of(option)}"
-                        }
+                        span { class: "text-xs tabular-nums text-muted-foreground", "{count}" }
                     }
                 }
                 }
@@ -826,28 +842,19 @@ pub fn MoneyPage() -> Element {
                     }
                 }
                 // A phone only has the grid, so it never offers the list.
-                div { class: "hidden items-center rounded-full border border-border/60 p-0.5 min-[900px]:flex",
-                    button {
-                        r#type: "button",
-                        aria_label: "Grid view".to_string(),
-                        class: if !as_list() {
-                            "inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-foreground"
-                        } else {
-                            "inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
-                        },
-                        onclick: move |_| as_list.set(false),
-                        LayoutGrid { size: 15 }
-                    }
-                    button {
-                        r#type: "button",
-                        aria_label: "List view".to_string(),
-                        class: if as_list() {
-                            "inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-foreground"
-                        } else {
-                            "inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
-                        },
-                        onclick: move |_| as_list.set(true),
-                        List { size: 15 }
+                div { class: "hidden items-center gap-1 min-[900px]:flex", role: "group", aria_label: "Money layout",
+                    for (list_view, label) in [(false, "Grid view"), (true, "List view")] {
+                        Button {
+                            key: "{label}",
+                            variant: if as_list() == list_view { ButtonVariant::Primary } else { ButtonVariant::Outline },
+                            size: ButtonSize::Icon,
+                            radius: ButtonRadius::Lg,
+                            aria_label: Some(label.to_string()),
+                            aria_pressed: Some((as_list() == list_view).to_string()),
+                            title: Some(label.to_string()),
+                            onclick: move |_| as_list.set(list_view),
+                            if list_view { List { size: 16 } } else { LayoutGrid { size: 16 } }
+                        }
                     }
                 }
 
@@ -885,7 +892,7 @@ pub fn MoneyPage() -> Element {
                         onclick: move |_| {
                             change_selection_status.call(false);
                         },
-                        EyeOff { size: 15 }
+                        Pause { size: 15 }
                     }
                     button {
                         r#type: "button",
@@ -895,7 +902,7 @@ pub fn MoneyPage() -> Element {
                         onclick: move |_| {
                             change_selection_status.call(true);
                         },
-                        Eye { size: 15 }
+                        Play { size: 15 }
                     }
                     button {
                         r#type: "button",
@@ -966,7 +973,7 @@ pub fn MoneyPage() -> Element {
                         for item in visible.clone() {
                             div {
                                 key: "{item.id}",
-                                class: "relative flex items-center gap-3 overflow-hidden rounded-xl border border-border/40 bg-card/80 px-4 py-3",
+                                class: format!("relative flex items-center gap-3 overflow-hidden rounded-xl border border-border/40 px-4 py-3 {}", item.surface_class(today)),
                                 if let Some(url) = item.logo_url.as_deref() {
                                     img {
                                         src: url.to_string(),
@@ -1100,6 +1107,7 @@ pub fn MoneyPage() -> Element {
                                     key: "{item.id}",
                                     id: item.id.to_string(),
                                     name: name.clone(),
+                                    surface_class: item.surface_class(today),
                                     logo_url: item.logo_url.clone(),
                                     kind_label: Some(kind.label().trim_end_matches('s').to_string()),
                                     status_label: if item.active { "Active".to_string() } else { "Inactive".to_string() },
@@ -1452,6 +1460,66 @@ mod tests {
         assert!(MoneyKind::All.matches(MoneyKind::Debt));
         assert!(MoneyKind::Debt.matches(MoneyKind::Debt));
         assert!(!MoneyKind::Debt.matches(MoneyKind::OneOff));
+    }
+
+    fn item(kind: MoneyKind, date: NaiveDate) -> MoneyItem {
+        MoneyItem {
+            id: Uuid::nil(),
+            kind,
+            name: String::new(),
+            amount: Decimal::ONE,
+            currency: "EUR".to_string(),
+            date,
+            next_date: Some(date),
+            updated: 0,
+            active: true,
+            logo_url: None,
+            account_id: Uuid::nil(),
+            category_id: Uuid::nil(),
+            notes: String::new(),
+            finished: false,
+        }
+    }
+
+    #[test]
+    fn money_surface_only_fades_past_one_offs_that_still_count() {
+        let earlier = NaiveDate::from_ymd_opt(2026, 12, 1).expect("December 1");
+        let today = NaiveDate::from_ymd_opt(2026, 12, 3).expect("December 3");
+        let mut inactive = item(MoneyKind::OneOff, earlier);
+        inactive.active = false;
+        let items = [
+            item(MoneyKind::OneOff, earlier),
+            item(MoneyKind::OneOff, today),
+            item(MoneyKind::Subscription, earlier),
+            inactive,
+        ];
+
+        let surfaces = items.map(|item| item.surface_class(today));
+
+        assert_eq!(
+            surfaces,
+            ["bg-card/40", "bg-card/80", "bg-card/80", "bg-card/80"]
+        );
+    }
+
+    #[test]
+    fn ascending_date_sort_puts_current_and_upcoming_charges_before_paid_one_offs() {
+        let day = |day| NaiveDate::from_ymd_opt(2026, 12, day).expect("fixed December date");
+        let mut items = [
+            item(MoneyKind::OneOff, day(1)),
+            item(MoneyKind::Subscription, day(5)),
+            item(MoneyKind::OneOff, day(3)),
+            item(MoneyKind::OneOff, day(2)),
+        ];
+
+        let (sort, descending) = MoneySort::from_stored(None, None);
+        assert!(!descending, "the default shows the nearest payment first");
+        items.sort_by(|a, b| compare(a, b, sort, Some(day(3))));
+
+        assert_eq!(
+            items.map(|item| item.date),
+            [day(3), day(5), day(1), day(2)]
+        );
     }
 
     #[test]

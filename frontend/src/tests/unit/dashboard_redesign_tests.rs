@@ -127,8 +127,8 @@ fn dashboard_has_one_upcoming_list_and_no_manual_panel() {
         "the separate manual payments panel must be gone"
     );
     assert!(
-        production.contains("Subscriptions and one-time payments."),
-        "upcoming payments must describe both payment kinds"
+        production.contains("All scheduled payments left this month."),
+        "upcoming payments must describe the date range"
     );
     assert!(
         production.contains("One-time"),

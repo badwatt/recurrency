@@ -380,7 +380,8 @@ pub fn AppLayout() -> Element {
                                 autocomplete: "off",
                                 spellcheck: "false",
                                 value: MONEY_SEARCH(),
-                                class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-3 text-sm outline-none transition-colors focus:border-primary/50",
+                                aria_keyshortcuts: "/",
+                                class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-9 text-sm outline-none transition-colors focus:border-primary/50",
                                 oninput: move |event| {
                                     *MONEY_SEARCH.write() = event.value();
                                     if !on_money {
@@ -388,6 +389,7 @@ pub fn AppLayout() -> Element {
                                     }
                                 },
                             }
+                            kbd { aria_hidden: "true", class: "pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-border/70 px-[5px] py-px text-[10px] text-muted-foreground", "/" }
                         }
                     }
                     // Right: the compact search, followed by the other shell controls.
@@ -422,11 +424,6 @@ pub fn AppLayout() -> Element {
                     div {
                         role: "search",
                         class: "flex h-14 items-center gap-2 bg-background px-4 min-[900px]:hidden",
-                        onkeydown: move |event| {
-                            if event.key() == Key::Escape {
-                                close_mobile_search();
-                            }
-                        },
                         div { class: "flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-card px-[11px] focus-within:border-primary/50",
                             span { class: "shrink-0 text-muted-foreground", Search { size: 14 } }
                             input {
@@ -444,8 +441,14 @@ pub fn AppLayout() -> Element {
                                     }
                                 },
                                 oninput: move |event| *MONEY_SEARCH.write() = event.value(),
+                                onkeydown: move |event| {
+                                    if event.key() == Key::Escape {
+                                        event.prevent_default();
+                                        event.stop_propagation();
+                                        MONEY_SEARCH.write().clear();
+                                    }
+                                },
                             }
-                            kbd { class: "rounded border border-border/70 px-[5px] py-px text-[10px] text-muted-foreground", "/" }
                         }
                         button {
                             r#type: "button",
