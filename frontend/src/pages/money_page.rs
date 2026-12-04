@@ -118,7 +118,9 @@ impl MoneyItem {
     }
 
     fn status_label(&self) -> &'static str {
-        if self.active {
+        if self.active && self.paid_before(chrono::Local::now().date_naive()) {
+            "Paid"
+        } else if self.active {
             "Active"
         } else if !self.enabled && (self.kind == MoneyKind::OneOff || !self.finished) {
             "Paused"
@@ -484,7 +486,9 @@ fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, String, bool
     }
     let debts = DEBTS();
     let plan = debts.debts.iter().find(|debt| debt.id == item.id)?;
-    let can_pay = plan.remaining_amount > Decimal::ZERO;
+    // An automatic debt is billed through its subscription: a manual payment
+    // there would not produce an expense.
+    let can_pay = plan.remaining_amount > Decimal::ZERO && !plan.is_automatic();
 
     if let Some((paid, total)) = plan.installment() {
         let percent = if total == 0 {
@@ -776,8 +780,13 @@ pub fn MoneyPage() -> Element {
     let kind = filter();
     let today = chrono::Local::now().date_naive();
     let all = items(today);
-    let counts =
-        MoneyKind::ALL.map(|wanted| all.iter().filter(|item| wanted.matches(item.kind)).count());
+    // The pills count what the current view shows, not both views at once.
+    let counts = MoneyKind::ALL.map(|wanted| {
+        all.iter()
+            .filter(|item| item.active != inactive_only())
+            .filter(|item| wanted.matches(item.kind))
+            .count()
+    });
     let mut visible: Vec<MoneyItem> = all
         .into_iter()
         .filter(|item| kind.matches(item.kind))
@@ -1146,6 +1155,7 @@ pub fn MoneyPage() -> Element {
                                     logo_url: item.logo_url.clone(),
                                     kind_label: Some(item.kind_label()),
                                     status_label: item.status_label().to_string(),
+                                    paid: item.status_label() == "Paid",
                                     is_active: item.active,
                                     finalized: item.finished,
                                     next_text: item.payment_detail(),

@@ -1,4 +1,4 @@
-use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, IconButton};
+use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant};
 use crate::components::card::{Card, CardRadius};
 use crate::components::chart::{DonutChart, DonutData, LineChart, LineData};
 use crate::components::month_picker::MonthPicker;
@@ -22,8 +22,7 @@ use crate::utils::pdf::build_report_pdf;
 use chrono::{Datelike, Utc};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ChevronDown, ChevronLeft, ChevronRight, CreditCard, Download, FileSpreadsheet, FileText,
-    Receipt, TrendingUp, Wallet,
+    ChevronDown, CreditCard, Download, FileSpreadsheet, FileText, Receipt, TrendingUp, Wallet,
 };
 
 const MONTH_OPTIONS: &[(&str, &str)] = &[
@@ -430,12 +429,16 @@ pub fn ReportsPage() -> Element {
             subtitle: "Analyze your spending patterns".to_string(),
             actions: rsx! {
                 div { class: "flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3",
-                    div { class: "order-2 flex w-full items-center gap-2 sm:order-1 sm:w-auto",
-                        IconButton {
-                            label: "Previous month".to_string(),
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Icon,
-                            onclick: move |_| {
+                    div { class: "order-2 flex w-full items-center sm:order-1 sm:w-auto",
+                        MonthPicker {
+                            year: selected_year().parse().unwrap_or(now.year()),
+                            month: selected_month().parse().unwrap_or(now.month()),
+                            on_change: move |(year, month): (i32, u32)| {
+                                selected_year.set(year.to_string());
+                                selected_month.set(month.to_string());
+                            },
+                            class: "min-w-0 w-full sm:w-[300px]".to_string(),
+                            on_prev: move |_| {
                                 let month: u32 = selected_month().parse().unwrap_or(now.month());
                                 let year: i32 = selected_year().parse().unwrap_or(now.year());
                                 if month == 1 {
@@ -445,22 +448,7 @@ pub fn ReportsPage() -> Element {
                                     selected_month.set((month - 1).to_string());
                                 }
                             },
-                            ChevronLeft { size: 16 }
-                        }
-                        MonthPicker {
-                            year: selected_year().parse().unwrap_or(now.year()),
-                            month: selected_month().parse().unwrap_or(now.month()),
-                            on_change: move |(year, month): (i32, u32)| {
-                                selected_year.set(year.to_string());
-                                selected_month.set(month.to_string());
-                            },
-                            class: "min-w-0 flex-1 sm:flex-none".to_string(),
-                        }
-                        IconButton {
-                            label: "Next month".to_string(),
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Icon,
-                            onclick: move |_| {
+                            on_next: move |_| {
                                 let month: u32 = selected_month().parse().unwrap_or(now.month());
                                 let year: i32 = selected_year().parse().unwrap_or(now.year());
                                 if month == 12 {
@@ -470,7 +458,6 @@ pub fn ReportsPage() -> Element {
                                     selected_month.set((month + 1).to_string());
                                 }
                             },
-                            ChevronRight { size: 16 }
                         }
                     }
 

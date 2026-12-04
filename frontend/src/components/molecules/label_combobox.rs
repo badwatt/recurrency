@@ -43,7 +43,6 @@ pub fn LabelCombobox(
     let mut drop_up = use_signal(|| false);
     let filter_id = use_signal(|| format!("label-filter-{}", Uuid::new_v4()));
     let trigger_id = use_hook(|| format!("label-combo-{}", Uuid::new_v4()));
-
     use_effect(move || {
         if open() {
             let id = filter_id();
@@ -190,8 +189,10 @@ pub fn LabelCombobox(
             }
 
             if open() {
-                div {
-                    class: "fixed inset-0 z-40",
+                button {
+                    r#type: "button",
+                    aria_label: "Close the list".to_string(),
+                    class: "fixed inset-0 z-[70] cursor-default",
                     onclick: move |_| {
                         open.set(false);
                         search.set(String::new());
@@ -204,7 +205,7 @@ pub fn LabelCombobox(
                     class: if drop_up() {
                         "absolute left-0 right-0 top-auto bottom-[calc(100%+4px)] z-50 rounded-md border bg-popover shadow-md"
                     } else {
-                        "absolute left-0 right-0 top-[calc(100%+4px)] z-50 rounded-md border bg-popover shadow-md"
+                        "absolute left-0 right-0 top-[calc(100%+4px)] z-[71] rounded-md border bg-popover shadow-md"
                     },
                     onclick: move |e| e.stop_propagation(),
 

@@ -622,7 +622,8 @@ new instruction here.
   the view switch and page-level `Add` button are hidden, and the FAB is the
   way to create an item. Wider screens keep the list and the page-level button.
 - **Filters are chips** under the header (`All n`, `Subscriptions n`, …),
-  without the previous middle dot. All totals every payment type. They
+  without the previous middle dot. Every count follows the view: the eyes show
+  Active or Inactive numbers, never both. All totals every payment type in view. They
   they share one control row with what acts on the list: the selection toggle,
   the sort and (at 900 px and wider) the view switch sit at the right of the same line, on the same
   gutters as the chips. A phone wraps the controls onto their own line, still
@@ -653,7 +654,8 @@ new instruction here.
   Resuming a one-off does not move it to the current month or remove it from
   paid history. In both Money views, a one-off
   from an earlier day that still counts for this month is drawn at 70% opacity
-  over a 40% card fill instead of 80%, keeping its Active badge. Grid cards keep
+  over a 40% card fill and carries a sky **Paid** badge instead of Active; it only
+  becomes Inactive the following month. Grid cards keep
   their normal opaque hover fill. Previously all active
   payments shared the same fill. Subscriptions and budgets are inactive if
   paused or past their end date; paid-off debts are inactive too.
@@ -780,6 +782,8 @@ new instruction here.
   the debt again, and *Pending* does not grow. Paused rows stay out of pending.
   The five lists load together instead of progressively reflowing the dashboard;
   upcoming rows use placeholders before the first load.
+- **An automatic debt hides Pay**: it is billed through its subscription, so a
+  manual payment there cannot produce an expense.
 - **Rows open the editor in place** — the account row opens the account editor,
   the category row the category editor, an upcoming payment the linked form —
   without leaving the dashboard.
@@ -789,8 +793,9 @@ new instruction here.
 - **Reports and the calendar share one navigation**: the arrows and the month
   pill. There is no Today button: the pill's picker already offers *This month*,
   and one job keeps one control.
-- **The desktop month selector is 232 px wide**, so the arrows do not shift when
-  the month's name changes.
+- **The month selector carries its arrows inside the pill**: previous, the
+  month, next, one rounded border. On a phone it still takes the full width, and
+  no arrows sit beside it.
 - **On a phone the month navigation takes the full width** inside the page
   gutters, in both Calendar and Reports. The arrows stay on either side while
   the middle month button grows to fill all remaining space. This replaces

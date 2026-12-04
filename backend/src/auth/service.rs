@@ -95,6 +95,14 @@ pub async fn init_jwt_secret_from_pool(pool: &sqlx::PgPool) -> Result<(), String
     Ok(())
 }
 
+/// The signing key this process resolved from `JWT_SECRET` or the database.
+pub fn signing_secret() -> Result<String, String> {
+    let bytes = JWT_SECRET
+        .get()
+        .ok_or_else(|| "the app signing key is not initialized".to_string())?;
+    String::from_utf8(bytes.clone()).map_err(|_| "the app signing key is not text".to_string())
+}
+
 fn get_jwt_secret() -> &'static [u8] {
     JWT_SECRET
         .get_or_init(|| resolve_jwt_secret(std::env::var("JWT_SECRET").ok()).unwrap_or_default())

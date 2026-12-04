@@ -43,6 +43,10 @@ pub fn MonthPicker(
     /// Hang the panel from the right edge: for a control that sits on the right.
     #[props(default)]
     align_right: bool,
+    /// Draw the previous/next arrows inside the control instead of beside it.
+    #[props(default)]
+    on_prev: Option<EventHandler<MouseEvent>>,
+    #[props(default)] on_next: Option<EventHandler<MouseEvent>>,
 ) -> Element {
     let mut open = use_signal(|| false);
     crate::state::back::use_closes_on_back("month picker", open(), move || open.set(false));
@@ -56,20 +60,44 @@ pub fn MonthPicker(
 
     rsx! {
         div { class: "relative {class}",
-            button {
-                r#type: "button",
-                aria_label: "Choose month".to_string(),
-                aria_expanded: if open() { "true" } else { "false" },
-                class: if compact {
-                    "inline-flex h-9 w-full items-center justify-center gap-1 rounded-full border border-border/60 bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted"
+            div { class: if compact {
+                    "flex h-9 w-full items-center gap-0.5 rounded-full border border-border/60 bg-card px-1"
                 } else {
-                    "inline-flex h-10 w-full min-w-0 items-center justify-center gap-1 rounded-full border border-border/60 bg-card px-3 text-base font-semibold transition-colors hover:bg-muted sm:min-w-[200px] sm:px-5"
+                    "flex h-10 w-full min-w-0 items-center gap-0.5 rounded-full border border-border/60 bg-card px-1 sm:min-w-[200px]"
                 },
-                onclick: move |_| {
-                    picker_year.set(year);
-                    open.toggle();
-                },
-                {shown.clone()}
+                if let Some(previous) = on_prev {
+                    button {
+                        r#type: "button",
+                        aria_label: "Previous month".to_string(),
+                        class: "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                        onclick: move |event| previous.call(event),
+                        ChevronLeft { size: 16 }
+                    }
+                }
+                button {
+                    r#type: "button",
+                    aria_label: "Choose month".to_string(),
+                    aria_expanded: if open() { "true" } else { "false" },
+                    class: if compact {
+                        "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-sm font-semibold transition-colors hover:bg-muted"
+                    } else {
+                        "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-3 text-base font-semibold transition-colors hover:bg-muted"
+                    },
+                    onclick: move |_| {
+                        picker_year.set(year);
+                        open.toggle();
+                    },
+                    {shown.clone()}
+                }
+                if let Some(next) = on_next {
+                    button {
+                        r#type: "button",
+                        aria_label: "Next month".to_string(),
+                        class: "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                        onclick: move |event| next.call(event),
+                        ChevronRight { size: 16 }
+                    }
+                }
             }
 
             if open() {

@@ -26,6 +26,8 @@ pub fn MoneyCard(
     status_label: String,
     is_active: bool,
     finalized: bool,
+    /// A one-off payment already paid in the month it still counts for.
+    paid: bool,
     next_text: String,
     amount: Decimal,
     /// A smaller line under the amount, e.g. an automatic debt's total.
@@ -57,7 +59,9 @@ pub fn MoneyCard(
     let has_notes = !notes.trim().is_empty();
     // The whole card is the selection target, so it announces what a tap does.
     let selection_label = selection_mode.then(|| format!("Select {name}"));
-    let status_class = if is_active && !finalized {
+    let status_class = if paid {
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20"
+    } else if is_active && !finalized {
         "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
     } else if finalized {
         "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"

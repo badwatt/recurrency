@@ -1,8 +1,8 @@
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{ChevronLeft, ChevronRight, Pencil, Receipt, Trash};
+use dioxus_icons::lucide::{Pencil, Receipt, Trash};
 use uuid::Uuid;
 
-use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, IconButton};
+use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant};
 use crate::components::dialog::Dialog;
 use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
 use crate::components::logo_image_with_fallback;
@@ -38,28 +38,16 @@ fn CalendarNavigation(
     on_pick: EventHandler<(i32, u32)>,
 ) -> Element {
     rsx! {
-        // One control on the right: back, the month, forward.
-        div { class: "flex w-full items-center gap-2 sm:w-auto sm:justify-end",
-            IconButton {
-                label: "Previous month".to_string(),
-                variant: ButtonVariant::Outline,
-                size: ButtonSize::Icon,
-                onclick: move |event| on_prev.call(event),
-                ChevronLeft { size: 16 }
-            }
+        // One control on the right: the month with its arrows inside.
+        div { class: "w-full sm:w-auto",
             MonthPicker {
                 year: year,
                 month: month,
                 on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
-                class: "min-w-0 flex-1 sm:flex-none",
+                class: "min-w-0 w-full".to_string(),
                 align_right: true,
-            }
-            IconButton {
-                label: "Next month".to_string(),
-                variant: ButtonVariant::Outline,
-                size: ButtonSize::Icon,
-                onclick: move |event| on_next.call(event),
-                ChevronRight { size: 16 }
+                on_prev: move |event| on_prev.call(event),
+                on_next: move |event| on_next.call(event),
             }
         }
     }

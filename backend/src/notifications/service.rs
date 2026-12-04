@@ -12,10 +12,10 @@ use crate::shared::error::AppResult;
 
 /// Application secret used to encrypt per-user provider configuration.
 pub fn notification_secret() -> AppResult<String> {
-    std::env::var("JWT_SECRET").map_err(|_| {
-        crate::shared::error::AppError::Internal(
-            "JWT_SECRET is required for notification settings".to_string(),
-        )
+    crate::auth::service::signing_secret().map_err(|error| {
+        crate::shared::error::AppError::Internal(format!(
+            "notification settings need the app signing key: {error}"
+        ))
     })
 }
 

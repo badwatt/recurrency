@@ -1165,9 +1165,12 @@ fn calendar_shows_transfer_and_pending_summary() {
 #[test]
 fn calendar_mobile_has_month_navigation_and_today() {
     let src = include_str!("../calendar_page.rs");
+    let picker = include_str!("../../components/molecules/month_picker.rs");
     assert!(src.contains("CalendarNavigation"));
-    assert!(src.contains("label: \"Previous month\""));
-    assert!(src.contains("label: \"Next month\""));
+    assert!(src.contains("on_prev"));
+    // The arrows belong to the month control, not beside it.
+    assert!(picker.contains("aria_label: \"Previous month\""));
+    assert!(picker.contains("aria_label: \"Next month\""));
     assert!(src.contains("\"Today\""));
     assert!(src.contains("md:hidden"));
 }
