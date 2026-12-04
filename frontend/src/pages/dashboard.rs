@@ -420,12 +420,7 @@ fn account_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
-        .filter(|charge| {
-            !matches!(
-                charge.kind,
-                MoneyKind::OneOff | MoneyKind::Debt | MoneyKind::DebtPayment
-            )
-        })
+        .filter(|charge| charge.is_plan)
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         let entry = plan
@@ -595,12 +590,7 @@ fn category_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
-        .filter(|charge| {
-            !matches!(
-                charge.kind,
-                MoneyKind::OneOff | MoneyKind::Debt | MoneyKind::DebtPayment
-            )
-        })
+        .filter(|charge| charge.is_plan)
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         add(
@@ -665,6 +655,9 @@ pub struct UpcomingPayment {
     pub logo_url: Option<String>,
     /// Which Money editor owns the charge.
     pub kind: MoneyKind,
+    /// Whether this charge is a monthly plan (a scheduled installment) rather
+    /// than a payment already made.
+    pub is_plan: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -720,6 +713,7 @@ pub fn upcoming_payments(
                 date,
                 logo_url: subscription.logo_url.clone(),
                 kind,
+                is_plan: true,
             });
         }
     }
@@ -745,6 +739,7 @@ pub fn upcoming_payments(
                 date,
                 logo_url: debt.logo_url.clone(),
                 kind: MoneyKind::Debt,
+                is_plan: debt.is_automatic(),
             });
         }
     }
@@ -754,6 +749,7 @@ pub fn upcoming_payments(
         .filter(|transaction| !transaction.is_paused && month.contains(&transaction.date))
     {
         items.push(UpcomingPayment {
+            is_plan: false,
             id: transaction.id,
             name: transaction.name.clone(),
             amount: transaction.amount,
@@ -784,7 +780,8 @@ fn upcoming_debt_dates(
     month: &std::ops::RangeInclusive<NaiveDate>,
 ) -> Vec<(NaiveDate, Decimal)> {
     if !debt.is_automatic() {
-        // A manual debt has one planned date, not a recurring schedule.
+        // A manual debt has one due date and no monthly plan: only its recorded
+        // payments are money moved this month.
         return month
             .contains(&debt.first_payment)
             .then_some((debt.first_payment, debt.remaining_amount))
@@ -2067,7 +2064,7 @@ mod tests {
     }
 
     #[test]
-    fn debt_plans_do_not_inflate_the_transfer_total_but_their_payments_do() {
+    fn manual_debt_payments_count_but_not_a_monthly_plan() {
         let today = date(2026, 12, 5);
         let account = account("Main");
         let debt = Debt {
@@ -2102,7 +2099,7 @@ mod tests {
         };
         let plan = account_ledger(&[account], &[], &[paid], period, &RatesState::default());
 
-        // The debt is a plan, not money to transfer; the payment is the expense.
+        // A manual debt has no monthly plan: only the payment moved money.
         assert_eq!(plan[0].budget, dec!(1000));
         assert_eq!(plan[0].pending, Decimal::ZERO);
     }

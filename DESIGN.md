@@ -791,10 +791,12 @@ new instruction here.
   only some types had badges, inline below the name.
 - **Pending totals** in the hero, accounts and categories use the month's
   scheduled charges due today or later. Recorded one-off payments are expenses
-  of their month whether or not the day has passed. A debt's *plan* is not part
-  of what has to be transferred: only its actual payments are, so paying €100 of
-  a debt raises *To transfer* by €100 through the linked expense without adding
-  the debt again, and *Pending* does not grow. Paused rows stay out of pending.
+  of their month whether or not the day has passed. An **automatic** debt's
+  monthly instalments are plans and count in both *To transfer* and *Pending*
+  (due today or later); an amortisation is an extra expense on top. A **manual**
+  debt has no monthly plan: only its recorded payments move money, so an
+  amortisation raises *To transfer* by that amount. Paused rows stay out of
+  pending.
   The five lists load together instead of progressively reflowing the dashboard;
   upcoming rows use placeholders before the first load.
 - **Rows open the editor in place** — the account row opens the account editor,
