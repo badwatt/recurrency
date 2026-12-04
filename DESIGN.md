@@ -168,19 +168,21 @@ Theme side effects:
 
 | Role | Family | Notes |
 | --- | --- | --- |
-| Interface and display | **Inter** | Self-hosted woff2, weights 400/500/600/700/800. |
-| Money, dates, measurements | **JetBrains Mono** | Self-hosted, tabular figures only. |
+| Interface, display and numbers | **Inter** | Self-hosted woff2, weights 400/500/600/700/800. |
 
 Rules:
 
-- Amounts use `font-mono tabular-nums`. This keeps vertical alignment stable
-  across rows and keeps privacy blur from changing layout.
+- Amounts keep `font-mono tabular-nums`, but `mono` now resolves to Inter with
+  tabular figures, so every figure in the app shares one face. This replaced the
+  bundled JetBrains Mono; the class kept its meaning for data without adding a
+  second typeface.
 - Headings use bold weights and tight tracking (`tracking-tighter`, around
   `-0.05em`).
 - Micro labels are uppercase, 10–12px, with wide tracking
   (`0.14em`–`0.18em`). They are labels, not content.
 - Body copy is 14px (`text-sm`); secondary copy is 12px (`text-xs`).
-- Do not use JetBrains Mono as decoration. It is a financial-data face.
+- Do not use a separate monospace face; Inter's tabular figures carry the data
+  role. Decorative monospace is a costume.
 
 Observed scale:
 
@@ -408,7 +410,7 @@ The loader is part of the product surface. Web, Android, desktop and
 
 - **Currency:** display-only, using the user's selected currency and configured
   exchange rates. No conversion is invented at render time.
-- **Amounts:** right-aligned, mono, tabular. The hero amount may be 36–60px; the
+- **Amounts:** right-aligned, Inter with tabular figures. The hero amount may be 36–60px; the
   ledger uses 12–16px.
 - **Dates:** configurable format and first day of week. Relative labels such as
   `Today`, `Tomorrow`, `3 days` are supplementary, not replacements for the

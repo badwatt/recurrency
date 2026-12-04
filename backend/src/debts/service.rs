@@ -495,6 +495,13 @@ impl DebtService {
         if let Some(subscription_id) = debt.subscription_id {
             let _ = SubscriptionService::delete(pool, user_id, subscription_id).await;
         }
+        // The expenses its manual payments produced go with the debt.
+        sqlx::query(
+            "DELETE FROM one_off_payments WHERE id IN (SELECT one_off_payment_id FROM debt_payments WHERE debt_id = $1 AND one_off_payment_id IS NOT NULL)",
+        )
+        .bind(id)
+        .execute(pool)
+        .await?;
         sqlx::query("DELETE FROM debts WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)

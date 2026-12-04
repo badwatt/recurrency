@@ -1101,6 +1101,26 @@ pub async fn update_debt(id: &Uuid, req: &UpdateDebtRequest) -> Result<Debt, Api
 }
 
 pub async fn delete_debt(id: &Uuid) -> Result<(), ApiError> {
+    let generated: Vec<Uuid> = {
+        let mut payments = DEBT_PAYMENTS
+            .lock()
+            .map_err(|e| ApiError::Network(e.to_string()))?;
+        if payments.is_none() {
+            *payments = load_collection("debt_payments");
+        }
+        payments
+            .as_ref()
+            .map(|list| {
+                list.iter()
+                    .filter(|payment| payment.debt_id == *id)
+                    .filter_map(|payment| payment.one_off_payment_id)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    for one_off in generated {
+        let _ = delete_transaction(&one_off).await;
+    }
     let subscription_id = {
         let mut cache = DEBTS.lock().map_err(|e| ApiError::Network(e.to_string()))?;
         if cache.is_none() {

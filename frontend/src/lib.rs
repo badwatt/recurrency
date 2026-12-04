@@ -105,7 +105,6 @@ const INTER_500: Asset = asset!("/assets/fonts/inter-500.woff2");
 const INTER_600: Asset = asset!("/assets/fonts/inter-600.woff2");
 const INTER_700: Asset = asset!("/assets/fonts/inter-700.woff2");
 const INTER_800: Asset = asset!("/assets/fonts/inter-800.woff2");
-const JETBRAINS_MONO: Asset = asset!("/assets/fonts/jetbrains-mono-latin.woff2");
 
 // Favicons for the web build.
 const FAVICON: Asset = asset!("/assets/icons/clock-32.png");
@@ -121,14 +120,12 @@ fn font_face_css() -> String {
         @font-face {{ font-family: 'Inter'; src: url({i600}) format('woff2'); font-weight: 600; font-display: optional; font-style: normal; }}
         @font-face {{ font-family: 'Inter'; src: url({i700}) format('woff2'); font-weight: 700; font-display: optional; font-style: normal; }}
         @font-face {{ font-family: 'Inter'; src: url({i800}) format('woff2'); font-weight: 800; font-display: optional; font-style: normal; }}
-        @font-face {{ font-family: 'JetBrains Mono'; src: url({jm}) format('woff2'); font-weight: 400 700; font-display: optional; font-style: normal; }}
         "#,
         i400 = INTER_400,
         i500 = INTER_500,
         i600 = INTER_600,
         i700 = INTER_700,
         i800 = INTER_800,
-        jm = JETBRAINS_MONO,
     )
 }
 

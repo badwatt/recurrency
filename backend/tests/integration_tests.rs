@@ -1339,6 +1339,59 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn deleting_the_debt_removes_the_payments_it_generated(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let debt = DebtService::create(
+        &pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Car".into(),
+            total_amount: Decimal::from(500),
+            currency: "EUR".into(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            debt_type: "manual".into(),
+            monthly_payment: None,
+            payment_days: Vec::new(),
+            notes: None,
+            logo_url: None,
+            first_payment: None,
+            recurrence: None,
+        },
+    )
+    .await
+    .unwrap();
+    DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            amount: Decimal::from(50),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        OneOffPaymentService::get_all(&pool, user_id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    DebtService::delete(&pool, user_id, debt.id).await.unwrap();
+
+    assert!(
+        OneOffPaymentService::get_all(&pool, user_id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[sqlx::test]
 async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
     let (user_id, _) = create_test_user(&pool).await;
     let debt = DebtService::create(
