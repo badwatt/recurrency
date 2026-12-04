@@ -1194,7 +1194,7 @@ pub async fn record_debt_payment(
         clone
     };
     let payment_id = Uuid::new_v4();
-    let one_off = if existing.debt_type == crate::utils::constants::DEBT_TYPE_MANUAL {
+    let one_off = {
         create_transaction(&crate::models::transaction::CreateTransactionRequest {
             name: format!("Debt payment: {}", existing.name),
             amount: req.amount,
@@ -1207,8 +1207,6 @@ pub async fn record_debt_payment(
         })
         .await
         .ok()
-    } else {
-        None
     };
     if let Some(created) = &one_off {
         update_transaction(
@@ -1540,7 +1538,10 @@ pub async fn get_report_summary(
     year: i32,
     month: u32,
 ) -> Result<crate::models::report::ReportResponse, ApiError> {
-    use crate::models::report::{CategoryBreakdown, MonthlySummary, ReportResponse};
+    use crate::models::report::{
+        AccountBreakdown, CategoryBreakdown, MonthlySummary, ReportItem, ReportResponse,
+        TypeBreakdown,
+    };
     use chrono::Datelike;
     use rust_decimal::Decimal;
 
@@ -1603,7 +1604,128 @@ pub async fn get_report_summary(
         })
         .collect();
 
+    let accounts = list_accounts().await.unwrap_or_default();
+    let mut items: Vec<ReportItem> = Vec::new();
+    for sub in &subs {
+        for (date, amount) in crate::utils::recurrence::occurrences_in_month(
+            sub.payment_anchor,
+            &sub.recurrence,
+            sub.end_date,
+            year,
+            month,
+            sub.amount,
+        ) {
+            let kind = if sub.kind == "budget" {
+                "budget"
+            } else {
+                "subscription"
+            };
+            items.push(ReportItem {
+                date,
+                name: sub.name.clone(),
+                kind: kind.to_string(),
+                label: if kind == "budget" {
+                    "Budget"
+                } else {
+                    "Subscription"
+                }
+                .to_string(),
+                total: amount,
+                account_name: accounts
+                    .iter()
+                    .find(|account| account.id == sub.account_id)
+                    .map(|account| account.name.clone())
+                    .unwrap_or_else(|| "No account".to_string()),
+                category_name: cats
+                    .iter()
+                    .find(|category| category.id == sub.category_id)
+                    .map(|category| category.name.clone())
+                    .unwrap_or_else(|| "Uncategorized".to_string()),
+            });
+        }
+    }
+    for txn in &month_txns {
+        let linked = txn.debt_id.is_some();
+        items.push(ReportItem {
+            date: txn.date,
+            name: txn.name.clone(),
+            kind: if linked { "debt_payment" } else { "one_off" }.to_string(),
+            label: if linked {
+                "Debt payment"
+            } else {
+                "One-off payment"
+            }
+            .to_string(),
+            total: txn.amount,
+            account_name: accounts
+                .iter()
+                .find(|account| account.id == txn.account_id)
+                .map(|account| account.name.clone())
+                .unwrap_or_else(|| "No account".to_string()),
+            category_name: cats
+                .iter()
+                .find(|category| category.id == txn.category_id)
+                .map(|category| category.name.clone())
+                .unwrap_or_else(|| "Uncategorized".to_string()),
+        });
+    }
+    items.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.name.cmp(&b.name)));
+    let mut account_totals: std::collections::HashMap<String, (Decimal, i64)> =
+        std::collections::HashMap::new();
+    let mut type_totals: std::collections::HashMap<String, (String, Decimal, i64)> =
+        std::collections::HashMap::new();
+    for item in &items {
+        let account = account_totals.entry(item.account_name.clone()).or_default();
+        account.0 += item.total;
+        account.1 += 1;
+        let kind =
+            type_totals
+                .entry(item.kind.clone())
+                .or_insert((item.label.clone(), Decimal::ZERO, 0));
+        kind.1 += item.total;
+        kind.2 += 1;
+    }
+    let share = |total: Decimal| {
+        if overall > Decimal::ZERO {
+            (total / overall * Decimal::from(100))
+                .to_string()
+                .parse::<f64>()
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        }
+    };
+    let mut account_breakdown: Vec<AccountBreakdown> = account_totals
+        .into_iter()
+        .map(|(name, (total, count))| AccountBreakdown {
+            account_id: None,
+            account_name: name,
+            total,
+            count,
+            percentage: share(total),
+        })
+        .collect();
+    account_breakdown.sort_by_key(|row| std::cmp::Reverse(row.total));
+    let type_order = ["subscription", "budget", "one_off", "debt_payment"];
+    let type_breakdown: Vec<TypeBreakdown> = type_order
+        .iter()
+        .filter_map(|kind| {
+            type_totals
+                .remove(*kind)
+                .map(|(label, total, count)| TypeBreakdown {
+                    kind: (*kind).to_string(),
+                    label,
+                    total,
+                    count,
+                    percentage: share(total),
+                })
+        })
+        .collect();
+
     Ok(ReportResponse {
+        account_breakdown,
+        type_breakdown,
+        items,
         monthly_summary: MonthlySummary {
             year,
             month,

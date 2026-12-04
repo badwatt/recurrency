@@ -24,6 +24,36 @@ pub struct CategoryBreakdown {
 }
 
 #[derive(Debug, Serialize)]
+pub struct AccountBreakdown {
+    pub account_id: Option<String>,
+    pub account_name: String,
+    pub total: Decimal,
+    pub count: i64,
+    pub percentage: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TypeBreakdown {
+    pub kind: String,
+    pub label: String,
+    pub total: Decimal,
+    pub count: i64,
+    pub percentage: f64,
+}
+
+/// One charge of the month, whatever produced it.
+#[derive(Debug, Serialize)]
+pub struct ReportItem {
+    pub date: chrono::NaiveDate,
+    pub name: String,
+    pub kind: String,
+    pub label: String,
+    pub total: Decimal,
+    pub account_name: String,
+    pub category_name: String,
+}
+
+#[derive(Debug, Serialize)]
 pub struct SpendingTrend {
     pub period: String,
     pub total: Decimal,
@@ -33,6 +63,9 @@ pub struct SpendingTrend {
 pub struct ReportResponse {
     pub monthly_summary: MonthlySummary,
     pub category_breakdown: Vec<CategoryBreakdown>,
+    pub account_breakdown: Vec<AccountBreakdown>,
+    pub type_breakdown: Vec<TypeBreakdown>,
+    pub items: Vec<ReportItem>,
     pub recent_trends: Vec<SpendingTrend>,
 }
 
@@ -88,6 +121,9 @@ mod tests {
     #[test]
     fn report_response_composite() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -160,6 +196,9 @@ mod tests {
     #[test]
     fn report_response_full_structure() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,

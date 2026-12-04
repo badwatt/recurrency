@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::accounts::service::AccountService;
 use crate::categories::service::CategoryService;
 use crate::debts::models::{
-    CreateDebtRequest, DEBT_TYPE_AUTOMATIC, DEBT_TYPE_MANUAL, Debt, DebtPayment, DebtResponse,
+    CreateDebtRequest, DEBT_TYPE_AUTOMATIC, Debt, DebtPayment, DebtResponse,
     RecordDebtPaymentRequest, UpdateDebtRequest, validate_debt_type,
 };
 use crate::one_off_payments::models::CreateOneOffPaymentRequest;
@@ -560,9 +560,10 @@ impl DebtService {
         .await?;
         tx.commit().await?;
 
-        // Manual payments become normal one_off_payments so reports see the expense.
-        // Automatic debts are already represented by their linked subscription.
-        if debt.debt_type == DEBT_TYPE_MANUAL {
+        // A recorded payment is money that left the account, so it always becomes
+        // a one_off_payment — including an early amortisation of an automatic
+        // debt, whose scheduled instalment is only a plan.
+        {
             match OneOffPaymentService::create(
                 pool,
                 user_id,

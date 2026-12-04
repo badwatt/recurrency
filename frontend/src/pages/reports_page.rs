@@ -679,6 +679,101 @@ pub fn ReportsPage() -> Element {
                             }
                         }
 
+                        // ── Accounts and kinds of money ─────────────────
+                        div { class: "grid gap-6 md:grid-cols-2",
+                            Card { radius: CardRadius::Lg, class: "p-6",
+                                h3 { class: "text-lg font-semibold mb-4", "By Account" }
+                                if r.account_breakdown.is_empty() {
+                                    p { class: "text-muted-foreground text-center py-8", "No account data available" }
+                                } else {
+                                    div { class: "space-y-4",
+                                        for row in r.account_breakdown.iter() {
+                                            div { key: "{row.account_name}", class: "space-y-2",
+                                                div { class: "flex items-center justify-between gap-3",
+                                                    div { class: "flex min-w-0 items-center gap-2",
+                                                        span { class: "truncate text-sm font-medium", {row.account_name.clone()} }
+                                                        span { class: "shrink-0 text-xs text-muted-foreground", "{row.count} charges" }
+                                                    }
+                                                    span { class: "shrink-0 text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
+                                                }
+                                                div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
+                                                    div { class: "h-full rounded-full bg-primary", style: "width: {row.percentage:.0}%;" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Card { radius: CardRadius::Lg, class: "p-6",
+                                h3 { class: "text-lg font-semibold mb-4", "By Type" }
+                                if r.type_breakdown.is_empty() {
+                                    p { class: "text-muted-foreground text-center py-8", "No charges this month" }
+                                } else {
+                                    div { class: "space-y-4",
+                                        for row in r.type_breakdown.iter() {
+                                            div { key: "{row.kind}", class: "space-y-2",
+                                                div { class: "flex items-center justify-between gap-3",
+                                                    div { class: "flex min-w-0 items-center gap-2",
+                                                        span { class: "truncate text-sm font-medium", {row.label.clone()} }
+                                                        span { class: "shrink-0 text-xs text-muted-foreground", "{row.count}" }
+                                                    }
+                                                    div { class: "flex shrink-0 items-center gap-2",
+                                                        span { class: "text-xs text-muted-foreground", "{row.percentage:.0}%" }
+                                                        span { class: "text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
+                                                    }
+                                                }
+                                                div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
+                                                    div { class: "h-full rounded-full bg-primary", style: "width: {row.percentage:.0}%;" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ── Every charge of the month ──────────────────
+                        Card { radius: CardRadius::Lg, class: "p-6",
+                            div { class: "mb-4 flex items-center justify-between gap-3",
+                                h3 { class: "text-lg font-semibold", "All Charges" }
+                                span { class: "text-xs text-muted-foreground", "{r.items.len()} this month" }
+                            }
+                            if r.items.is_empty() {
+                                p { class: "text-muted-foreground text-center py-8", "No charges this month" }
+                            } else {
+                                div { class: "overflow-x-auto",
+                                    table { class: "w-full min-w-[640px] text-sm",
+                                        thead {
+                                            tr { class: "border-b border-border/60 text-left text-xs uppercase tracking-wide text-muted-foreground",
+                                                th { class: "py-2 pr-3 font-medium", "Date" }
+                                                th { class: "py-2 pr-3 font-medium", "Charge" }
+                                                th { class: "py-2 pr-3 font-medium", "Type" }
+                                                th { class: "py-2 pr-3 font-medium", "Account" }
+                                                th { class: "py-2 pr-3 font-medium", "Category" }
+                                                th { class: "py-2 text-right font-medium", "Amount" }
+                                            }
+                                        }
+                                        tbody {
+                                            for item in r.items.iter() {
+                                                tr { key: "{item.date}-{item.name}-{item.total}", class: "border-b border-border/40 last:border-0",
+                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.date.format("%d %b").to_string()} }
+                                                    td { class: "py-2 pr-3 font-medium", {item.name.clone()} }
+                                                    td { class: "py-2 pr-3",
+                                                        span { class: "rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
+                                                            {item.label.clone()}
+                                                        }
+                                                    }
+                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.account_name.clone()} }
+                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.category_name.clone()} }
+                                                    td { class: "py-2 text-right font-semibold tabular-nums", {format_currency(item.total, &currency)} }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         // ── Category Details Table ──────────────────────
                         Card { radius: CardRadius::Lg, class: "p-6",
                             h3 { class: "text-lg font-semibold mb-4", "Category Breakdown" }
@@ -758,6 +853,9 @@ mod tests {
     #[test]
     fn build_csv_format() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: crate::models::report::MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -847,6 +945,9 @@ mod tests {
     #[test]
     fn build_csv_all_categories() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: crate::models::report::MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -884,6 +985,9 @@ mod tests {
     #[test]
     fn build_csv_empty_breakdown() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: crate::models::report::MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -962,6 +1066,9 @@ mod tests {
     fn csv_escaping() {
         // Category name with comma
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: crate::models::report::MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -1236,6 +1343,9 @@ mod tests {
     #[test]
     fn report_response_structure() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -1255,6 +1365,9 @@ mod tests {
     #[test]
     fn build_csv_empty_report() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -1275,6 +1388,9 @@ mod tests {
     #[test]
     fn build_csv_with_breakdown() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -1331,6 +1447,9 @@ mod tests {
     #[test]
     fn build_csv_multiple_categories() {
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: crate::models::report::MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -1402,6 +1521,9 @@ mod tests {
     fn build_csv_header() {
         use crate::models::report::MonthlySummary;
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -1422,6 +1544,9 @@ mod tests {
     fn build_csv_single_category() {
         use crate::models::report::CategoryBreakdown;
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -1448,6 +1573,9 @@ mod tests {
     fn build_csv_decimal_amount() {
         use crate::models::report::CategoryBreakdown;
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 1,
@@ -1504,6 +1632,9 @@ mod export_tests {
 
     fn report() -> ReportResponse {
         ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2026,
                 month: 11,

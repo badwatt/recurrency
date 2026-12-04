@@ -1295,6 +1295,9 @@ impl MockReportService {
         }
 
         Ok(ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: self.get_monthly_summary(user_id, year, month).await?,
             category_breakdown: self.get_category_breakdown(user_id, year, month).await?,
             recent_trends: self.get_recent_trends(user_id, 6).await?,

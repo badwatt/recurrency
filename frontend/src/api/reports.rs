@@ -33,6 +33,9 @@ mod tests {
     #[test]
     fn report_response_fields() {
         let resp = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -55,6 +58,9 @@ mod tests {
     #[test]
     fn report_response_with_categories() {
         let resp = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -116,6 +122,9 @@ mod tests {
     #[test]
     fn report_response_with_trends() {
         let resp = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,
@@ -137,6 +146,9 @@ mod tests {
     #[test]
     fn report_response_zero_totals() {
         let resp = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 1,

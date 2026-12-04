@@ -1056,9 +1056,7 @@ fn DebtCard(
             }
             if !selection_mode {
             div { class: "flex items-center justify-end gap-1 border-t border-border/40 pt-2",
-                // Automatic debts charge through their subscription; only a
-                // manual payment produces an expense of its own.
-                if debt.is_active && !debt.is_automatic() {
+                if debt.is_active {
                     Button {
                         variant: ButtonVariant::Outline,
                         size: ButtonSize::Sm,

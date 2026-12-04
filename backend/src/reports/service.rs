@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::currency::service::convert;
-use crate::reports::models::{CategoryBreakdown, MonthlySummary, ReportResponse, SpendingTrend};
+use crate::reports::models::{
+    AccountBreakdown, CategoryBreakdown, MonthlySummary, ReportItem, ReportResponse, SpendingTrend,
+    TypeBreakdown,
+};
 use crate::shared::date_utils::days_in_month;
 use crate::shared::error::AppResult;
 use crate::subscriptions::models::Recurrence;
@@ -161,6 +164,56 @@ pub(crate) fn combine_category_totals(
 
     breakdown.sort_by_key(|b| std::cmp::Reverse(b.total));
     breakdown
+}
+
+/// Totals per account, biggest first.
+fn account_breakdown(items: &[ReportItem]) -> Vec<AccountBreakdown> {
+    let overall: Decimal = items.iter().map(|item| item.total).sum();
+    let mut map: HashMap<String, (Decimal, i64)> = HashMap::new();
+    for item in items {
+        let entry = map.entry(item.account_name.clone()).or_default();
+        entry.0 += item.total;
+        entry.1 += 1;
+    }
+    let mut rows: Vec<AccountBreakdown> = map
+        .into_iter()
+        .map(|(name, (total, count))| AccountBreakdown {
+            account_id: None,
+            account_name: name,
+            total,
+            count,
+            percentage: calculate_percentage(total, overall),
+        })
+        .collect();
+    rows.sort_by_key(|row| std::cmp::Reverse(row.total));
+    rows
+}
+
+/// Totals per kind of money, in a stable order.
+fn type_breakdown(items: &[ReportItem]) -> Vec<TypeBreakdown> {
+    let overall: Decimal = items.iter().map(|item| item.total).sum();
+    let order = ["subscription", "budget", "one_off", "debt_payment"];
+    let mut rows = Vec::new();
+    for kind in order {
+        let matching: Vec<&ReportItem> = items.iter().filter(|item| item.kind == kind).collect();
+        if matching.is_empty() {
+            continue;
+        }
+        let total: Decimal = matching.iter().map(|item| item.total).sum();
+        let count = i64::try_from(matching.len()).unwrap_or(0);
+        let label = matching
+            .first()
+            .map(|item| item.label.clone())
+            .unwrap_or_default();
+        rows.push(TypeBreakdown {
+            kind: kind.to_string(),
+            label,
+            total,
+            count,
+            percentage: calculate_percentage(total, overall),
+        });
+    }
+    rows
 }
 
 type SubscriptionRow = (
@@ -433,17 +486,149 @@ impl ReportService {
         year: i32,
         month: u32,
     ) -> AppResult<ReportResponse> {
-        let (monthly_summary, category_breakdown, recent_trends) = tokio::try_join!(
+        let (monthly_summary, category_breakdown, items, recent_trends) = tokio::try_join!(
             Self::get_monthly_summary(pool, user_id, year, month),
             Self::get_category_breakdown(pool, user_id, year, month),
+            Self::get_month_items(pool, user_id, year, month),
             Self::get_recent_trends_for(pool, user_id, year, month, TREND_PAST_MONTHS),
         )?;
+
+        let account_breakdown = account_breakdown(&items);
+        let type_breakdown = type_breakdown(&items);
 
         Ok(ReportResponse {
             monthly_summary,
             category_breakdown,
+            account_breakdown,
+            type_breakdown,
+            items,
             recent_trends,
         })
+    }
+
+    /// Every charge of the month with the names a person recognises.
+    pub async fn get_month_items(
+        pool: &PgPool,
+        user_id: Uuid,
+        year: i32,
+        month: u32,
+    ) -> AppResult<Vec<ReportItem>> {
+        let (from_date, to_date) = month_date_range(year, month);
+        let base: String = sqlx::query_scalar("SELECT currency FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await?;
+        let rates = crate::currency::service::get_rates_for_user(pool, user_id, &base).await?;
+
+        let subscriptions = sqlx::query_as::<
+            _,
+            (
+                String,
+                Decimal,
+                String,
+                Json<Recurrence>,
+                chrono::NaiveDate,
+                Option<chrono::NaiveDate>,
+                Option<String>,
+                Option<String>,
+                String,
+            ),
+        >(
+            r#"
+            SELECT s.name, s.amount, s.currency, s.recurrence, s.payment_anchor, s.end_date,
+                   a.name, c.name, s.kind
+            FROM subscriptions s
+            LEFT JOIN accounts a ON s.account_id = a.id AND a.user_id = s.user_id
+            LEFT JOIN categories c ON s.category_id = c.id AND c.user_id = s.user_id
+            WHERE s.user_id = $1 AND s.is_active = true
+            "#,
+        )
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?;
+
+        let mut items = Vec::new();
+        for (name, amount, currency, recurrence, start, end, account, category, kind) in
+            subscriptions
+        {
+            for (date, value) in crate::subscriptions::recurrence::occurrences_in_month(
+                start,
+                &recurrence.0,
+                end,
+                year,
+                month,
+                amount,
+            ) {
+                items.push(ReportItem {
+                    date,
+                    name: name.clone(),
+                    kind: if kind == "budget" {
+                        "budget"
+                    } else {
+                        "subscription"
+                    }
+                    .to_string(),
+                    label: if kind == "budget" {
+                        "Budget"
+                    } else {
+                        "Subscription"
+                    }
+                    .to_string(),
+                    total: convert(value, &currency, &base, &rates),
+                    account_name: account.clone().unwrap_or_else(|| "No account".to_string()),
+                    category_name: category
+                        .clone()
+                        .unwrap_or_else(|| "Uncategorized".to_string()),
+                });
+            }
+        }
+
+        let one_offs = sqlx::query_as::<
+            _,
+            (
+                String,
+                Decimal,
+                String,
+                chrono::NaiveDate,
+                Option<String>,
+                Option<String>,
+                bool,
+            ),
+        >(
+            r#"
+            SELECT t.name, t.amount, t.currency, t.date, a.name, c.name, (dp.id IS NOT NULL)
+            FROM one_off_payments t
+            LEFT JOIN accounts a ON t.account_id = a.id AND a.user_id = t.user_id
+            LEFT JOIN categories c ON t.category_id = c.id AND c.user_id = t.user_id
+            LEFT JOIN debt_payments dp ON dp.one_off_payment_id = t.id AND dp.user_id = t.user_id
+            WHERE t.user_id = $1 AND t.date >= $2 AND t.date <= $3
+            "#,
+        )
+        .bind(user_id)
+        .bind(from_date)
+        .bind(to_date)
+        .fetch_all(pool)
+        .await?;
+
+        for (name, amount, currency, date, account, category, linked) in one_offs {
+            items.push(ReportItem {
+                date,
+                name,
+                kind: if linked { "debt_payment" } else { "one_off" }.to_string(),
+                label: if linked {
+                    "Debt payment"
+                } else {
+                    "One-off payment"
+                }
+                .to_string(),
+                total: convert(amount, &currency, &base, &rates),
+                account_name: account.unwrap_or_else(|| "No account".to_string()),
+                category_name: category.unwrap_or_else(|| "Uncategorized".to_string()),
+            });
+        }
+
+        items.sort_by(|a, b| a.date.cmp(&b.date).then_with(|| a.name.cmp(&b.name)));
+        Ok(items)
     }
 }
 

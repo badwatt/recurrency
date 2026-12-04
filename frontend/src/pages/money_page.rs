@@ -486,9 +486,7 @@ fn debt_progress(kind: MoneyKind, item: &MoneyItem) -> Option<(i64, String, bool
     }
     let debts = DEBTS();
     let plan = debts.debts.iter().find(|debt| debt.id == item.id)?;
-    // An automatic debt is billed through its subscription: a manual payment
-    // there would not produce an expense.
-    let can_pay = plan.remaining_amount > Decimal::ZERO && !plan.is_automatic();
+    let can_pay = plan.remaining_amount > Decimal::ZERO;
 
     if let Some((paid, total)) = plan.installment() {
         let percent = if total == 0 {

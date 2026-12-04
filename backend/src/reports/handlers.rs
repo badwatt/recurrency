@@ -195,6 +195,9 @@ mod tests {
     fn report_response_serialization() {
         use rust_decimal::Decimal;
         let report = ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2024,
                 month: 6,

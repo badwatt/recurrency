@@ -676,6 +676,9 @@ mod tests {
             })
             .collect();
         ReportResponse {
+            account_breakdown: vec![],
+            type_breakdown: vec![],
+            items: vec![],
             monthly_summary: MonthlySummary {
                 year: 2026,
                 month: 11,

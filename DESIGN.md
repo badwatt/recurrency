@@ -730,12 +730,12 @@ new instruction here.
   of next month). A first payment dated later than this month's schedule day
   still appears in Upcoming Payments, and nothing before it is listed: with the
   first payment on the 15th and a day-1 schedule, this month shows only the 15th.
-- **A manual debt payment is also an expense**: recording it creates a one-off
-  payment for the same amount and date, keeps the two linked (deleting either
-  removes the other), and that row shows the *Debt payment* badge and opens the
-  debt's history. Automatic debts already bill through their subscription, so
-  they create nothing; their card leads with the monthly instalment and keeps
-  `Total €…` in small type below it. The Pay and history icons use the same
+- **A debt payment is also an expense**, manual or automatic: recording it
+  creates a one-off payment for the same amount and date, keeps the two linked
+  (deleting either removes the other), and that row shows the *Debt payment*
+  badge and opens the debt's history. An automatic debt also shows two amounts:
+  the monthly instalment large and `Total €…` small below it. An early
+  amortisation therefore adds its own expense on top of the plan. The Pay and history icons use the same
   foreground colour as every other card action.
 - **Horizontal strips show their edges**: Money's filter chips and Settings'
   section nav fade under an 8 px gradient arrow on each side that can still
@@ -787,8 +787,6 @@ new instruction here.
   the debt again, and *Pending* does not grow. Paused rows stay out of pending.
   The five lists load together instead of progressively reflowing the dashboard;
   upcoming rows use placeholders before the first load.
-- **An automatic debt hides Pay**: it is billed through its subscription, so a
-  manual payment there cannot produce an expense.
 - **Rows open the editor in place** — the account row opens the account editor,
   the category row the category editor, an upcoming payment the linked form —
   without leaving the dashboard.
@@ -817,6 +815,11 @@ new instruction here.
   On a phone Export is right-aligned on its own row above the full-width month
   group, replacing the left-aligned row below it. The menu aligns to its right edge.
 - **Export offers PDF and CSV**, right-aligned and never clipped to "Exp".
+- **The report is complete, not just a category ring**: totals, trends, the
+  category donut, *By Account* and *By Type* bars, and an *All Charges* table
+  with date, name, type, account, category and amount for every charge of the
+  month. A charge only appears under a named category when it uses one; items on
+  the system category honestly show *Uncategorized*.
 - **The PDF is one designed page**: a header band, the total, three figure
   cards, the category bars and the trend columns in a bold sans face, named
   `recurrency-report-YYYY-MM.pdf`.
