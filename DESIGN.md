@@ -731,10 +731,13 @@ new instruction here.
   still appears in Upcoming Payments, and nothing before it is listed: with the
   first payment on the 15th and a day-1 schedule, this month shows only the 15th.
 - **A debt payment is also an expense**, manual or automatic: recording it
-  creates a one-off payment for the same amount and date, keeps the two linked
-  (deleting either removes the other), and that row shows the *Debt payment*
-  badge and opens the debt's history. An automatic debt also shows two amounts:
-  the monthly instalment large and `Total €…` small below it. An early
+  creates a one-off payment for the same amount, keeps the two linked (deleting
+  either removes the other), and that row shows the *Debt payment* badge and
+  opens the debt's history. The pay dialog asks for the amount and the date,
+  today by default, so an earlier payment can be recorded where it belongs; the
+  history's own **Add payment** button reopens it for that debt. An automatic debt also shows two amounts:
+  the monthly instalment large and `Pending €…` small below it, which is what is
+  still owed rather than the original total. An early
   amortisation therefore adds its own expense on top of the plan. The Pay and history icons use the same
   foreground colour as every other card action.
 - **Horizontal strips show their edges**: Money's filter chips and Settings'

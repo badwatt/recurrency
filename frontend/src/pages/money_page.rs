@@ -10,9 +10,11 @@ use uuid::Uuid;
 
 use crate::components::ScrollFade;
 use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
+use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
 use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
+use crate::components::field::Field;
 use crate::components::input::Input;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_layout::PageLayout;
@@ -86,8 +88,6 @@ struct MoneyItem {
     category_id: Uuid,
     notes: String,
     finished: bool,
-    /// What the whole record is worth, when the card leads with something else.
-    total: Decimal,
     /// The monthly instalment of an automatic debt, which is what it costs now.
     monthly: Option<Decimal>,
     /// The debt a manual payment produced this one-off row for.
@@ -136,7 +136,7 @@ impl MoneyItem {
 
     fn amount_note(&self) -> Option<String> {
         self.monthly
-            .map(|_| format!("Total {}", format_currency(self.total, &self.currency)))
+            .map(|_| format!("Pending {}", format_currency(self.amount, &self.currency)))
     }
 
     fn kind_label(&self) -> String {
@@ -202,7 +202,6 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 category_id: sub.category_id,
                 notes: sub.notes.clone().unwrap_or_default(),
                 finished: !active,
-                total: sub.amount,
                 monthly: None,
                 debt_id: None,
             }
@@ -224,7 +223,6 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 category_id: debt.category_id,
                 notes: debt.notes.clone().unwrap_or_default(),
                 finished: debt.remaining_amount <= Decimal::ZERO,
-                total: debt.total_amount,
                 monthly: debt
                     .is_automatic()
                     .then_some(debt.monthly_payment)
@@ -250,7 +248,6 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 category_id: txn.category_id,
                 notes: txn.notes.clone().unwrap_or_default(),
                 finished: !this_month,
-                total: txn.amount,
                 monthly: None,
                 debt_id: txn.debt_id,
             }
@@ -727,6 +724,7 @@ pub fn MoneyPage() -> Element {
     let mut history_for = use_signal(|| None::<Uuid>);
     let mut history_rows = use_signal(Vec::<crate::models::debt::DebtPayment>::new);
     let mut pay_amount = use_signal(String::new);
+    let mut pay_date = use_signal(|| chrono::Local::now().date_naive().to_string());
     let mut pay_error = use_signal(String::new);
 
     // The create button in the bar asks for a kind and comes here.
@@ -1202,6 +1200,7 @@ pub fn MoneyPage() -> Element {
                                         let id = item.id;
                                         move |_| {
                                             pay_amount.set(String::new());
+                                            pay_date.set(chrono::Local::now().date_naive().to_string());
                                             pay_error.set(String::new());
                                             pay_for.set(Some(id));
                                         }
@@ -1328,6 +1327,21 @@ pub fn MoneyPage() -> Element {
                 open: history_for().is_some(),
                 on_close: move |_| history_for.set(None),
                 title: "Payments".to_string(),
+                footer: Some(rsx! {
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        size: ButtonSize::Sm,
+                        onclick: move |_| {
+                            let Some(debt) = history_for() else { return };
+                            history_for.set(None);
+                            pay_amount.set(String::new());
+                            pay_date.set(chrono::Local::now().date_naive().to_string());
+                            pay_error.set(String::new());
+                            pay_for.set(Some(debt));
+                        },
+                        "Add payment"
+                    }
+                }),
                 div { class: "space-y-2",
                     if history_rows().is_empty() {
                         p { class: "text-sm text-muted-foreground", "No payments yet." }
@@ -1416,11 +1430,15 @@ pub fn MoneyPage() -> Element {
                                     pay_error.set("The amount has to be positive".to_string());
                                     return;
                                 }
+                                let Ok(paid_on) = pay_date().parse::<NaiveDate>() else {
+                                    pay_error.set("Choose the date of the payment".to_string());
+                                    return;
+                                };
                                 busy.set(true);
                                 spawn(async move {
                                     let request = crate::models::debt::RecordDebtPaymentRequest {
                                         amount,
-                                        paid_on: chrono::Utc::now().date_naive(),
+                                        paid_on,
                                         note: None,
                                     };
                                     match Storage::record_debt_payment(&id, &request).await {
@@ -1448,6 +1466,12 @@ pub fn MoneyPage() -> Element {
                         placeholder: "0.00",
                         value: pay_amount(),
                         on_input: move |value: String| pay_amount.set(value),
+                    }
+                    Field { label: "Paid on",
+                        DatePicker {
+                            value: pay_date(),
+                            on_input: move |value: String| pay_date.set(value),
+                        }
                     }
                     if !pay_error().is_empty() {
                         p { class: "text-sm text-red-500", {pay_error()} }
@@ -1528,7 +1552,6 @@ mod tests {
             category_id: Uuid::nil(),
             notes: String::new(),
             finished: false,
-            total: Decimal::ONE,
             monthly: None,
             debt_id: None,
         }
@@ -1541,11 +1564,13 @@ mod tests {
             NaiveDate::from_ymd_opt(2026, 12, 3).unwrap(),
         );
         automatic.amount = Decimal::from(1000);
-        automatic.total = Decimal::from(1000);
         automatic.monthly = Some(Decimal::from(100));
 
         assert_eq!(automatic.primary_amount(), Decimal::from(100));
-        assert_eq!(automatic.amount_note().as_deref(), Some("Total €1,000.00"));
+        assert_eq!(
+            automatic.amount_note().as_deref(),
+            Some("Pending €1,000.00")
+        );
     }
 
     #[test]

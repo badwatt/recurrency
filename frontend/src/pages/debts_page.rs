@@ -255,7 +255,7 @@ pub fn DebtsPage() -> Element {
         });
     };
 
-    let open_pay = move |debt: Debt| {
+    let mut open_pay = move |debt: Debt| {
         pay_amount.set(debt.remaining_amount.to_string());
         pay_date.set(chrono::Utc::now().date_naive().to_string());
         pay_note.set(String::new());
@@ -893,6 +893,19 @@ pub fn DebtsPage() -> Element {
                 open: history_open(),
                 on_close: move |_| history_open.set(false),
                 title: "Payment history",
+                footer: Some(rsx! {
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        size: ButtonSize::Sm,
+                        onclick: move |_| {
+                            if let Some(debt) = history_debt() {
+                                history_open.set(false);
+                                open_pay(debt);
+                            }
+                        },
+                        "Add payment"
+                    }
+                }),
                 div { class: "space-y-2 max-h-80 overflow-y-auto",
                     if history_payments().is_empty() {
                         p { class: "text-sm text-muted-foreground", "No payments yet." }
