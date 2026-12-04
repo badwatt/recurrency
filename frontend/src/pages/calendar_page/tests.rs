@@ -526,12 +526,10 @@ fn day_cell_info_preserves_billing_date() {
 fn calendar_sub_dialog_card_has_stop_propagation() {
     // The calendar reuses the shared subscription dialog, which owns the
     // backdrop/card interaction.
-    let calendar = include_str!("../calendar_page/edit_dialog.rs");
-    let shared = include_str!("../subscriptions_page/dialog.rs");
+    let calendar = include_str!("../calendar_page.rs");
     let dialog = include_str!("../../components/organisms/dialog.rs");
-    assert!(calendar.contains("render_dialog"));
-    assert!(dialog.contains("e.stop_propagation()"));
-    assert!(shared.contains("dialog_open.set(false)"));
+    assert!(calendar.contains("EntityDialog"));
+    assert!(dialog.contains("stop_propagation()"));
 }
 
 // ── calendar_days additional edge cases ──
@@ -1059,10 +1057,10 @@ fn items_for_day_different_days() {
 
 #[test]
 fn handle_edit_submit_has_create_branch() {
-    // Both pages use the shared submit path.
-    let calendar = include_str!("../calendar_page/edit_dialog.rs");
-    let shared = include_str!("../subscriptions_page/dialog.rs");
-    assert!(calendar.contains("render_dialog"));
+    // The calendar opens the same editor as Money.
+    let calendar = include_str!("../calendar_page.rs");
+    let shared = include_str!("../../components/organisms/entity_dialog.rs");
+    assert!(calendar.contains("EntityDialog"));
     assert!(shared.contains("Storage::create_subscription"));
     assert!(shared.contains("Storage::update_subscription"));
 }
@@ -1118,11 +1116,11 @@ fn completed_items_are_marked_for_transparency() {
 
 #[test]
 fn edit_dialog_refreshes_calendar_after_shared_save() {
-    let calendar = include_str!("edit_dialog.rs");
-    let shared = include_str!("../subscriptions_page/dialog.rs");
+    let calendar = include_str!("../calendar_page.rs");
+    let shared = include_str!("../../components/organisms/entity_dialog.rs");
     assert!(calendar.contains("Storage::calendar_month"));
     assert!(calendar.contains("on_saved"));
-    assert!(shared.contains("callback.call"));
+    assert!(shared.contains("on_saved.call(())"));
 }
 
 #[test]
@@ -1309,20 +1307,11 @@ fn calendar_page_renders_without_a_runtime_error() {
 #[test]
 fn calendar_dialogs_render() {
     fn edit_wrapper() -> Element {
-        let open = use_signal(|| true);
-        let editing_id = use_signal(|| None);
-        let prefill_date = use_signal(|| None);
-        let calendar_items = use_signal(Vec::new);
-        let current_year = use_signal(|| 2026);
-        let current_month = use_signal(|| 1);
+        let target = use_signal(|| None);
         rsx! {
-            EditSubscriptionDialog {
-                open,
-                editing_id,
-                prefill_date,
-                calendar_items,
-                current_year,
-                current_month,
+            EntityDialog {
+                target,
+                on_saved: move |_| {},
             }
         }
     }

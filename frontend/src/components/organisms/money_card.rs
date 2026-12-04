@@ -146,6 +146,11 @@ pub fn MoneyCard(
                         }
                     }
                     div { class: "flex items-center gap-1 justify-self-end {badges}",
+                        if list_view && !selection_mode {
+                            div { class: "hidden items-center gap-0.5 min-[900px]:flex",
+                                DebtActions { can_history, can_pay, on_history, on_pay }
+                            }
+                        }
                         if let Some(label) = kind_label {
                             span {
                                 class: "inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
@@ -175,30 +180,15 @@ pub fn MoneyCard(
                             {label}
                         }
                     }
+                    if !selection_mode {
+                        div { class: "ml-auto flex items-center gap-0.5",
+                            DebtActions { can_history, can_pay, on_history, on_pay }
+                        }
+                    }
                 }
 
                 if !selection_mode {
                     div { class: "mt-auto flex flex-wrap items-center gap-0.5 pt-1 min-[900px]:mt-0 min-[900px]:pt-0",
-                        if can_history {
-                            IconButton {
-                                label: "Payment history".to_string(),
-                                size: ButtonSize::IconSm,
-                                radius: ButtonRadius::Lg,
-                                class: "text-muted-foreground hover:bg-muted".to_string(),
-                                onclick: move |_| on_history.call(()),
-                                History { size: 15 }
-                            }
-                        }
-                        if can_pay {
-                            IconButton {
-                                label: "Pay".to_string(),
-                                size: ButtonSize::IconSm,
-                                radius: ButtonRadius::Lg,
-                                class: "text-primary hover:bg-primary/10".to_string(),
-                                onclick: move |_| on_pay.call(()),
-                                Banknote { size: 15 }
-                            }
-                        }
                         Tooltip { content: notes,
                             IconButton {
                                 label: "Notes".to_string(),
@@ -247,6 +237,39 @@ pub fn MoneyCard(
                 }
 
 
+            }
+        }
+    }
+}
+
+/// Debt-only shortcuts. Grid shows them beside the account chips, list shows
+/// them before the type and status badges.
+#[component]
+fn DebtActions(
+    can_history: bool,
+    can_pay: bool,
+    on_history: EventHandler<()>,
+    on_pay: EventHandler<()>,
+) -> Element {
+    rsx! {
+        if can_history {
+            IconButton {
+                label: "Payment history".to_string(),
+                size: ButtonSize::IconSm,
+                radius: ButtonRadius::Lg,
+                class: "text-muted-foreground hover:bg-muted".to_string(),
+                onclick: move |_| on_history.call(()),
+                History { size: 15 }
+            }
+        }
+        if can_pay {
+            IconButton {
+                label: "Pay".to_string(),
+                size: ButtonSize::IconSm,
+                radius: ButtonRadius::Lg,
+                class: "text-primary hover:bg-primary/10".to_string(),
+                onclick: move |_| on_pay.call(()),
+                Banknote { size: 15 }
             }
         }
     }

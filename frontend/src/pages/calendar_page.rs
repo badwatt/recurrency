@@ -4,12 +4,14 @@ use uuid::Uuid;
 
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
+use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
 use crate::components::logo_image_with_fallback;
 use crate::components::month_picker::MonthPicker;
 use crate::components::page_layout::PageLayout;
 use crate::components::skeleton::{Skeleton, SkeletonCalendar};
 use crate::models::subscription::CalendarItem;
 use crate::pages::dashboard::{build_month_budgets, total_budget, total_pending};
+use crate::pages::money_page::{MoneyKind, blank_target, edit_target_for, reload_money};
 use crate::state::accounts::ACCOUNTS;
 use crate::state::auth::AUTH;
 use crate::state::categories::CATEGORIES;
@@ -23,10 +25,8 @@ use crate::utils::icons::icon_display;
 use chrono::{Datelike, Local, NaiveDate};
 
 mod delete_dialog;
-mod edit_dialog;
 mod logic;
 use delete_dialog::DeleteSubscriptionDialog;
-use edit_dialog::EditSubscriptionDialog;
 pub use logic::*;
 
 #[component]
@@ -123,10 +123,8 @@ pub fn CalendarPage() -> Element {
     let mut is_loading = use_signal(|| false);
     let mut selected_day = use_signal(|| None::<(i32, u32, u32)>);
 
-    // Edit dialog state
-    let mut edit_dialog_open = use_signal(|| false);
-    let mut editing_id = use_signal(|| None::<Uuid>);
-    let mut prefill_date = use_signal(|| None::<String>);
+    // The same editor Money uses, opened on a record or on a pre-filled day.
+    let mut edit_target = use_signal(|| None::<EditTarget>);
 
     // Delete confirmation state
     let mut delete_confirm_id = use_signal(|| None::<Uuid>);
@@ -347,9 +345,12 @@ pub fn CalendarPage() -> Element {
 
     // Handler: open edit dialog for a subscription
     let mut handle_edit = move |sub_id: Uuid| {
-        editing_id.set(Some(sub_id));
-        prefill_date.set(None);
-        edit_dialog_open.set(true);
+        edit_target.set(edit_target_for(MoneyKind::Subscription, sub_id));
+    };
+    let mut open_new = move |day: NaiveDate| {
+        let mut target = blank_target(EditKind::Subscription);
+        target.date = day;
+        edit_target.set(Some(target));
     };
 
     // Handler: open delete confirmation
@@ -531,9 +532,9 @@ pub fn CalendarPage() -> Element {
                                                     class: cell_cls.to_string(),
                                                     onclick: move |_| {
                                                         if empty_day {
-                                                            prefill_date.set(Some(cell_date.clone()));
-                                                            editing_id.set(None);
-                                                            edit_dialog_open.set(true);
+                                                            if let Ok(day) = cell_date.parse() {
+                                                                open_new(day);
+                                                            }
                                                         } else {
                                                             selected_day.set(Some((year, month, d)));
                                                         }
@@ -549,9 +550,9 @@ pub fn CalendarPage() -> Element {
                                                         title: Some(format!("Add subscription for {formatted_date}")),
                                                         onclick: move |e: MouseEvent| {
                                                             e.stop_propagation();
-                                                            prefill_date.set(Some(formatted_date.clone()));
-                                                            editing_id.set(None);
-                                                            edit_dialog_open.set(true);
+                                                            if let Ok(day) = formatted_date.parse() {
+                                                                open_new(day);
+                                                            }
                                                         },
                                                         "+"
                                                     }
@@ -687,16 +688,16 @@ pub fn CalendarPage() -> Element {
                 }}
             }
 
-            // Edit subscription dialog
-            if edit_dialog_open() {
-                EditSubscriptionDialog {
-                    open: edit_dialog_open,
-                    editing_id: editing_id,
-                    prefill_date: prefill_date,
-                    calendar_items: calendar_items,
-                    current_year: current_year,
-                    current_month: current_month,
-                }
+            EntityDialog {
+                target: edit_target,
+                on_saved: move |_| {
+                    spawn(async move {
+                        reload_money().await;
+                        if let Ok(items) = Storage::calendar_month(current_year(), current_month()).await {
+                            calendar_items.set(items);
+                        }
+                    });
+                },
             }
 
             // Delete confirmation dialog

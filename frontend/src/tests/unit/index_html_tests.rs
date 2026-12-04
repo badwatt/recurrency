@@ -296,6 +296,15 @@ fn all_platforms_use_the_same_loader_markup() {
 }
 
 #[test]
+fn the_first_paint_does_not_transition_borders() {
+    let css = include_str!("../../../assets/styles/tailwind.src.css");
+    let html = include_str!("../../../index.html");
+    assert!(css.contains("html:not(.recurrency-settled) *"));
+    assert!(html.contains("class=\"dark mocha\""));
+    assert!(include_str!("../../lib.rs").contains("classList.add('recurrency-settled')"));
+}
+
+#[test]
 fn startup_reveals_on_the_first_styled_render_without_waiting_for_window_load() {
     let source = include_str!("../../lib.rs");
     let reveal = source

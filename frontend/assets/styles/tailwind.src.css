@@ -515,6 +515,15 @@
 
 /* Opacity-only page entry. A transform on the page root would create a
    containing block and make fixed dialogs jump to the centre after it ends. */
+
+/* The first styled paint has no transitions: a card border would otherwise
+   animate from preflight's currentColor (near-white) to the theme border. */
+html:not(.recurrency-settled) *,
+html:not(.recurrency-settled) *::before,
+html:not(.recurrency-settled) *::after {
+  transition: none !important;
+}
+
 .page-enter {
   animation: recurrency-page-enter 160ms cubic-bezier(.2, .8, .2, 1);
 }

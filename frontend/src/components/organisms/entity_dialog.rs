@@ -13,6 +13,7 @@ use crate::components::molecules::billing_schedule::BillingSchedule;
 use crate::components::molecules::money_title::{MoneyTitle, MoneyTitleKind};
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::components::textarea::Textarea;
+use crate::components::{AccountCombobox, CategoryCombobox};
 use crate::state::accounts::ACCOUNTS;
 use crate::state::categories::CATEGORIES;
 use crate::storage::provider::Storage;
@@ -187,16 +188,6 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let currency_options = CURRENCIES
         .iter()
         .map(|(code, name)| SelectOption::new(*code, *name))
-        .collect::<Vec<_>>();
-    let account_options = ACCOUNTS()
-        .accounts
-        .iter()
-        .map(|account| SelectOption::new(account.id.to_string(), account.name.clone()))
-        .collect::<Vec<_>>();
-    let category_options = CATEGORIES()
-        .categories
-        .iter()
-        .map(|category| SelectOption::new(category.id.to_string(), category.name.clone()))
         .collect::<Vec<_>>();
     let debt_type_options = DEBT_TYPES
         .iter()
@@ -526,53 +517,17 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
 
                 div { class: "grid gap-3 sm:grid-cols-2",
                     Field { label: "Account", required: true,
-                        SelectMenu {
-                            value: account(),
-                            options: account_options.clone(),
+                        AccountCombobox {
+                            selected_id: account(),
                             on_change: move |value: String| account.set(value),
-                            searchable: true,
-                            class: "w-full",
-                            create_label: Some("Create account".to_string()),
-                            on_create: Some(EventHandler::new(move |name: String| {
-                                spawn(async move {
-                                    let request = crate::models::account::CreateAccountRequest {
-                                        name,
-                                        icon: Some("Wallet".to_string()),
-                                        color: Some("#6b7280".to_string()),
-                                    };
-                                    if let Ok(created) = Storage::create_account(&request).await {
-                                        if let Ok(data) = Storage::list_accounts().await {
-                                            ACCOUNTS.write().set_data(data);
-                                        }
-                                        account.set(created.id.to_string());
-                                    }
-                                });
-                            })),
+                            error: None,
                         }
                     }
                     Field { label: "Category",
-                        SelectMenu {
-                            value: category(),
-                            options: category_options.clone(),
+                        CategoryCombobox {
+                            selected_id: category(),
                             on_change: move |value: String| category.set(value),
-                            searchable: true,
-                            class: "w-full",
-                            create_label: Some("Create category".to_string()),
-                            on_create: Some(EventHandler::new(move |name: String| {
-                                spawn(async move {
-                                    let request = crate::models::category::CreateCategoryRequest {
-                                        name,
-                                        icon: Some("Tag".to_string()),
-                                        color: Some("#6b7280".to_string()),
-                                    };
-                                    if let Ok(created) = Storage::create_category(&request).await {
-                                        if let Ok(data) = Storage::list_categories().await {
-                                            CATEGORIES.write().set_data(data);
-                                        }
-                                        category.set(created.id.to_string());
-                                    }
-                                });
-                            })),
+                            error: None,
                         }
                     }
                 }

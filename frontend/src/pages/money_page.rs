@@ -602,7 +602,7 @@ async fn delete_selection(chosen: Vec<(Uuid, MoneyKind)>) {
     reload_money().await;
 }
 
-async fn reload_money() {
+pub(crate) async fn reload_money() {
     let (subscriptions, payments, debts) = futures_util::join!(
         Storage::list_subscriptions(),
         Storage::list_transactions(),

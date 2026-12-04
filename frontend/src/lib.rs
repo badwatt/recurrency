@@ -297,6 +297,9 @@ Thanks for using Recurrency. If it saves you money, consider starring the projec
                 for (const id of ['recurrency-loader', 'pre-wasm-loader', 'dxloader']) {
                     document.getElementById(id)?.remove();
                 }
+                requestAnimationFrame(function settle() {
+                    document.documentElement.classList.add('recurrency-settled');
+                });
             });
             "#,
         );

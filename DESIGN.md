@@ -662,7 +662,9 @@ new instruction here.
   type badge and the status badge on the right of the same row, the name at
   14 px semibold with its date under it, the amount at 24 px bold, the account
   and category as chips, and a row of icon actions (notes, edit, pause or play,
-  delete). A debt also carries a small **Pay** button.
+  delete). A debt adds **Payment history** and **Pay**: in the grid they sit at
+  the right end of the account/category chip row; in list they sit immediately
+  before the type and status badges. Only one placement is visible per width.
 - **The card's colour comes from its logo only** — a wash at 0.72 opacity over a
   0.55 veil — and the account colour is a 3 px strip along the top edge. There
   is no stand-in tint when there is no logo and no gradient border; a card
@@ -699,6 +701,13 @@ new instruction here.
 - **Add/Edit title** uses the primary text token for the money type and the
   chevron at rest, next to the neutral verb. Hover underlines the type instead
   of being required to reveal its accent color.
+- **One editor**: Calendar opens the same `EntityDialog` as Money, including the
+  shared billing schedule, and refreshes its month after save. Account and
+  Category in that editor are the searchable comboboxes with icon, colour dot and
+  inline create; they replace the plain `SelectMenu`.
+- **No transitions on the first paint**: `lib.rs` adds `recurrency-settled` to
+  `<html>` one frame after reveal. Without it, every card's 1 px border animated
+  from preflight's `currentColor` (near-white) to the theme border on reload.
 - **Debt date fields say `First payment`** for both manual and automatic debts;
   the earlier split label made the same date look like two different fields.
 - **Bulk account and category changes open the sort menu's bottom sheet on a
@@ -716,25 +725,25 @@ new instruction here.
   card Money shows when a filter hides everything.
 - **The ledger sits on the right and the upcoming payments on the left.**
   Accounts are the default grouping; categories are optional.
-- **The hero is a wave, not a chart**: the whole bar is a sine drawn inside the
-  fill — period 26 px, height 20 px, thickness 4.5 px, at most 280 px wide. It
-  uses a muted-foreground track at 60% and a primary stroke through the
-  pending percentage (warning when over budget). The track remains visible at
-  0%. The previous paths set a color but no stroke, making the wave invisible.
-- **Upcoming payments**: from today through the end of the month, ordered by
-  date. Five rows show initially. If there are more, a full-width 44 px button
-  below the last row shows a 20 px down chevron. Expanding reveals the rest
-  immediately and moves the control below them with an up chevron. The list
-  includes subscriptions, budgets, one-off payments and debts. A manual debt
+- **The hero is a simple bar**, not a chart: an 8 px rounded track at most
+  280 px wide, filled to the pending percentage in primary (warning when over
+  budget), still visible at 0%. This replaces the sine `WaveBar` and its path,
+  clip and constants, and exposes the same meter role and values.
+- **Upcoming payments**: the whole current month, ordered by date, but the
+  collapsed list starts at today and shows up to five charges. When the month
+  holds more (earlier paid charges or more than five), a full-width 44 px
+  button below the last row shows a 20 px down chevron; expanding reveals the
+  rest immediately, dims already-paid rows and labels them *Paid*, and moves
+  the control below them with an up chevron. The list includes subscriptions, budgets, one-off payments and debts. A manual debt
   uses its first payment date; automatic installments use the debt's schedule
   without duplicating its linked subscription. At 900 px and wider, every type
   has an 11 px badge in its own 112 px column immediately before the 112 px
   amount column; below that breakpoint the type column is hidden. Previously
   only some types had badges, inline below the name.
 - **Pending totals** in the hero, accounts and categories all use the same
-  scheduled charges as Upcoming Payments, including today's charges and
-  excluding paused future payments. Paid history before today remains in the
-  monthly totals. The five lists load together instead of progressively
+  scheduled charges as Upcoming Payments, counting only those due today or
+  later. The expanded *Paid* rows never add to a pending total. Paid history
+  before today remains in the monthly totals. The five lists load together instead of progressively
   reflowing the dashboard; upcoming rows use placeholders before the first load.
 - **Rows open the editor in place** — the account row opens the account editor,
   the category row the category editor, an upcoming payment the linked form —

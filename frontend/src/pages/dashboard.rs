@@ -417,7 +417,11 @@ fn account_ledger(
         }
     }
 
-    for charge in upcoming.unwrap_or_default() {
+    for charge in upcoming
+        .unwrap_or_default()
+        .iter()
+        .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
+    {
         let entry = plan
             .entry(charge.account_id)
             .or_insert_with(|| empty_account_budget(charge.account_id));
@@ -582,7 +586,11 @@ fn category_ledger(
         );
     }
 
-    for charge in upcoming.unwrap_or_default() {
+    for charge in upcoming
+        .unwrap_or_default()
+        .iter()
+        .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
+    {
         add(
             charge.category_id,
             rates.convert(charge.amount, &charge.currency),
@@ -663,7 +671,7 @@ pub fn upcoming_payments(
     let end = today
         .with_day(days_in_month(today.year(), today.month()))
         .unwrap_or(today);
-    let month = today..=end;
+    let month = today.with_day(1).unwrap_or(today)..=end;
     let mut items = Vec::new();
 
     for subscription in subscriptions.iter().filter(|subscription| {
@@ -748,6 +756,11 @@ pub fn upcoming_payments(
     items
 }
 
+/// A charge still due, versus one already paid earlier this month.
+pub fn is_paid(charge: &UpcomingPayment, today: NaiveDate) -> bool {
+    charge.date < today
+}
+
 fn upcoming_debt_dates(
     debt: &Debt,
     month: &std::ops::RangeInclusive<NaiveDate>,
@@ -800,36 +813,20 @@ fn upcoming_dates(
 
 // ── Dashboard Component ──────────────────────────────────────────────────────
 
-/// A month's pacing as a wave: the same track the whole way, coloured only as
-/// far as the month has gone. Period 26 px, height 20 px, thickness 4.5 px.
+/// How much of the month's budget is still pending.
 #[component]
-fn WaveBar(progress: f64, over: bool) -> Element {
-    let filled = (progress.clamp(0.0, 1.0) * f64::from(WAVE_WIDTH)) as i32;
+fn PendingBar(progress: f64, over: bool) -> Element {
+    let percent = (progress.clamp(0.0, 1.0) * 100.0).round();
+    let fill = if over { "bg-amber-500" } else { "bg-primary" };
     rsx! {
-        svg {
-            view_box: "0 0 {WAVE_WIDTH} {WAVE_HEIGHT}",
-            class: "mt-5 h-5 w-full max-w-[280px]",
-            preserve_aspect_ratio: "none",
+        div {
+            class: "mt-5 h-2 w-full max-w-[280px] overflow-hidden rounded-full bg-muted",
             role: "meter",
             "aria-label": "Budget pending",
             "aria-valuemin": "0",
             "aria-valuemax": "100",
-            "aria-valuenow": (progress * 100.0).round(),
-            defs {
-                clipPath { id: "wave-fill",
-                    rect { x: "0", y: "0", width: "{filled}", height: "{WAVE_HEIGHT}" }
-                }
-            }
-            path { d: WAVE_PATH, fill: "none", stroke_width: "4.5", stroke_linecap: "round", stroke: "currentColor", class: "text-muted-foreground/60" }
-            path {
-                d: WAVE_PATH,
-                fill: "none",
-                stroke_width: "4.5",
-                stroke_linecap: "round",
-                stroke: "currentColor",
-                class: if over { "text-amber-500" } else { "text-primary" },
-                clip_path: "url(#wave-fill)",
-            }
+            "aria-valuenow": percent,
+            div { class: "h-full rounded-full {fill}", style: "width: {percent}%;" }
         }
     }
 }
@@ -847,11 +844,6 @@ const ADD_KINDS: [(&str, crate::components::entity_dialog::EditKind); 4] = [
     ),
     ("Debt", crate::components::entity_dialog::EditKind::Debt),
 ];
-
-const WAVE_WIDTH: i32 = 280;
-const WAVE_HEIGHT: i32 = 20;
-/// y = 10 + 8·sin(2πx/26), sampled every 2 px.
-const WAVE_PATH: &str = "M0 10 C4.3 18 8.7 18 13 10 S21.7 2 26 10 S34.7 18 39 10 S47.7 2 52 10 S60.7 18 65 10 S73.7 2 78 10 S86.7 18 91 10 S99.7 2 104 10 S112.7 18 117 10 S125.7 2 130 10 S138.7 18 143 10 S151.7 2 156 10 S164.7 18 169 10 S177.7 2 182 10 S190.7 18 195 10 S203.7 2 208 10 S216.7 18 221 10 S229.7 2 234 10 S242.7 18 247 10 S255.7 2 260 10 S268.7 18 273 10 S278 5 280 10";
 
 #[component]
 pub fn Dashboard() -> Element {
@@ -947,11 +939,17 @@ pub fn Dashboard() -> Element {
 
     const UPCOMING_PREVIEW: usize = 5;
     let mut upcoming_expanded = use_signal(|| false);
-    let has_more_upcoming = upcoming.len() > UPCOMING_PREVIEW;
-    let upcoming_limit = if upcoming_expanded() {
-        upcoming.len()
+    let preview: Vec<UpcomingPayment> = upcoming
+        .iter()
+        .filter(|charge| !is_paid(charge, today))
+        .take(UPCOMING_PREVIEW)
+        .cloned()
+        .collect();
+    let has_more_upcoming = upcoming.len() > preview.len();
+    let shown_upcoming = if upcoming_expanded() {
+        upcoming.clone()
     } else {
-        UPCOMING_PREVIEW
+        preview
     };
 
     let mut add_open = use_signal(|| false);
@@ -1104,7 +1102,7 @@ pub fn Dashboard() -> Element {
                                 format!("{} payments · {} days left", pending_count, days_left)
                             }}
                         }
-                        WaveBar { progress: ratio / 100.0, over: over_budget }
+                        PendingBar { progress: ratio / 100.0, over: over_budget }
                         p { class: "text-[11px] text-muted-foreground mt-2",
                             {if budget_total <= Decimal::ZERO {
                                 "No budget this month.".to_string()
@@ -1166,7 +1164,7 @@ pub fn Dashboard() -> Element {
                             }
                         } else {
                             div { id: "dashboard-upcoming-payments", class: "px-5 md:px-6 pb-4 space-y-1",
-                                for payment in upcoming.into_iter().take(upcoming_limit) {
+                                for payment in shown_upcoming {
                                     {
                                         let account_id = payment.account_id;
                                         let category_id = payment.category_id;
@@ -1178,7 +1176,11 @@ pub fn Dashboard() -> Element {
                                             .and_then(|account| account.color.clone())
                                             .unwrap_or_else(|| "#6b7280".to_string());
                                         let date_str = format_date_short_fn(payment.date);
-                                        let days_label = next_billing_days_text(Some(payment.date));
+                                        let days_label = if is_paid(&payment, today) {
+                                            Some("Paid".to_string())
+                                        } else {
+                                            next_billing_days_text(Some(payment.date))
+                                        };
                                         let today_flag = is_today_fn(payment.date);
                                         let kind = payment.kind;
                                         let kind_label = match kind {
@@ -1195,10 +1197,10 @@ pub fn Dashboard() -> Element {
                                         } else {
                                             hovered_account() == Some(account_id)
                                         };
-                                        let row_class = if linked {
-                                            "bg-primary/5"
-                                        } else {
-                                            ""
+                                        let row_class = match (linked, is_paid(&payment, today)) {
+                                            (true, _) => "bg-primary/5",
+                                            (false, true) => "opacity-60",
+                                            (false, false) => "",
                                         };
                                         rsx! {
                                             div {
@@ -1889,14 +1891,17 @@ mod tests {
         ];
 
         let payments = upcoming_payments(&subs, &txns, &[], today);
-        assert_eq!(payments.len(), 3);
-        assert_eq!(payments[0].date, today);
-        assert_eq!(payments[0].kind, MoneyKind::OneOff);
-        assert_eq!(payments[1].date, date(2026, 11, 23));
+        assert_eq!(payments.len(), 4);
+        assert_eq!(payments[0].date, date(2026, 11, 20));
+        assert!(is_paid(&payments[0], today));
+        assert_eq!(payments[1].date, today);
+        assert!(!is_paid(&payments[1], today));
         assert_eq!(payments[1].kind, MoneyKind::OneOff);
-        assert_eq!(payments[2].date, date(2026, 11, 25));
-        assert_eq!(payments[2].kind, MoneyKind::Subscription);
-        assert_eq!(payments[2].amount, dec!(10));
+        assert_eq!(payments[2].date, date(2026, 11, 23));
+        assert_eq!(payments[2].kind, MoneyKind::OneOff);
+        assert_eq!(payments[3].date, date(2026, 11, 25));
+        assert_eq!(payments[3].kind, MoneyKind::Subscription);
+        assert_eq!(payments[3].amount, dec!(10));
     }
 
     #[test]
@@ -2049,7 +2054,7 @@ mod tests {
     }
 
     #[test]
-    fn upcoming_payments_excludes_past_transactions_and_inactive_subscriptions() {
+    fn upcoming_payments_keep_the_month_and_mark_what_is_already_paid() {
         let main = account("Main");
         let main_id = main.id;
         let today = date(2026, 11, 21);
@@ -2062,7 +2067,10 @@ mod tests {
             false,
         )];
         let txns = vec![transaction(main_id, dec!(4), date(2026, 11, 20))];
-        assert!(upcoming_payments(&subs, &txns, &[], today).is_empty());
+        let payments = upcoming_payments(&subs, &txns, &[], today);
+
+        assert_eq!(payments.len(), 1);
+        assert!(is_paid(&payments[0], today));
     }
 
     #[test]

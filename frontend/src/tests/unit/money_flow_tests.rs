@@ -452,7 +452,8 @@ fn switching_money_to_list_keeps_one_set_of_actions_per_payment() {
                 "Payment history"
             ]
             .map(|label| shown.matches(&format!("aria-label=\"{label}\"")).count()),
-            [2, 2, 2, 2, 2, 1, 1],
+            // Debt shortcuts have one placement per width; CSS shows one.
+            [2, 2, 2, 2, 2, 2, 2],
         );
     });
 }
