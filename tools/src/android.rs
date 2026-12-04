@@ -839,8 +839,7 @@ pub fn patch_wry_activity(content: &str) -> String {
 /// to the activity, whose `onBackPressed` asks the page.
 fn release_back_key(content: String) -> String {
     const WRY_HISTORY_BACK: &str = "        if (handleBackNavigation && keyCode == KeyEvent.KEYCODE_BACK && mWebView.canGoBack()) {\n            mWebView.goBack()\n            return true\n        }\n";
-    const BACK_HANDLER: &str = r#"    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
+    const ASK_BACK: &str = r#"    private fun recurrencyAskBack() {
         if (!::mWebView.isInitialized) return
         mWebView.evaluateJavascript("window.__recurrencyBack?.()") { action ->
             when (action) {
@@ -848,28 +847,55 @@ fn release_back_key(content: String) -> String {
                 "\"confirm\"" -> android.widget.Toast.makeText(
                     this, "Press back again to exit", android.widget.Toast.LENGTH_SHORT,
                 ).show()
-                else -> Unit
+                "\"handled\"" -> Unit
+                // The page could not answer: never trap the user here.
+                else -> recurrencyLeave()
             }
         }
     }
 
+    private fun recurrencyRegisterBack() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) { recurrencyAskBack() }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        recurrencyAskBack()
+    }
+
     private fun recurrencyLeave() {
-        super.onBackPressed()
+        finish()
     }
 
 "#;
     let mut out = content.replace(WRY_HISTORY_BACK, "");
-    if out.contains("window.__recurrencyBack?.()") {
-        return out;
-    }
-    // Update an already patched project as well as a fresh Dioxus bundle.
-    if let Some(start) =
-        out.find("    @Suppress(\"DEPRECATION\")\n    override fun onBackPressed() {")
-        && let Some(end) = out[start..].find("\n    }\n")
+    // Replace a previous patch (new or legacy), or install it once.
+    let existing = out
+        .find("    private fun recurrencyAskBack() {")
+        .or_else(|| out.find("    @Suppress(\"DEPRECATION\")\n    override fun onBackPressed() {"));
+    if let Some(start) = existing
+        && let Some(end) = out[start..].find("\n    private fun recurrencyLeave() {")
+        && let Some(tail) = out[start + end..].find("\n    }\n")
     {
-        out.replace_range(start..start + end + "\n    }\n".len(), BACK_HANDLER);
+        let mut stop = start + end + tail + "\n    }\n".len();
+        while out[stop..].starts_with('\n') {
+            stop += 1;
+        }
+        out.replace_range(start..stop, ASK_BACK);
     } else if let Some(pos) = out.rfind("    companion object {") {
-        out.insert_str(pos, BACK_HANDLER);
+        out.insert_str(pos, ASK_BACK);
+    }
+    // Android 13+ asks the callback, not onBackPressed.
+    if !out.contains("\n        recurrencyRegisterBack()\n") {
+        out = out.replacen(
+            "        super.onCreate(savedInstanceState)\n",
+            "        super.onCreate(savedInstanceState)\n        recurrencyRegisterBack()\n",
+            1,
+        );
     }
     out
 }
@@ -1755,6 +1781,10 @@ mod image_picker_tests {
         assert!(once.contains("onBackPressed"));
         assert!(once.contains("window.__recurrencyBack?.()"));
         assert!(once.contains("recurrencyLeave()"));
+        assert!(once.contains("recurrencyRegisterBack()"));
+        assert!(once.contains("onBackInvokedDispatcher.registerOnBackInvokedCallback"));
+        assert!(once.contains("private fun recurrencyLeave() {\n        finish()"));
+        assert!(!once.contains("super.onBackPressed()"));
         assert!(!once.contains("mWebView.goBack()"));
         assert!(once.contains("RECURRENCY_FILE_PICK"));
         assert!(once.contains("RECURRENCY_SYNC_FOLDER"));
@@ -1769,6 +1799,29 @@ mod image_picker_tests {
         assert!(once.contains("private const val RECURRENCY_SPEECH_PERMISSION = 4714"));
         assert!(once.contains("onRequestPermissionsResult"));
         let twice = patch_wry_activity(&once);
+        if once != twice {
+            let a: Vec<char> = once.chars().collect();
+            let b: Vec<char> = twice.chars().collect();
+            let mut i = 0;
+            while i < a.len() && i < b.len() && a[i] == b[i] {
+                i += 1;
+            }
+            eprintln!("FIRST DIFF {}", i);
+            eprintln!(
+                "ONCE  ...{}...",
+                a[i.saturating_sub(60)..(i + 80).min(a.len())]
+                    .iter()
+                    .collect::<String>()
+                    .replace('\n', "⏎")
+            );
+            eprintln!(
+                "TWICE ...{}...",
+                b[i.saturating_sub(60)..(i + 80).min(b.len())]
+                    .iter()
+                    .collect::<String>()
+                    .replace('\n', "⏎")
+            );
+        }
         assert_eq!(once, twice);
     }
 

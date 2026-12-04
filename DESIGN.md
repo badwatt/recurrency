@@ -614,9 +614,10 @@ new instruction here.
 - **Android back**: the keyboard first, then whatever overlay is open (dialog,
   picker, search, Add payment menu or the small label card), then Settings
   returns to the screen it was opened from, otherwise the first press asks for a
-  second one within 3 s (*Press back again to exit*). The manifest opts out of
-  predictive back (`android:enableOnBackInvokedCallback="false"`); without it
-  Android 13+ finishes the activity before the page is asked.
+  second one within 3 s (*Press back again to exit*). Android 13+ registers an
+  `OnBackInvokedCallback` (older versions use `onBackPressed`) and both ask the
+  page; the manifest also opts out of predictive back. If the page cannot answer,
+  the activity finishes instead of swallowing the press.
 
 ### 15.2 Money
 
