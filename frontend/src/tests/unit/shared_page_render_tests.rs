@@ -188,6 +188,8 @@ fn SelectedTransactionCardHarness() -> Element {
 
 fn sample_transaction(notes: Option<String>) -> crate::models::transaction::Transaction {
     crate::models::transaction::Transaction {
+        debt_payment_id: None,
+        debt_id: None,
         is_paused: false,
         id: uuid::Uuid::new_v4(),
         user_id: uuid::Uuid::new_v4(),
@@ -340,6 +342,8 @@ fn sample_transaction_with_account(
     category_id: uuid::Uuid,
 ) -> crate::models::transaction::Transaction {
     crate::models::transaction::Transaction {
+        debt_payment_id: None,
+        debt_id: None,
         is_paused: false,
         id: uuid::Uuid::new_v4(),
         user_id: uuid::Uuid::new_v4(),

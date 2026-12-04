@@ -173,6 +173,8 @@ pub fn TransactionDialog(open: Signal<bool>, editing_id: Signal<Option<Uuid>>) -
                 Storage::update_transaction(
                     &id,
                     &UpdateTransactionRequest {
+                        debt_payment_id: None,
+                        debt_id: None,
                         is_paused: None,
                         account_id: if account_id.is_nil() {
                             None

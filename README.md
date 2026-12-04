@@ -130,7 +130,9 @@ reports turn the same data into trends and category breakdowns.
   bulk without changing the recorded date.
 - **Debts** — manual balances or automatic month-by-month payments. Set a first
   payment and pause or reactivate debts individually or from Money’s bulk actions.
-  Automatic payments skipped while paused aren’t collected on reactivation.
+  Automatic payments skipped while paused aren’t collected on reactivation, and
+  that card leads with the monthly instalment with the total underneath. A manual
+  payment also becomes a linked expense, so it counts in the month it was paid.
 - **Calendar** — every charge and transaction, with a day popup and filters.
 - **Reports** — spending trends, category breakdown and CSV/PDF export.
 - **Multi-currency** — all active ISO 4217 currencies with daily exchange rates.

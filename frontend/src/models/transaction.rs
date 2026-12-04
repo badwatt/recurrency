@@ -19,6 +19,11 @@ pub struct Transaction {
     /// A user pause, independent of the payment's accounting month.
     #[serde(default)]
     pub is_paused: bool,
+    /// Set when a manual debt payment produced this row.
+    #[serde(default)]
+    pub debt_payment_id: Option<Uuid>,
+    #[serde(default)]
+    pub debt_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -49,6 +54,11 @@ pub struct UpdateTransactionRequest {
     /// Omit this field when the pause state is unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_paused: Option<bool>,
+    /// Set when the row is the expense a manual debt payment produced.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub debt_payment_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub debt_id: Option<Uuid>,
 }
 
 #[cfg(test)]
@@ -59,6 +69,8 @@ mod tests {
     #[test]
     fn transaction_serialization_roundtrip() {
         let txn = Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
@@ -124,6 +136,8 @@ mod tests {
     #[test]
     fn transaction_with_notes() {
         let txn = Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
@@ -173,6 +187,8 @@ mod transaction_model_tests {
 
     fn make_test_txn(name: &str, amount: Decimal, date_str: &str) -> Transaction {
         Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
@@ -215,6 +231,8 @@ mod transaction_model_tests {
     #[test]
     fn transaction_with_notes() {
         let txn = Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
@@ -235,6 +253,8 @@ mod transaction_model_tests {
     #[test]
     fn transaction_with_logo() {
         let txn = Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::nil(),
             id: Uuid::new_v4(),
@@ -264,6 +284,8 @@ mod transaction_model_tests {
     fn transaction_currencies() {
         for currency in &["USD", "EUR", "GBP", "JPY"] {
             let txn = Transaction {
+                debt_payment_id: None,
+                debt_id: None,
                 is_paused: false,
                 account_id: Uuid::nil(),
                 id: Uuid::new_v4(),
@@ -334,6 +356,8 @@ mod transaction_model_tests {
     #[test]
     fn update_transaction_request_partial() {
         let req: UpdateTransactionRequest = UpdateTransactionRequest {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: None,
             account_id: None,
             name: Some("Updated Lunch".into()),
@@ -352,6 +376,8 @@ mod transaction_model_tests {
     fn update_transaction_request_all() {
         let cat = Uuid::new_v4();
         let req = UpdateTransactionRequest {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: None,
             account_id: None,
             name: Some("New Name".into()),
@@ -408,6 +434,8 @@ mod transaction_model_tests {
     #[test]
     fn transaction_update_request_partial_fields() {
         let req = UpdateTransactionRequest {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: None,
             account_id: None,
             name: Some("Updated".into()),

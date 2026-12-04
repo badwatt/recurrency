@@ -19,6 +19,11 @@ pub struct OneOffPayment {
     /// Whether this payment is excluded from pending charges.
     #[serde(default)]
     pub is_paused: bool,
+    /// Set when a manual debt payment produced this row.
+    #[sqlx(default)]
+    pub debt_payment_id: Option<Uuid>,
+    #[sqlx(default)]
+    pub debt_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -65,6 +70,9 @@ pub struct OneOffPaymentResponse {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub is_paused: bool,
+    /// Set when a manual debt payment produced this row.
+    pub debt_payment_id: Option<Uuid>,
+    pub debt_id: Option<Uuid>,
 }
 
 impl From<OneOffPayment> for OneOffPaymentResponse {
@@ -81,6 +89,8 @@ impl From<OneOffPayment> for OneOffPaymentResponse {
             notes: t.notes,
             logo_url: t.logo_url,
             is_paused: t.is_paused,
+            debt_payment_id: t.debt_payment_id,
+            debt_id: t.debt_id,
             created_at: t.created_at,
             updated_at: t.updated_at,
         }
@@ -147,6 +157,8 @@ mod tests {
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: uid,
@@ -172,6 +184,8 @@ mod tests {
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
         let t = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: uid,
@@ -211,6 +225,8 @@ mod tests {
     #[test]
     fn one_off_payment_with_logo_url() {
         let t = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
@@ -232,6 +248,8 @@ mod tests {
     #[test]
     fn one_off_payment_without_optional_fields() {
         let t = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
@@ -286,6 +304,8 @@ mod tests {
     #[test]
     fn one_off_payment_response_with_notes_and_logo() {
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
@@ -311,6 +331,8 @@ mod tests {
         let user_id = Uuid::new_v4();
         let cat_id = Uuid::new_v4();
         let t = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: uid,
             user_id,

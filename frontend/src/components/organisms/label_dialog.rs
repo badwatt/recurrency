@@ -26,19 +26,40 @@ impl LabelKind {
     }
 }
 
-/// Which record the editor is opening.
+/// Which record the editor opens: none means it is being created.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LabelTarget {
     pub kind: LabelKind,
-    pub id: Uuid,
+    pub id: Option<Uuid>,
     pub name: String,
     pub color: String,
     pub icon: String,
 }
 
-/// One dialog for an account and for a category.
+impl LabelTarget {
+    /// A new account or category, seeded with the text the user already typed.
+    pub fn new(kind: LabelKind, name: String) -> Self {
+        let (icon, color) = match kind {
+            LabelKind::Account => ("Wallet", "#6366f1"),
+            LabelKind::Category => ("Tag", "#6366f1"),
+        };
+        Self {
+            kind,
+            id: None,
+            name,
+            color: color.to_string(),
+            icon: icon.to_string(),
+        }
+    }
+}
+
+/// One dialog for an account and for a category, creating or editing.
+/// `on_saved` receives the new record's id when the dialog created it.
 #[component]
-pub fn LabelDialog(target: Signal<Option<LabelTarget>>, on_saved: EventHandler<()>) -> Element {
+pub fn LabelDialog(
+    target: Signal<Option<LabelTarget>>,
+    on_saved: EventHandler<Option<Uuid>>,
+) -> Element {
     let mut name = use_signal(String::new);
     let mut color = use_signal(String::new);
     let mut icon = use_signal(String::new);
@@ -60,44 +81,79 @@ pub fn LabelDialog(target: Signal<Option<LabelTarget>>, on_saved: EventHandler<(
     };
     let kind = record.kind;
     let id = record.id;
+    let editing = id.is_some();
     let saving_value = saving();
     let icon_options = ICON_NAMES
         .iter()
         .map(|name| SelectOption::new(*name, *name))
         .collect::<Vec<_>>();
 
-    let save = move |_| {
+    let mut save = move |_| {
         if name().trim().is_empty() {
             error.set("The name cannot be empty".to_string());
             return;
         }
         saving.set(true);
-        let name_value = name();
+        let name_value = name().trim().to_string();
         let color_value = color();
         let icon_value = icon();
         spawn(async move {
-            let saved = match kind {
-                LabelKind::Account => {
-                    let request = crate::models::account::UpdateAccountRequest {
+            let saved = match (kind, id) {
+                (LabelKind::Account, Some(id)) => Storage::update_account(
+                    &id,
+                    &crate::models::account::UpdateAccountRequest {
                         name: Some(name_value),
                         icon: Some(icon_value),
                         color: Some(color_value),
-                    };
-                    Storage::update_account(&id, &request).await.map(|_| ())
+                    },
+                )
+                .await
+                .map(|_| None),
+                (LabelKind::Category, Some(id)) => Storage::update_category(
+                    &id,
+                    &crate::models::category::UpdateCategoryRequest {
+                        name: Some(name_value),
+                        icon: Some(icon_value),
+                        color: Some(color_value),
+                    },
+                )
+                .await
+                .map(|_| None),
+                (LabelKind::Account, None) => {
+                    Storage::create_account(&crate::models::account::CreateAccountRequest {
+                        name: name_value,
+                        icon: Some(icon_value),
+                        color: Some(color_value),
+                    })
+                    .await
+                    .map(|created| Some(created.id))
                 }
-                LabelKind::Category => {
-                    let request = crate::models::category::UpdateCategoryRequest {
-                        name: Some(name_value),
+                (LabelKind::Category, None) => {
+                    Storage::create_category(&crate::models::category::CreateCategoryRequest {
+                        name: name_value,
                         icon: Some(icon_value),
                         color: Some(color_value),
-                    };
-                    Storage::update_category(&id, &request).await.map(|_| ())
+                    })
+                    .await
+                    .map(|created| Some(created.id))
                 }
             };
             match saved {
-                Ok(()) => {
+                Ok(created) => {
+                    match kind {
+                        LabelKind::Account => {
+                            if let Ok(data) = Storage::list_accounts().await {
+                                crate::state::accounts::ACCOUNTS.write().set_data(data);
+                            }
+                        }
+                        LabelKind::Category => {
+                            if let Ok(data) = Storage::list_categories().await {
+                                crate::state::categories::CATEGORIES.write().set_data(data);
+                            }
+                        }
+                    }
                     target.set(None);
-                    on_saved.call(());
+                    on_saved.call(created);
                 }
                 Err(failure) => error.set(failure.to_string()),
             }
@@ -105,24 +161,36 @@ pub fn LabelDialog(target: Signal<Option<LabelTarget>>, on_saved: EventHandler<(
         });
     };
 
+    let title = if editing {
+        format!("Edit {}", kind.label())
+    } else {
+        format!("New {}", kind.label())
+    };
+
     rsx! {
         Dialog {
             open: true,
             on_close: move |_| target.set(None),
-            title: format!("Edit {}", kind.label()),
+            title,
             footer: Some(rsx! {
                 div { class: "flex justify-end gap-2",
                     Button {
                         variant: ButtonVariant::Outline,
                         size: ButtonSize::Sm,
-                        onclick: move |_| target.set(None),
+                        onclick: move |e: MouseEvent| {
+                            e.stop_propagation();
+                            target.set(None);
+                        },
                         "Cancel"
                     }
                     Button {
                         variant: ButtonVariant::Primary,
                         size: ButtonSize::Sm,
                         disabled: saving_value,
-                        onclick: save,
+                        onclick: move |e: MouseEvent| {
+                            e.stop_propagation();
+                            save(e);
+                        },
                         if saving_value { "Saving…" } else { "Save" }
                     }
                 }

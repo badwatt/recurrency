@@ -121,6 +121,7 @@ mod tests {
             format!(
                 "[{}]",
                 serde_json::to_string(&DebtPayment {
+                    one_off_payment_id: None,
                     id: Uuid::new_v4(),
                     debt_id: debt.id,
                     user_id: Uuid::nil(),

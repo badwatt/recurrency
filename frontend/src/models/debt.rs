@@ -118,6 +118,9 @@ pub struct DebtPayment {
     pub amount: Decimal,
     pub paid_on: NaiveDate,
     pub note: Option<String>,
+    /// The one-off payment this entry produced, when it is linked.
+    #[serde(default)]
+    pub one_off_payment_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
 }
 

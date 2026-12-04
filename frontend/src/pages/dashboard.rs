@@ -1371,7 +1371,7 @@ pub fn Dashboard() -> Element {
                                                     label_target.set(Some(
                                                         crate::components::label_dialog::LabelTarget {
                                                             kind: crate::components::label_dialog::LabelKind::Account,
-                                                            id: account.id,
+                                                            id: Some(account.id),
                                                             name: account.name.clone(),
                                                             color: account
                                                                 .color
@@ -1509,7 +1509,7 @@ pub fn Dashboard() -> Element {
                                                     label_target.set(Some(
                                                         crate::components::label_dialog::LabelTarget {
                                                             kind: crate::components::label_dialog::LabelKind::Category,
-                                                            id: entry.id,
+                                                            id: Some(entry.id),
                                                             name: entry.name.clone(),
                                                             color: entry
                                                                 .color
@@ -1641,6 +1641,8 @@ mod tests {
 
     fn transaction(account_id: Uuid, amount: Decimal, date: NaiveDate) -> Transaction {
         Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),

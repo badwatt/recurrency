@@ -85,6 +85,12 @@ struct MoneyItem {
     category_id: Uuid,
     notes: String,
     finished: bool,
+    /// What the whole record is worth, when the card leads with something else.
+    total: Decimal,
+    /// The monthly instalment of an automatic debt, which is what it costs now.
+    monthly: Option<Decimal>,
+    /// The debt a manual payment produced this one-off row for.
+    debt_id: Option<Uuid>,
 }
 
 impl MoneyItem {
@@ -117,6 +123,35 @@ impl MoneyItem {
             "Paused"
         } else {
             "Inactive"
+        }
+    }
+
+    /// The amount the card leads with: an automatic debt shows its instalment.
+    fn primary_amount(&self) -> Decimal {
+        self.monthly.unwrap_or(self.amount)
+    }
+
+    fn amount_note(&self) -> Option<String> {
+        self.monthly
+            .map(|_| format!("Total {}", format_currency(self.total, &self.currency)))
+    }
+
+    fn kind_label(&self) -> String {
+        match (self.kind, self.debt_id) {
+            (MoneyKind::OneOff, Some(_)) => "Debt payment".to_string(),
+            (kind, _) => kind.label().trim_end_matches('s').to_string(),
+        }
+    }
+
+    fn can_history(&self) -> bool {
+        self.kind == MoneyKind::Debt || self.debt_id.is_some()
+    }
+
+    /// The debt whose history this row opens.
+    fn history_debt(&self) -> Option<Uuid> {
+        match self.kind {
+            MoneyKind::Debt => Some(self.id),
+            _ => self.debt_id,
         }
     }
 
@@ -164,24 +199,35 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 category_id: sub.category_id,
                 notes: sub.notes.clone().unwrap_or_default(),
                 finished: !active,
+                total: sub.amount,
+                monthly: None,
+                debt_id: None,
             }
         })
-        .chain(debts.debts.iter().map(|debt| MoneyItem {
-            id: debt.id,
-            kind: MoneyKind::Debt,
-            name: debt.name.clone(),
-            amount: debt.remaining_amount,
-            currency: debt.currency.clone(),
-            date: debt.next_payment_date.unwrap_or(debt.first_payment),
-            next_date: debt.next_payment_date,
-            updated: debt.updated_at.timestamp_millis(),
-            active: debt.is_active,
-            enabled: debt.is_active,
-            logo_url: debt.logo_url.clone(),
-            account_id: debt.account_id,
-            category_id: debt.category_id,
-            notes: debt.notes.clone().unwrap_or_default(),
-            finished: debt.remaining_amount <= Decimal::ZERO,
+        .chain(debts.debts.iter().map(|debt| {
+            MoneyItem {
+                id: debt.id,
+                kind: MoneyKind::Debt,
+                name: debt.name.clone(),
+                amount: debt.remaining_amount,
+                currency: debt.currency.clone(),
+                date: debt.next_payment_date.unwrap_or(debt.first_payment),
+                next_date: debt.next_payment_date,
+                updated: debt.updated_at.timestamp_millis(),
+                active: debt.is_active,
+                enabled: debt.is_active,
+                logo_url: debt.logo_url.clone(),
+                account_id: debt.account_id,
+                category_id: debt.category_id,
+                notes: debt.notes.clone().unwrap_or_default(),
+                finished: debt.remaining_amount <= Decimal::ZERO,
+                total: debt.total_amount,
+                monthly: debt
+                    .is_automatic()
+                    .then_some(debt.monthly_payment)
+                    .flatten(),
+                debt_id: None,
+            }
         }))
         .chain(txns.transactions.iter().map(|txn| {
             let this_month = in_current_month(txn.date, today);
@@ -201,6 +247,9 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 category_id: txn.category_id,
                 notes: txn.notes.clone().unwrap_or_default(),
                 finished: !this_month,
+                total: txn.amount,
+                monthly: None,
+                debt_id: txn.debt_id,
             }
         }))
         .collect()
@@ -1087,12 +1136,13 @@ pub fn MoneyPage() -> Element {
                                     surface_class: item.surface_class(today),
                                     list_view: as_list(),
                                     logo_url: item.logo_url.clone(),
-                                    kind_label: Some(kind.label().trim_end_matches('s').to_string()),
+                                    kind_label: Some(item.kind_label()),
                                     status_label: item.status_label().to_string(),
                                     is_active: item.active,
                                     finalized: item.finished,
                                     next_text: item.payment_detail(),
-                                    amount: item.amount,
+                                    amount: item.primary_amount(),
+                                    amount_note: item.amount_note(),
                                     currency: item.currency.clone(),
                                     account_color: account_color,
                                     account_icon: account_icon,
@@ -1107,7 +1157,7 @@ pub fn MoneyPage() -> Element {
                                     can_pay: debt_progress(kind, &item)
                                         .map(|(_, _, can_pay)| can_pay)
                                         .unwrap_or(false),
-                                    can_history: kind == MoneyKind::Debt,
+                                    can_history: item.can_history(),
                                     on_duplicate: move |_| {
                                         if let Some(record) = edit_target_for(kind, id) {
                                             let mut copy = record;
@@ -1117,14 +1167,15 @@ pub fn MoneyPage() -> Element {
                                         }
                                     },
                                     on_history: {
-                                        let id = item.id;
+                                        let debt = item.history_debt();
                                         move |_| {
                                             let mut rows = history_rows;
-                                            history_for.set(Some(id));
+                                            let Some(debt) = debt else { return };
+                                            history_for.set(Some(debt));
                                             rows.set(Vec::new());
                                             spawn(async move {
                                                 if let Ok(payments) =
-                                                    Storage::list_debt_payments(&id).await
+                                                    Storage::list_debt_payments(&debt).await
                                                 {
                                                     rows.set(payments);
                                                 }
@@ -1458,7 +1509,37 @@ mod tests {
             category_id: Uuid::nil(),
             notes: String::new(),
             finished: false,
+            total: Decimal::ONE,
+            monthly: None,
+            debt_id: None,
         }
+    }
+
+    #[test]
+    fn an_automatic_debt_leads_with_its_instalment_and_keeps_the_total() {
+        let mut automatic = item(
+            MoneyKind::Debt,
+            NaiveDate::from_ymd_opt(2026, 12, 3).unwrap(),
+        );
+        automatic.amount = Decimal::from(1000);
+        automatic.total = Decimal::from(1000);
+        automatic.monthly = Some(Decimal::from(100));
+
+        assert_eq!(automatic.primary_amount(), Decimal::from(100));
+        assert_eq!(automatic.amount_note().as_deref(), Some("Total €1,000.00"));
+    }
+
+    #[test]
+    fn a_debt_payment_names_itself_and_opens_the_debt_history() {
+        let debt = Uuid::new_v4();
+        let mut payment = item(
+            MoneyKind::OneOff,
+            NaiveDate::from_ymd_opt(2026, 12, 3).unwrap(),
+        );
+        payment.debt_id = Some(debt);
+
+        assert_eq!(payment.kind_label(), "Debt payment");
+        assert_eq!(payment.history_debt(), Some(debt));
     }
 
     #[test]

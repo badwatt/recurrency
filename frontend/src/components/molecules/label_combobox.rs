@@ -7,11 +7,9 @@ use dioxus::prelude::*;
 use dioxus_icons::lucide::X;
 use uuid::Uuid;
 
-use crate::models::account::CreateAccountRequest;
-use crate::models::category::CreateCategoryRequest;
+use crate::components::label_dialog::{LabelDialog, LabelTarget};
 use crate::state::accounts::ACCOUNTS;
 use crate::state::categories::CATEGORIES;
-use crate::storage::Storage;
 
 /// Which label collection the combobox manages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,16 +39,13 @@ pub fn LabelCombobox(
     let mut search = use_signal(String::new);
     let mut open = use_signal(|| false);
     crate::state::back::use_closes_on_back("label picker", open(), move || open.set(false));
-    let mut creating = use_signal(|| false);
-    let mut create_name = use_signal(String::new);
-    let mut creating_loading = use_signal(|| false);
-    let mut create_error = use_signal(String::new);
+    let mut new_label = use_signal(|| None::<LabelTarget>);
     let mut drop_up = use_signal(|| false);
     let filter_id = use_signal(|| format!("label-filter-{}", Uuid::new_v4()));
     let trigger_id = use_hook(|| format!("label-combo-{}", Uuid::new_v4()));
 
     use_effect(move || {
-        if open() && !creating() {
+        if open() {
             let id = filter_id();
             let _ = dioxus::document::eval(&format!(
                 "requestAnimationFrame(function(){{var e=document.getElementById('{id}'); if(e) e.focus();}});"
@@ -81,20 +76,15 @@ pub fn LabelCombobox(
             .collect::<Vec<_>>(),
     };
 
-    let (placeholder, search_placeholder, create_title, input_placeholder, empty_text) = match kind
-    {
+    let (placeholder, search_placeholder, empty_text) = match kind {
         LabelKind::Category => (
             "Select category...",
             "Search or create category...",
-            "Create new category",
-            "Category name",
             "No categories found",
         ),
         LabelKind::Account => (
             "Select account...",
             "Search or create account...",
-            "Create new account",
-            "Account name",
             "No accounts found",
         ),
     };
@@ -121,29 +111,15 @@ pub fn LabelCombobox(
         .any(|item| item.name.to_lowercase() == search_val.to_lowercase());
     let show_create = !search_val.is_empty() && !exact_match;
 
-    let do_create = use_callback(move |_: ()| {
-        let name = create_name();
-        if name.trim().is_empty() {
-            return;
-        }
-        creating_loading.set(true);
-        spawn(async move {
-            match create_label(kind, name.trim().to_string()).await {
-                Ok(id) => {
-                    on_change.call(id.to_string());
-                    open.set(false);
-                    search.set(String::new());
-                    create_error.set(String::new());
-                    creating.set(false);
-                }
-                Err(e) => {
-                    log::error!("Failed to create label: {}", e);
-                    create_error.set(e);
-                }
-            }
-            creating_loading.set(false);
-        });
-    });
+    let mut open_create = move |name: String| {
+        let kind = match kind {
+            LabelKind::Category => crate::components::label_dialog::LabelKind::Category,
+            LabelKind::Account => crate::components::label_dialog::LabelKind::Account,
+        };
+        open.set(false);
+        search.set(String::new());
+        new_label.set(Some(LabelTarget::new(kind, name)));
+    };
 
     rsx! {
         div { class: "relative",
@@ -219,7 +195,6 @@ pub fn LabelCombobox(
                     onclick: move |_| {
                         open.set(false);
                         search.set(String::new());
-                        creating.set(false);
                     },
                 }
             }
@@ -227,161 +202,131 @@ pub fn LabelCombobox(
             if open() {
                 div {
                     class: if drop_up() {
-                        "absolute left-0 right-0 bottom-[calc(100%+4px)] z-50 rounded-md border bg-popover shadow-md"
+                        "absolute left-0 right-0 top-auto bottom-[calc(100%+4px)] z-50 rounded-md border bg-popover shadow-md"
                     } else {
                         "absolute left-0 right-0 top-[calc(100%+4px)] z-50 rounded-md border bg-popover shadow-md"
                     },
                     onclick: move |e| e.stop_propagation(),
 
-                    if creating() {
-                        div { class: "p-3 space-y-3",
-                            div { class: "text-sm font-medium", {create_title.to_string()} },
-                            Input {
-                                size: InputSize::Sm,
-                                placeholder: input_placeholder.to_string(),
-                                value: create_name.to_string(),
-                                autofocus: true,
-                                on_input: move |value: String| {
-                                    create_name.set(value);
-                                    create_error.set(String::new());
-                                },
-                                on_keydown: move |e: KeyboardEvent| {
-                                    if e.key() == Key::Enter {
-                                        do_create.call(());
-                                    }
-                                },
-                            }
-                            if !create_error().is_empty() {
-                                p { class: "text-xs text-red-500", "{create_error()}" }
-                            }
-                            div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2",
-                                Button {
-                                    variant: ButtonVariant::Outline,
-                                    size: ButtonSize::Sm,
-                                    disabled: creating_loading(),
-                                    onclick: move |_| {
-                                        creating.set(false);
-                                        create_name.set(String::new());
-                                        create_error.set(String::new());
-                                    },
-                                    "Cancel"
-                                }
-                                Button {
-                                    size: ButtonSize::Sm,
-                                    disabled: creating_loading() || create_name().trim().is_empty(),
-                                    onclick: move |_| do_create.call(()),
-                                    if creating_loading() { "Creating..." } else { "Create" }
-                                }
-                            }
-                        }
-                    } else {
-                        div { class: "flex items-center border-b px-3",
-                            Input {
-                                id: filter_id(),
-                                size: InputSize::Sm,
-                                variant: InputVariant::Bare,
-                                class: String::new(),
-                                placeholder: search_placeholder.to_string(),
-                                value: search_val.to_string(),
-                                autofocus: true,
-                                on_input: move |value: String| {
-                                    search.set(value);
-                                },
-                                on_keydown: move |e: KeyboardEvent| {
-                                    if e.key() == Key::Escape {
-                                        open.set(false);
-                                        search.set(String::new());
-                                    }
-                                },
-                            }
-                        }
-
-                        div { class: "max-h-[200px] overflow-y-auto py-1",
-                            if filtered.is_empty() && !show_create {
-                                div { class: "py-6 text-center text-sm text-muted-foreground",
-                                    {empty_text.to_string()}
-                                }
-                            }
-                            for item in filtered.iter() {
-                                {
-                                    let item_id = item.id.clone();
-                                    let item_name = item.name.clone();
-                                    let item_icon = item.icon.clone();
-                                    let item_color = item.color.clone();
-                                    let is_selected = item_id == sel_id;
-                                    let on_change_cb = on_change;
-                                    let item_id_for_click = item_id;
-                                    rsx! {
-                                        Button {
-                                            variant: ButtonVariant::Unstyled,
-                                            size: ButtonSize::Unstyled,
-                                            radius: ButtonRadius::None,
-                                            class: (if is_selected {
-                                                "relative flex w-full items-center justify-start gap-2 bg-accent px-3 py-2 text-left text-sm hover:bg-accent"
-                                            } else {
-                                                "relative flex w-full items-center justify-start gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
-                                            }).to_string(),
-                                            onclick: move |_| {
-                                                on_change_cb.call(item_id_for_click.clone());
-                                                search.set(String::new());
-                                                open.set(false);
-                                            },
-                                            span {
-                                                class: "inline-block h-3 w-3 rounded-full shrink-0",
-                                                style: "background-color: {item_color}",
-                                            }
-                                            {crate::utils::icons::icon_display(&item_icon)}
-                                            {item_name}
-                                            if is_selected {
-                                                svg {
-                                                    class: "h-4 w-4 shrink-0 text-primary",
-                                                    view_box: "0 0 24 24",
-                                                    fill: "none",
-                                                    stroke: "currentColor",
-                                                    stroke_width: "2",
-                                                    stroke_linecap: "round",
-                                                    stroke_linejoin: "round",
-                                                    polyline { points: "20 6 9 17 4 12" }
-                                                }
-                                            }
+                    div { class: "flex items-center border-b px-3",
+                        Input {
+                            id: filter_id(),
+                            size: InputSize::Sm,
+                            variant: InputVariant::Bare,
+                            class: String::new(),
+                            placeholder: search_placeholder.to_string(),
+                            value: search_val.to_string(),
+                            autofocus: true,
+                            on_input: move |value: String| search.set(value),
+                            on_keydown: {
+                                let query = search_val.clone();
+                                move |e: KeyboardEvent| {
+                                    match e.key() {
+                                        Key::Escape => {
+                                            open.set(false);
+                                            search.set(String::new());
                                         }
+                                        Key::Enter if show_create => {
+                                            e.prevent_default();
+                                            open_create(query.clone());
+                                        }
+                                        _ => {}
                                     }
                                 }
+                            },
+                        }
+                    }
+
+                    div { class: "max-h-[200px] overflow-y-auto py-1",
+                        if filtered.is_empty() && !show_create {
+                            div { class: "py-6 text-center text-sm text-muted-foreground",
+                                {empty_text.to_string()}
                             }
-                            if show_create {
-                                {
-                                    let search_for_create = search_val.clone();
-                                    let search_for_create_click = search_for_create.clone();
-                                    rsx! {
-                                        Button {
-                                            variant: ButtonVariant::Unstyled,
-                                            size: ButtonSize::Unstyled,
-                                            radius: ButtonRadius::None,
-                                            class: "relative flex w-full items-center justify-start gap-2 px-3 py-2 text-left text-sm text-primary hover:bg-accent".to_string(),
-                                            onclick: move |_| {
-                                                create_name.set(search_for_create_click.clone());
-                                                creating.set(true);
-                                                create_error.set(String::new());
-                                            },
+                        }
+                        for item in filtered.iter() {
+                            {
+                                let item_id = item.id.clone();
+                                let item_name = item.name.clone();
+                                let item_icon = item.icon.clone();
+                                let item_color = item.color.clone();
+                                let is_selected = item_id == sel_id;
+                                let on_change_cb = on_change;
+                                let item_id_for_click = item_id;
+                                rsx! {
+                                    Button {
+                                        variant: ButtonVariant::Unstyled,
+                                        size: ButtonSize::Unstyled,
+                                        radius: ButtonRadius::None,
+                                        class: (if is_selected {
+                                            "relative flex w-full items-center justify-start gap-2 bg-accent px-3 py-2 text-left text-sm hover:bg-accent"
+                                        } else {
+                                            "relative flex w-full items-center justify-start gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
+                                        }).to_string(),
+                                        onclick: move |_| {
+                                            on_change_cb.call(item_id_for_click.clone());
+                                            search.set(String::new());
+                                            open.set(false);
+                                        },
+                                        span {
+                                            class: "inline-block h-3 w-3 rounded-full shrink-0",
+                                            style: "background-color: {item_color}",
+                                        }
+                                        {crate::utils::icons::icon_display(&item_icon)}
+                                        {item_name}
+                                        if is_selected {
                                             svg {
-                                                class: "h-4 w-4",
+                                                class: "h-4 w-4 shrink-0 text-primary",
                                                 view_box: "0 0 24 24",
                                                 fill: "none",
                                                 stroke: "currentColor",
                                                 stroke_width: "2",
                                                 stroke_linecap: "round",
                                                 stroke_linejoin: "round",
-                                                line { x1: "12", y1: "5", x2: "12", y2: "19" }
-                                                line { x1: "5", y1: "12", x2: "19", y2: "12" }
+                                                polyline { points: "20 6 9 17 4 12" }
                                             }
-                                            span { "Create \"{search_for_create}\"" }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        if show_create {
+                            {
+                                let search_for_create = search_val.clone();
+                                let search_for_create_click = search_for_create.clone();
+                                rsx! {
+                                    Button {
+                                        variant: ButtonVariant::Unstyled,
+                                        size: ButtonSize::Unstyled,
+                                        radius: ButtonRadius::None,
+                                        class: "relative flex w-full items-center justify-start gap-2 px-3 py-2 text-left text-sm text-primary hover:bg-accent".to_string(),
+                                        onclick: move |_| open_create(search_for_create_click.clone()),
+                                        svg {
+                                            class: "h-4 w-4",
+                                            view_box: "0 0 24 24",
+                                            fill: "none",
+                                            stroke: "currentColor",
+                                            stroke_width: "2",
+                                            stroke_linecap: "round",
+                                            stroke_linejoin: "round",
+                                            line { x1: "12", y1: "5", x2: "12", y2: "19" }
+                                            line { x1: "5", y1: "12", x2: "19", y2: "12" }
+                                        }
+                                        span { "Create \"{search_for_create}\"" }
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            LabelDialog {
+                target: new_label,
+                on_saved: move |created: Option<Uuid>| {
+                    if let Some(id) = created {
+                        on_change.call(id.to_string());
+                    }
+                },
             }
 
             if !error.is_empty() {
@@ -391,40 +336,28 @@ pub fn LabelCombobox(
     }
 }
 
-/// Create the selected label kind and refresh its global list.
-async fn create_label(kind: LabelKind, name: String) -> Result<Uuid, String> {
-    let id = match kind {
-        LabelKind::Category => Storage::create_category(&CreateCategoryRequest {
-            name,
-            icon: None,
-            color: None,
-        })
-        .await
-        .map(|category| category.id),
-        LabelKind::Account => Storage::create_account(&CreateAccountRequest {
-            name,
-            icon: Some("Wallet".into()),
-            color: Some("#6b7280".into()),
-        })
-        .await
-        .map(|account| account.id),
-    }
-    .map_err(|e| e.to_string())?;
+/// Pure function: determine whether to show the "Create..." option.
+pub fn should_show_create(items: &[LabelItem], search: &str) -> bool {
+    !search.is_empty() && !is_exact_match(items, search)
+}
 
-    match kind {
-        LabelKind::Category => {
-            if let Ok(data) = Storage::list_categories().await {
-                CATEGORIES.write().set_data(data);
-            }
-        }
-        LabelKind::Account => {
-            if let Ok(data) = Storage::list_accounts().await {
-                ACCOUNTS.write().set_data(data);
-            }
-        }
-    }
+/// Pure function: filter items by search text (case-insensitive).
+pub fn filter_items(items: &[LabelItem], search: &str) -> Vec<usize> {
+    let search_lower = search.to_lowercase();
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| item.name.to_lowercase().contains(&search_lower))
+        .map(|(index, _)| index)
+        .collect()
+}
 
-    Ok(id)
+/// Pure function: check if search text matches an existing item exactly.
+pub fn is_exact_match(items: &[LabelItem], search: &str) -> bool {
+    let search_lower = search.to_lowercase();
+    items
+        .iter()
+        .any(|item| item.name.to_lowercase() == search_lower)
 }
 
 #[component]
@@ -457,30 +390,6 @@ pub fn AccountCombobox(
             error,
         }
     }
-}
-
-/// Pure function: filter items by search text (case-insensitive).
-pub fn filter_items(items: &[LabelItem], search: &str) -> Vec<usize> {
-    let search_lower = search.to_lowercase();
-    items
-        .iter()
-        .enumerate()
-        .filter(|(_, item)| item.name.to_lowercase().contains(&search_lower))
-        .map(|(index, _)| index)
-        .collect()
-}
-
-/// Pure function: check if search text matches an existing item exactly.
-pub fn is_exact_match(items: &[LabelItem], search: &str) -> bool {
-    let search_lower = search.to_lowercase();
-    items
-        .iter()
-        .any(|item| item.name.to_lowercase() == search_lower)
-}
-
-/// Pure function: determine whether to show the "Create..." option.
-pub fn should_show_create(items: &[LabelItem], search: &str) -> bool {
-    !search.is_empty() && !is_exact_match(items, search)
 }
 
 #[cfg(test)]

@@ -5,6 +5,8 @@ use std::str::FromStr;
 
 fn make_txn(name: &str, amount: Decimal, date: NaiveDate, cat_id: Uuid) -> Transaction {
     Transaction {
+        debt_payment_id: None,
+        debt_id: None,
         is_paused: false,
         account_id: Uuid::nil(),
         id: Uuid::new_v4(),

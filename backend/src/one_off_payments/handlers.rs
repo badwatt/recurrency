@@ -362,6 +362,8 @@ mod tests {
     #[test]
     fn one_off_payment_response_serialization() {
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -385,6 +387,8 @@ mod tests {
     #[test]
     fn one_off_payment_response_without_optional_fields() {
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
@@ -546,6 +550,8 @@ mod tests {
     #[test]
     fn one_off_payment_response_large_amount_edge() {
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -567,6 +573,8 @@ mod tests {
     #[test]
     fn one_off_payment_response_zero_amount_edge() {
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
@@ -588,6 +596,8 @@ mod tests {
     fn one_off_payment_response_long_notes_edge() {
         let long_notes = "A".repeat(1000);
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             account_id: Uuid::new_v4(),
             id: Uuid::new_v4(),
@@ -609,6 +619,8 @@ mod tests {
     fn one_off_payment_response_long_logo_edge() {
         let long_url = format!("https://example.com/{}", "a".repeat(200));
         let resp = OneOffPaymentResponse {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -671,6 +683,8 @@ fn date_range_query_all_params() {
 fn one_off_payment_response_zero_amount() {
     use crate::one_off_payments::models::OneOffPaymentResponse;
     let resp = OneOffPaymentResponse {
+        debt_payment_id: None,
+        debt_id: None,
         is_paused: false,
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
@@ -692,6 +706,8 @@ fn one_off_payment_response_zero_amount() {
 fn one_off_payment_response_negative_amount() {
     use crate::one_off_payments::models::OneOffPaymentResponse;
     let resp = OneOffPaymentResponse {
+        debt_payment_id: None,
+        debt_id: None,
         is_paused: false,
         account_id: Uuid::new_v4(),
         id: Uuid::new_v4(),

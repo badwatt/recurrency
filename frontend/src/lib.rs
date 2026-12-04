@@ -100,10 +100,11 @@ const TAILWIND_CSS: Asset = asset!("/assets/styles/tailwind.css");
 
 // Self-hosted fonts — registered as Dioxus assets so they're bundled in APK
 // Eliminates @import chain to Google Fonts CDN that caused FOUC on Android
-const CABINET_GROTESK_400: Asset = asset!("/assets/fonts/cabinet-grotesk-400.woff2");
-const CABINET_GROTESK_500: Asset = asset!("/assets/fonts/cabinet-grotesk-500.woff2");
-const CABINET_GROTESK_700: Asset = asset!("/assets/fonts/cabinet-grotesk-700.woff2");
-const CABINET_GROTESK_800: Asset = asset!("/assets/fonts/cabinet-grotesk-800.woff2");
+const INTER_400: Asset = asset!("/assets/fonts/inter-400.woff2");
+const INTER_500: Asset = asset!("/assets/fonts/inter-500.woff2");
+const INTER_600: Asset = asset!("/assets/fonts/inter-600.woff2");
+const INTER_700: Asset = asset!("/assets/fonts/inter-700.woff2");
+const INTER_800: Asset = asset!("/assets/fonts/inter-800.woff2");
 const JETBRAINS_MONO: Asset = asset!("/assets/fonts/jetbrains-mono-latin.woff2");
 
 // Favicons for the web build.
@@ -115,17 +116,18 @@ const APPLE_TOUCH_ICON: Asset = asset!("/assets/icons/clock-256.png");
 fn font_face_css() -> String {
     format!(
         r#"
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg400}) format('woff2'); font-weight: 400; font-display: optional; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg500}) format('woff2'); font-weight: 500; font-display: optional; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 600; font-display: optional; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg700}) format('woff2'); font-weight: 700; font-display: optional; font-style: normal; }}
-        @font-face {{ font-family: 'Cabinet Grotesk'; src: url({cg800}) format('woff2'); font-weight: 800; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Inter'; src: url({i400}) format('woff2'); font-weight: 400; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Inter'; src: url({i500}) format('woff2'); font-weight: 500; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Inter'; src: url({i600}) format('woff2'); font-weight: 600; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Inter'; src: url({i700}) format('woff2'); font-weight: 700; font-display: optional; font-style: normal; }}
+        @font-face {{ font-family: 'Inter'; src: url({i800}) format('woff2'); font-weight: 800; font-display: optional; font-style: normal; }}
         @font-face {{ font-family: 'JetBrains Mono'; src: url({jm}) format('woff2'); font-weight: 400 700; font-display: optional; font-style: normal; }}
         "#,
-        cg400 = CABINET_GROTESK_400,
-        cg500 = CABINET_GROTESK_500,
-        cg700 = CABINET_GROTESK_700,
-        cg800 = CABINET_GROTESK_800,
+        i400 = INTER_400,
+        i500 = INTER_500,
+        i600 = INTER_600,
+        i700 = INTER_700,
+        i800 = INTER_800,
         jm = JETBRAINS_MONO,
     )
 }
@@ -323,7 +325,7 @@ Thanks for using Recurrency. If it saves you money, consider starring the projec
         // Wrapper div uses CSS variables for theme-aware background/text.
         div {
             class: "min-h-dvh bg-background text-foreground",
-            style: "font-family:'Cabinet Grotesk',system-ui,-apple-system,sans-serif;",
+            style: "font-family:'Inter',system-ui,-apple-system,sans-serif;",
             Router::<Route> {}
         }
     }

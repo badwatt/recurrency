@@ -902,6 +902,8 @@ impl MockOneOffPaymentService {
         }
 
         let one_off_payment = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id,
@@ -2841,6 +2843,8 @@ mod tests {
             let mock = MockOneOffPaymentService::success();
             let user_id = Uuid::new_v4();
             let t = OneOffPayment {
+                debt_payment_id: None,
+                debt_id: None,
                 is_paused: false,
                 id: Uuid::new_v4(),
                 user_id,
@@ -2864,6 +2868,8 @@ mod tests {
         pub async fn with_transactions_constructor() {
             let user_id = Uuid::new_v4();
             let t = OneOffPayment {
+                debt_payment_id: None,
+                debt_id: None,
                 is_paused: false,
                 account_id: Uuid::new_v4(),
                 id: Uuid::new_v4(),
@@ -3520,6 +3526,8 @@ mod tests {
         #[test]
         fn one_off_payment_clone_preserves_fields() {
             let trans = OneOffPayment {
+                debt_payment_id: None,
+                debt_id: None,
                 is_paused: false,
                 account_id: Uuid::new_v4(),
                 id: Uuid::new_v4(),

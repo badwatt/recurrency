@@ -421,6 +421,8 @@ pub async fn create_transaction(req: &CreateTransactionRequest) -> Result<Transa
         req.account_id
     };
     let txn = Transaction {
+        debt_payment_id: None,
+        debt_id: None,
         is_paused: false,
         account_id,
         id: Uuid::new_v4(),
@@ -494,6 +496,12 @@ pub async fn update_transaction(
     }
     if let Some(is_paused) = req.is_paused {
         txn.is_paused = is_paused;
+    }
+    if let Some(link) = req.debt_payment_id {
+        txn.debt_payment_id = Some(link);
+    }
+    if let Some(link) = req.debt_id {
+        txn.debt_id = Some(link);
     }
     txn.updated_at = Utc::now();
     let updated = txn.clone();
@@ -1165,18 +1173,48 @@ pub async fn record_debt_payment(
         save_collection("debts", list)?;
         clone
     };
+    let payment_id = Uuid::new_v4();
+    let one_off = if existing.debt_type == crate::utils::constants::DEBT_TYPE_MANUAL {
+        create_transaction(&crate::models::transaction::CreateTransactionRequest {
+            name: format!("Debt payment: {}", existing.name),
+            amount: req.amount,
+            currency: existing.currency.clone(),
+            date: req.paid_on,
+            account_id: existing.account_id,
+            category_id: Some(existing.category_id),
+            notes: req.note.clone(),
+            logo_url: None,
+        })
+        .await
+        .ok()
+    } else {
+        None
+    };
+    if let Some(created) = &one_off {
+        update_transaction(
+            &created.id,
+            &crate::models::transaction::UpdateTransactionRequest {
+                debt_payment_id: Some(payment_id),
+                debt_id: Some(*id),
+                ..Default::default()
+            },
+        )
+        .await
+        .ok();
+    }
     {
         let mut payments = DEBT_PAYMENTS
             .lock()
             .map_err(|e| ApiError::Network(e.to_string()))?;
         let list = payments.get_or_insert_with(Vec::new);
         list.push(DebtPayment {
-            id: Uuid::new_v4(),
+            id: payment_id,
             debt_id: *id,
             user_id: Uuid::nil(),
             amount: req.amount,
             paid_on: req.paid_on,
             note: req.note.clone(),
+            one_off_payment_id: one_off.map(|created| created.id),
             created_at: Utc::now(),
         });
         save_collection("debt_payments", list)?;
@@ -1199,20 +1237,23 @@ pub async fn record_debt_payment(
 
 /// Removes a payment from a debt's history and gives the money back.
 pub async fn delete_debt_payment(debt_id: &Uuid, payment_id: &Uuid) -> Result<(), ApiError> {
-    let mut cache = DEBT_PAYMENTS
-        .lock()
-        .map_err(|e| ApiError::Network(e.to_string()))?;
-    if cache.is_none() {
-        *cache = load_collection("debt_payments");
-    }
-    let payments = cache
-        .as_mut()
-        .ok_or_else(|| ApiError::Network("the payments store is not available".to_string()))?;
-    let removed = payments
-        .iter()
-        .position(|payment| payment.id == *payment_id && payment.debt_id == *debt_id)
-        .map(|index| payments.remove(index));
-    if let Some(payment) = removed {
+    let linked_one_off = {
+        let mut cache = DEBT_PAYMENTS
+            .lock()
+            .map_err(|e| ApiError::Network(e.to_string()))?;
+        if cache.is_none() {
+            *cache = load_collection("debt_payments");
+        }
+        let payments = cache
+            .as_mut()
+            .ok_or_else(|| ApiError::Network("the payments store is not available".to_string()))?;
+        let removed = payments
+            .iter()
+            .position(|payment| payment.id == *payment_id && payment.debt_id == *debt_id)
+            .map(|index| payments.remove(index));
+        let Some(payment) = removed else {
+            return Ok(());
+        };
         save_collection("debt_payments", payments)?;
         if let Some(mut debts) = load_collection::<Debt>("debts")
             && let Some(debt) = debts.iter_mut().find(|debt| debt.id == *debt_id)
@@ -1221,6 +1262,10 @@ pub async fn delete_debt_payment(debt_id: &Uuid, payment_id: &Uuid) -> Result<()
             debt.paid_amount -= payment.amount;
             save_collection("debts", &debts)?;
         }
+        payment.one_off_payment_id
+    };
+    if let Some(linked) = linked_one_off {
+        let _ = delete_transaction(&linked).await;
     }
     Ok(())
 }
@@ -1846,6 +1891,8 @@ mod tests {
 
     fn stored_transaction(category_id: Uuid) -> Transaction {
         Transaction {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::nil(),
@@ -2043,6 +2090,8 @@ mod tests {
             let updated = update_transaction(
                 &transaction.id,
                 &UpdateTransactionRequest {
+                    debt_payment_id: None,
+                    debt_id: None,
                     is_paused: None,
                     name: Some("Lunch".into()),
                     amount: Some(dec!(12.25)),
@@ -2606,7 +2655,8 @@ mod tests {
                 categories.len()
             );
             assert_eq!(backup["subscriptions"].as_array().unwrap().len(), 1);
-            assert_eq!(backup["transactions"].as_array().unwrap().len(), 1);
+            // The seeded expense plus the one the manual debt payment produced.
+            assert_eq!(backup["transactions"].as_array().unwrap().len(), 2);
             assert_eq!(backup["debts"].as_array().unwrap().len(), 1);
             assert_eq!(backup["debt_payments"].as_array().unwrap().len(), 1);
 
@@ -2619,11 +2669,11 @@ mod tests {
             assert_eq!(counts["accounts"], accounts.len());
             assert_eq!(counts["categories"], categories.len());
             assert_eq!(counts["subscriptions"], 1);
-            assert_eq!(counts["transactions"], 1);
+            assert_eq!(counts["transactions"], 2);
             assert_eq!(counts["debts"], 1);
             assert_eq!(counts["debt_payments"], 1);
             assert_eq!(list_subscriptions().await.unwrap().len(), 1);
-            assert_eq!(list_transactions().await.unwrap().len(), 1);
+            assert_eq!(list_transactions().await.unwrap().len(), 2);
             assert_eq!(list_debts().await.unwrap()[0].paid_amount, dec!(10));
             assert_eq!(list_accounts().await.unwrap()[0].user_id, Uuid::nil());
 
@@ -2851,6 +2901,8 @@ mod tests {
             Storage::update_transaction(
                 &transaction.id,
                 &UpdateTransactionRequest {
+                    debt_payment_id: None,
+                    debt_id: None,
                     name: Some("Facade one-off payment".into()),
                     ..Default::default()
                 },
@@ -2890,8 +2942,15 @@ mod tests {
                     .unwrap()
                     .monthly_summary
                     .transactions_count,
-                1
+                2
             );
+            let generated = Storage::list_transactions()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|item| item.debt_id == Some(debt.id))
+                .expect("the manual payment produced its own expense");
+            assert_eq!(generated.amount, dec!(10));
 
             Storage::delete_debt(&debt.id).await.unwrap();
             Storage::delete_transaction(&transaction.id).await.unwrap();

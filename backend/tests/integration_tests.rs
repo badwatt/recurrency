@@ -1311,6 +1311,11 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(payments.len(), 1);
+    let generated = OneOffPaymentService::get_all(&pool, user_id).await.unwrap();
+    assert_eq!(generated.len(), 1);
+    assert_eq!(generated[0].debt_id, Some(debt.id));
+    assert_eq!(generated[0].debt_payment_id, Some(payments[0].id));
+    assert_eq!(payments[0].one_off_payment_id, Some(generated[0].id));
 
     let after = DebtService::delete_payment(&pool, user_id, debt.id, payments[0].id)
         .await

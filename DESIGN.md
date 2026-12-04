@@ -168,7 +168,7 @@ Theme side effects:
 
 | Role | Family | Notes |
 | --- | --- | --- |
-| Interface and display | **Cabinet Grotesk** | Self-hosted woff2, weights 400/500/600/700/800. |
+| Interface and display | **Inter** | Self-hosted woff2, weights 400/500/600/700/800. |
 | Money, dates, measurements | **JetBrains Mono** | Self-hosted, tabular figures only. |
 
 Rules:
@@ -708,6 +708,19 @@ new instruction here.
 - **No transitions on the first paint**: `lib.rs` adds `recurrency-settled` to
   `<html>` one frame after reveal. Without it, every card's 1 px border animated
   from preflight's `currentColor` (near-white) to the theme border on reload.
+- **Creating an account or category from a picker**: typing a name that matches
+  nothing offers `Create "…"`, and Enter on the search field opens the same small
+  dialog as editing, with the name pre-filled plus its colour and icon. Saving
+  selects the new record in the form that opened the picker. Enter previously
+  created a grey record immediately; the mini dialog's backdrop click no longer
+  closes the editor behind it.
+- **A manual debt payment is also an expense**: recording it creates a one-off
+  payment for the same amount and date, keeps the two linked (deleting either
+  removes the other), and that row shows the *Debt payment* badge and opens the
+  debt's history. Automatic debts already bill through their subscription, so
+  they create nothing; their card leads with the monthly instalment and keeps
+  `Total €…` in small type below it. The Pay and history icons use the same
+  foreground colour as every other card action.
 - **Debt date fields say `First payment`** for both manual and automatic debts;
   the earlier split label made the same date look like two different fields.
 - **Bulk account and category changes open the sort menu's bottom sheet on a

@@ -161,7 +161,7 @@ fn route_wrappers_render() {
 #[test]
 fn font_face_css_uses_bundled_assets() {
     let css = crate::font_face_css();
-    assert!(css.contains("Cabinet Grotesk"));
+    assert!(css.contains("Inter"));
     assert!(css.contains("JetBrains Mono"));
     // The fallback stays in use if a font misses the first paint.
     assert_eq!(css.matches("font-display: optional").count(), 6);

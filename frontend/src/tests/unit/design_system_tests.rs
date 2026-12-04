@@ -4,8 +4,8 @@
 fn cabinet_grotesk_is_sans_font_family() {
     let config = include_str!("../../../tailwind.config.js");
     assert!(
-        config.contains("Cabinet Grotesk"),
-        "tailwind.config.js must use Cabinet Grotesk as primary sans font"
+        config.contains("Inter"),
+        "tailwind.config.js must use Inter as primary sans font"
     );
 }
 
@@ -39,8 +39,8 @@ fn font_import_in_tailwind_src() {
 fn cabinet_grotesk_in_app_inline_style() {
     let app_rs = include_str!("../../lib.rs");
     assert!(
-        app_rs.contains("Cabinet Grotesk") || app_rs.contains("Cabinet+Grotesk"),
-        "app inline style must reference Cabinet Grotesk font"
+        app_rs.contains("Inter") || app_rs.contains("Inter"),
+        "app inline style must reference Inter font"
     );
 }
 

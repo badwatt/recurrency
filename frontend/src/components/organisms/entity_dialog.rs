@@ -312,6 +312,8 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                 }
                 (EditKind::OneOff, id) => {
                     let request = crate::models::transaction::UpdateTransactionRequest {
+                        debt_payment_id: None,
+                        debt_id: None,
                         is_paused: None,
                         name: Some(name),
                         amount: Some(value),

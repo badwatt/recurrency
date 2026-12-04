@@ -145,7 +145,7 @@ impl OneOffPaymentService {
             r#"
             INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
-            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
+            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused, NULL::uuid AS debt_payment_id, NULL::uuid AS debt_id
             "#,
         )
         .bind(Uuid::new_v4())
@@ -167,8 +167,9 @@ impl OneOffPaymentService {
 
     pub async fn get_all(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<OneOffPayment>> {
         let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
-             FROM one_off_payments WHERE user_id = $1 ORDER BY date DESC",
+            "SELECT oop.id, oop.user_id, oop.account_id, oop.category_id, oop.name, oop.amount, oop.currency, oop.date, oop.notes, oop.logo_url, oop.created_at, oop.updated_at, oop.is_paused, dp.id AS debt_payment_id, dp.debt_id
+             FROM one_off_payments oop LEFT JOIN debt_payments dp ON dp.one_off_payment_id = oop.id
+             WHERE oop.user_id = $1 ORDER BY oop.date DESC",
         )
         .bind(user_id)
         .fetch_all(pool)
@@ -179,8 +180,9 @@ impl OneOffPaymentService {
 
     pub async fn get_by_id(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<OneOffPayment> {
         let one_off_payment = sqlx::query_as::<_, OneOffPayment>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
-             FROM one_off_payments WHERE id = $1 AND user_id = $2",
+            "SELECT oop.id, oop.user_id, oop.account_id, oop.category_id, oop.name, oop.amount, oop.currency, oop.date, oop.notes, oop.logo_url, oop.created_at, oop.updated_at, oop.is_paused, dp.id AS debt_payment_id, dp.debt_id
+             FROM one_off_payments oop LEFT JOIN debt_payments dp ON dp.one_off_payment_id = oop.id
+             WHERE oop.id = $1 AND oop.user_id = $2",
         )
         .bind(id)
         .bind(user_id)
@@ -215,7 +217,7 @@ impl OneOffPaymentService {
             UPDATE one_off_payments 
             SET name = $1, amount = $2, currency = $3, date = $4, account_id = $5, category_id = $6, notes = $7, logo_url = $8, updated_at = $9, is_paused = COALESCE($12, is_paused)
             WHERE id = $10 AND user_id = $11
-            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
+            RETURNING id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused, NULL::uuid AS debt_payment_id, NULL::uuid AS debt_id
             "#,
         )
         .bind(&name)
@@ -270,10 +272,10 @@ impl OneOffPaymentService {
     ) -> AppResult<Vec<OneOffPayment>> {
         let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
             r#"
-            SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused
-            FROM one_off_payments 
-            WHERE user_id = $1 AND date >= $2 AND date <= $3
-            ORDER BY date DESC
+            SELECT oop.id, oop.user_id, oop.account_id, oop.category_id, oop.name, oop.amount, oop.currency, oop.date, oop.notes, oop.logo_url, oop.created_at, oop.updated_at, oop.is_paused, dp.id AS debt_payment_id, dp.debt_id
+            FROM one_off_payments oop LEFT JOIN debt_payments dp ON dp.one_off_payment_id = oop.id
+            WHERE oop.user_id = $1 AND oop.date >= $2 AND oop.date <= $3
+            ORDER BY oop.date DESC
             "#,
         )
         .bind(user_id)
@@ -298,6 +300,8 @@ mod tests {
         logo_url: Option<&str>,
     ) -> OneOffPayment {
         OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -489,6 +493,8 @@ mod tests {
     fn resolve_update_preserves_category_id() {
         let cat_id = Uuid::new_v4();
         let existing = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -630,6 +636,8 @@ mod tests {
     fn resolve_update_category_only() {
         let cat_id = Uuid::new_v4();
         let existing = OneOffPayment {
+            debt_payment_id: None,
+            debt_id: None,
             is_paused: false,
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),

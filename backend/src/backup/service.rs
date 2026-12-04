@@ -49,7 +49,7 @@ impl BackupServiceTrait for SqlxBackupService {
         .fetch_all(&self.pool)
         .await?;
         let one_off_payments = sqlx::query_as::<_, OneOffPayment>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused FROM one_off_payments WHERE user_id = $1 ORDER BY date",
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, date, notes, logo_url, created_at, updated_at, is_paused, NULL::uuid AS debt_payment_id, NULL::uuid AS debt_id FROM one_off_payments WHERE user_id = $1 ORDER BY date",
         )
         .bind(user_id)
         .fetch_all(&self.pool)

@@ -28,6 +28,8 @@ pub fn MoneyCard(
     finalized: bool,
     next_text: String,
     amount: Decimal,
+    /// A smaller line under the amount, e.g. an automatic debt's total.
+    amount_note: Option<String>,
     currency: String,
     account_color: String,
     account_icon: String,
@@ -161,8 +163,13 @@ pub fn MoneyCard(
                     }
                 }
 
-                p { class: "text-2xl font-extrabold tracking-tight {price}",
-                    ConvertedAmount { amount, currency }
+                div { class: "{price}",
+                    p { class: "text-2xl font-extrabold tracking-tight",
+                        ConvertedAmount { amount, currency: currency.clone() }
+                    }
+                    if let Some(note) = amount_note {
+                        p { class: "mt-0.5 text-xs text-muted-foreground", {note} }
+                    }
                 }
 
                 div { class: "flex flex-wrap items-center gap-1.5 {metadata}",
@@ -267,7 +274,7 @@ fn DebtActions(
                 label: "Pay".to_string(),
                 size: ButtonSize::IconSm,
                 radius: ButtonRadius::Lg,
-                class: "text-primary hover:bg-primary/10".to_string(),
+                class: "hover:bg-muted".to_string(),
                 onclick: move |_| on_pay.call(()),
                 Banknote { size: 15 }
             }
