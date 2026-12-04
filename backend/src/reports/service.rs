@@ -375,8 +375,36 @@ impl ReportService {
             .map(|(name, (id, total))| (id, name, total))
             .collect();
 
-        // Combine and aggregate using extracted function
-        Ok(combine_category_totals(subs_by_cat, txns_by_cat))
+        // Combine and aggregate, then keep the categories that had no charges so
+        // the report shows the whole set the user actually has.
+        let mut breakdown = combine_category_totals(subs_by_cat, txns_by_cat);
+        let listed: std::collections::HashSet<String> = breakdown
+            .iter()
+            .map(|row| row.category_id.clone().unwrap_or_default())
+            .collect();
+        let all_categories = sqlx::query_as::<_, (String, String)>(
+            "SELECT id::text, name FROM categories WHERE user_id = $1 ORDER BY name",
+        )
+        .bind(user_id)
+        .fetch_all(pool)
+        .await?;
+        for (id, name) in all_categories {
+            if !listed.contains(&id) {
+                breakdown.push(CategoryBreakdown {
+                    category_id: Some(id),
+                    category_name: name,
+                    total: Decimal::ZERO,
+                    count: 0,
+                    percentage: 0.0,
+                });
+            }
+        }
+        breakdown.sort_by(|a, b| {
+            b.total
+                .cmp(&a.total)
+                .then_with(|| a.category_name.cmp(&b.category_name))
+        });
+        Ok(breakdown)
     }
 
     pub async fn get_recent_trends(

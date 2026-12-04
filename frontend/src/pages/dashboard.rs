@@ -1122,7 +1122,7 @@ pub fn Dashboard() -> Element {
                                     format_currency(pending_total - budget_total, &currency)
                                 )
                             } else {
-                                format!("{:.0}% paid · {} left", 100.0 - ratio, format_currency(pending_total, &currency))
+                                format!("{:.0}% paid", 100.0 - ratio)
                             }}
                         }
                     }

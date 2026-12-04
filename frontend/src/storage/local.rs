@@ -1583,7 +1583,7 @@ pub async fn get_report_summary(
         entry.2 += 1;
     }
     let overall = subs_total + txn_total;
-    let category_breakdown: Vec<CategoryBreakdown> = cat_map
+    let mut category_breakdown: Vec<CategoryBreakdown> = cat_map
         .into_iter()
         .map(|(_, (name, total, count))| {
             let pct = if overall > Decimal::ZERO {
@@ -1603,6 +1603,26 @@ pub async fn get_report_summary(
             }
         })
         .collect();
+    // Keep categories without charges visible too.
+    for category in &cats {
+        if !category_breakdown
+            .iter()
+            .any(|row| row.category_name == category.name)
+        {
+            category_breakdown.push(CategoryBreakdown {
+                category_id: Some(category.id.to_string()),
+                category_name: category.name.clone(),
+                total: Decimal::ZERO,
+                count: 0,
+                percentage: 0.0,
+            });
+        }
+    }
+    category_breakdown.sort_by(|a, b| {
+        b.total
+            .cmp(&a.total)
+            .then_with(|| a.category_name.cmp(&b.category_name))
+    });
 
     let accounts = list_accounts().await.unwrap_or_default();
     let mut items: Vec<ReportItem> = Vec::new();

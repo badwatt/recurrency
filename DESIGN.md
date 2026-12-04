@@ -766,8 +766,9 @@ new instruction here.
   Accounts are the default grouping; categories are optional.
 - **The hero is a simple bar**, not a chart: an 8 px rounded track at most
   280 px wide, filled with the share already paid (primary; warning when over
-  budget), still visible at 0%. The line under it reads `38% paid · €X left`, so
-  the bar and the words agree. This replaces the sine `WaveBar` and its path,
+  budget), still visible at 0%. The line under it reads `38% paid` only, since
+  the amount still owed is already the big number above and repeating it there
+  was redundant. This replaces the sine `WaveBar` and its path,
   clip and constants, and exposes the same meter role and values.
 - **Upcoming payments**: the whole current month, ordered by date, but the
   collapsed list starts at today and shows up to five charges. When the month
@@ -821,8 +822,9 @@ new instruction here.
 - **The report is complete, not just a category ring**: totals, trends, the
   category donut, *By Account* and *By Type* bars, and an *All Charges* table
   with date, name, type, account, category and amount for every charge of the
-  month. A charge only appears under a named category when it uses one; items on
-  the system category honestly show *Uncategorized*.
+  month. Every category the user has appears, including those with no charges
+  yet (0%), so the set is complete rather than only what happened to be used;
+  items on the system category honestly show *Uncategorized*.
 - **The PDF is one designed page**: a header band, the total, three figure
   cards, the category bars and the trend columns in a bold sans face, named
   `recurrency-report-YYYY-MM.pdf`.
