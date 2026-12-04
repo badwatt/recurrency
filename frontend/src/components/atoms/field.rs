@@ -16,11 +16,15 @@ pub fn Field(
     rsx! {
         div { class: "space-y-1.5 {class}",
             if html_for.is_empty() {
-                label { class: "flex items-center gap-1 text-sm font-medium text-foreground {label_class}",
-                    {label}
-                    if required {
-                        span { class: "text-destructive", "*" }
+                // Wrapping the control associates the label without ids.
+                label { class: "block",
+                    span { class: "flex items-center gap-1 text-sm font-medium text-foreground {label_class}",
+                        {label}
+                        if required {
+                            span { class: "text-destructive", "*" }
+                        }
                     }
+                    div { class: "pt-1.5", {children} }
                 }
             } else {
                 label { r#for: html_for, class: "flex items-center gap-1 text-sm font-medium text-foreground {label_class}",
@@ -29,8 +33,8 @@ pub fn Field(
                         span { class: "text-destructive", "*" }
                     }
                 }
+                {children}
             }
-            {children}
             if !error.is_empty() {
                 p { class: "text-xs text-destructive", role: "alert", {error} }
             } else if !hint.is_empty() {

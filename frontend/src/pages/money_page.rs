@@ -8,6 +8,7 @@ use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
 
+use crate::components::ScrollFade;
 use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
@@ -368,6 +369,8 @@ pub(crate) fn blank_target(kind: EditKind) -> EditTarget {
         amount: String::new(),
         currency: crate::state::auth::AUTH().currency().to_string(),
         date: today,
+        // A first payment is optional; one-off payments need their date.
+        has_date: kind == EditKind::OneOff,
         end_date: None,
         account_id: ACCOUNTS()
             .accounts
@@ -395,6 +398,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 .iter()
                 .find(|sub| sub.id == id)?;
             Some(EditTarget {
+                has_date: true,
                 recurrence: crate::models::subscription::Recurrence::default(),
                 kind: if kind == MoneyKind::Budget {
                     EditKind::Budget
@@ -424,6 +428,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
             let transactions = TRANSACTIONS();
             let txn = transactions.transactions.iter().find(|txn| txn.id == id)?;
             Some(EditTarget {
+                has_date: true,
                 kind: EditKind::OneOff,
                 id: Some(txn.id),
                 name: txn.name.clone(),
@@ -446,6 +451,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
             let debts = DEBTS();
             let debt = debts.debts.iter().find(|debt| debt.id == id)?;
             Some(EditTarget {
+                has_date: true,
                 kind: EditKind::Debt,
                 id: Some(debt.id),
                 name: debt.name.clone(),
@@ -821,6 +827,7 @@ pub fn MoneyPage() -> Element {
                 div { class: "relative shrink-0",
                     AddPaymentButton { open: add_open }
                     if add_open() {
+                        div { class: "fixed inset-0 z-20", onclick: move |_| add_open.set(false) }
                         div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
                             for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt] {
                                 button {
@@ -841,23 +848,24 @@ pub fn MoneyPage() -> Element {
             },
 
             div { class: "flex flex-nowrap items-center gap-2",
-                div {
-                    class: "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-                    for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
-                    button {
-                        key: "{option:?}",
-                        r#type: "button",
-                        class: if filter() == option {
-                            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
-                        } else {
-                            "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                        },
-                        aria_label: format!("{} {count}", option.label()),
-                        onclick: move |_| filter.set(option),
-                        {option.label()}
-                        span { class: "text-xs tabular-nums text-muted-foreground", "{count}" }
+                div { class: "min-w-0 flex-1",
+                    ScrollFade {
+                        for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
+                            button {
+                                key: "{option:?}",
+                                r#type: "button",
+                                class: if filter() == option {
+                                    "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
+                                } else {
+                                    "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                },
+                                aria_label: format!("{} {count}", option.label()),
+                                onclick: move |_| filter.set(option),
+                                {option.label()}
+                                span { class: "text-xs tabular-nums text-muted-foreground", "{count}" }
+                            }
+                        }
                     }
-                }
                 }
                 button {
                     r#type: "button",

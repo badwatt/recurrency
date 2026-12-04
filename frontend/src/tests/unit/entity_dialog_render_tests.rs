@@ -40,6 +40,7 @@ fn seed_accounts_and_categories() {
 fn editor_target(kind: EditKind, editing: bool, automatic: bool) -> EditTarget {
     let mut target = blank_target(kind);
     if editing {
+        target.has_date = true;
         target.id = Some(uuid::Uuid::new_v4());
         target.name = "Existing".to_string();
         target.amount = "42".to_string();
@@ -83,7 +84,8 @@ fn render(kind: EditKind, editing: bool, automatic: bool) -> String {
 fn new_subscription_asks_for_its_first_payment() {
     let html = render(EditKind::Subscription, false, false);
     assert!(html.contains("Billing schedule"));
-    assert!(html.contains("First payment"));
+    // No date is assumed; the first charge is the next scheduled day unless set.
+    assert!(html.contains("Add first payment"));
 }
 
 #[test]

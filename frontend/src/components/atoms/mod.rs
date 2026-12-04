@@ -8,6 +8,7 @@ pub mod empty_state;
 pub mod field;
 pub mod input;
 pub mod logo_image;
+pub mod scroll_fade;
 pub mod segmented;
 pub mod selection;
 pub mod skeleton;

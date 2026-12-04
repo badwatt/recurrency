@@ -711,11 +711,17 @@ new instruction here.
   `<html>` one frame after reveal. Without it, every card's 1 px border animated
   from preflight's `currentColor` (near-white) to the theme border on reload.
 - **Creating an account or category from a picker**: typing a name that matches
-  nothing offers `Create "…"`, and Enter on the search field opens the same small
-  dialog as editing, with the name pre-filled plus its colour and icon. Saving
-  selects the new record in the form that opened the picker. Enter previously
-  created a grey record immediately; the mini dialog's backdrop click no longer
-  closes the editor behind it.
+  nothing offers `Create "…"`, and Enter on the search field opens a small
+  floating card (no backdrop) with the name pre-filled, a colour field and a
+  grid of real icons to pick from. Saving selects the new record in the form
+  that opened it. The card cannot close the editor behind it; the form fields
+  are also filled only when the editor's target changes, so refreshing the
+  account list cannot undo that selection.
+- **First payment is the first charge, then the schedule takes over.** A new
+  record leaves it empty and shows *Add first payment*; saving without one
+  infers the next agreed day (the schedule's next day-of-month, or the first day
+  of next month). A first payment dated later than this month's schedule day
+  still appears in Upcoming Payments.
 - **A manual debt payment is also an expense**: recording it creates a one-off
   payment for the same amount and date, keeps the two linked (deleting either
   removes the other), and that row shows the *Debt payment* badge and opens the
@@ -723,6 +729,13 @@ new instruction here.
   they create nothing; their card leads with the monthly instalment and keeps
   `Total €…` in small type below it. The Pay and history icons use the same
   foreground colour as every other card action.
+- **Horizontal strips show their edges**: Money's filter chips and Settings'
+  section nav fade under an 8 px gradient arrow on each side that can still
+  scroll (left, right or both), driven from JavaScript so scrolling never
+  re-renders the strip. The page-level Add payment menu closes on any click
+  outside it.
+- **Form labels wrap their control**, so every field is associated without
+  threading ids through each screen.
 - **Debt date fields say `First payment`** for both manual and automatic debts;
   the earlier split label made the same date look like two different fields.
 - **Bulk account and category changes open the sort menu's bottom sheet on a
@@ -741,25 +754,30 @@ new instruction here.
 - **The ledger sits on the right and the upcoming payments on the left.**
   Accounts are the default grouping; categories are optional.
 - **The hero is a simple bar**, not a chart: an 8 px rounded track at most
-  280 px wide, filled to the pending percentage in primary (warning when over
-  budget), still visible at 0%. This replaces the sine `WaveBar` and its path,
+  280 px wide, filled with the share already paid (primary; warning when over
+  budget), still visible at 0%. The line under it reads `38% paid · €X left`, so
+  the bar and the words agree. This replaces the sine `WaveBar` and its path,
   clip and constants, and exposes the same meter role and values.
 - **Upcoming payments**: the whole current month, ordered by date, but the
   collapsed list starts at today and shows up to five charges. When the month
   holds more (earlier paid charges or more than five), a full-width 44 px
   button below the last row shows a 20 px down chevron; expanding reveals the
   rest immediately, dims already-paid rows and labels them *Paid*, and moves
-  the control below them with an up chevron. The list includes subscriptions, budgets, one-off payments and debts. A manual debt
+  the control below them with an up chevron. Subscriptions, budgets, one-off
+  payments, manual debts and automatic-debt instalments all appear; an
+  automatic debt without a computed next date uses its first payment. A manual debt
   uses its first payment date; automatic installments use the debt's schedule
   without duplicating its linked subscription. At 900 px and wider, every type
   has an 11 px badge in its own 112 px column immediately before the 112 px
   amount column; below that breakpoint the type column is hidden. Previously
   only some types had badges, inline below the name.
-- **Pending totals** in the hero, accounts and categories all use the same
-  scheduled charges as Upcoming Payments, counting only those due today or
-  later. The expanded *Paid* rows never add to a pending total. Paid history
-  before today remains in the monthly totals. The five lists load together instead of progressively
-  reflowing the dashboard; upcoming rows use placeholders before the first load.
+- **Pending totals** in the hero, accounts and categories use the month's
+  scheduled charges due today or later. Recorded one-off payments are expenses
+  of their month whether or not the day has passed, so a debt payment recorded
+  today lowers *Pending* and raises *paid*, while the month total keeps both the
+  payment and the debt's remaining balance. Paused rows stay out of pending.
+  The five lists load together instead of progressively reflowing the dashboard;
+  upcoming rows use placeholders before the first load.
 - **Rows open the editor in place** — the account row opens the account editor,
   the category row the category editor, an upcoming payment the linked form —
   without leaving the dashboard.

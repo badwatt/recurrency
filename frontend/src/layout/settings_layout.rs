@@ -1,3 +1,4 @@
+use crate::components::ScrollFade;
 use crate::components::button::{Button, ButtonAlign, ButtonVariant};
 use crate::layout::app_layout::{Icon, svg_icon};
 use crate::pages::settings_page::APP_VERSION;
@@ -212,12 +213,14 @@ pub fn SettingsLayout() -> Element {
                     nav {
                         class: "lg:hidden sticky top-14 z-20 -mx-4 mb-6 border-b border-border/50 bg-background/95 px-4 backdrop-blur-xl",
                         aria_label: "Settings sections",
-                        div { class: "flex gap-1 overflow-x-auto py-2",
-                            for section in SettingsSection::ALL {
-                                if section.visible_to(is_admin) {
-                                    SettingsMobileLink {
-                                        section,
-                                        active: section.is_active(&current),
+                        div { class: "py-2",
+                            ScrollFade {
+                                for section in SettingsSection::ALL {
+                                    if section.visible_to(is_admin) {
+                                        SettingsMobileLink {
+                                            section,
+                                            active: section.is_active(&current),
+                                        }
                                     }
                                 }
                             }

@@ -1,14 +1,13 @@
 use dioxus::prelude::*;
 use uuid::Uuid;
 
-use crate::components::button::{Button, ButtonSize, ButtonVariant};
+use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::color_picker::ColorField;
-use crate::components::dialog::Dialog;
 use crate::components::field::Field;
 use crate::components::input::Input;
-use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::storage::provider::Storage;
 use crate::utils::icons::ICON_NAMES;
+use dioxus_icons::lucide::X;
 
 /// The two things that are only a name, a colour and an icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,12 +82,8 @@ pub fn LabelDialog(
     let id = record.id;
     let editing = id.is_some();
     let saving_value = saving();
-    let icon_options = ICON_NAMES
-        .iter()
-        .map(|name| SelectOption::new(*name, *name))
-        .collect::<Vec<_>>();
 
-    let mut save = move |_| {
+    let save = move |_| {
         if name().trim().is_empty() {
             error.set("The name cannot be empty".to_string());
             return;
@@ -168,57 +163,72 @@ pub fn LabelDialog(
     };
 
     rsx! {
-        Dialog {
-            open: true,
-            on_close: move |_| target.set(None),
-            title,
-            footer: Some(rsx! {
-                div { class: "flex justify-end gap-2",
+        // A small card above the form that opened it: it has no backdrop, so
+        // closing it never closes the editor behind it.
+        div { class: "pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4",
+            div {
+                class: "pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-2xl",
+                onclick: move |e| e.stop_propagation(),
+                div { class: "flex items-start justify-between gap-3 border-b border-border px-4 py-3",
+                    h2 { class: "text-base font-semibold text-foreground", {title} }
+                    IconButton {
+                        label: "Close".to_string(),
+                        size: ButtonSize::IconSm,
+                        onclick: move |_| target.set(None),
+                        X { size: 16 }
+                    }
+                }
+                div { class: "space-y-3 p-4",
+                    Field { label: "Name", required: true,
+                        Input {
+                            value: name(),
+                            on_input: move |value: String| name.set(value),
+                        }
+                    }
+                    ColorField {
+                        value: color,
+                        label: "Colour".to_string(),
+                        name: Some(name()),
+                        icon: Some(icon()),
+                    }
+                    Field { label: "Icon",
+                        div { class: "grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
+                            for option in ICON_NAMES {
+                                button {
+                                    key: "{option}",
+                                    r#type: "button",
+                                    title: (*option).to_string(),
+                                    aria_label: (*option).to_string(),
+                                    aria_pressed: (icon() == *option).to_string(),
+                                    class: if icon() == *option {
+                                        "flex h-8 w-8 items-center justify-center rounded-md bg-primary/15 text-primary ring-1 ring-primary/40"
+                                    } else {
+                                        "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                    },
+                                    onclick: move |_| icon.set((*option).to_string()),
+                                    {crate::utils::icons::icon_display(option)}
+                                }
+                            }
+                        }
+                    }
+                    if !error().is_empty() {
+                        p { class: "text-sm text-red-500", {error()} }
+                    }
+                }
+                div { class: "flex justify-end gap-2 border-t border-border px-4 py-3",
                     Button {
                         variant: ButtonVariant::Outline,
                         size: ButtonSize::Sm,
-                        onclick: move |e: MouseEvent| {
-                            e.stop_propagation();
-                            target.set(None);
-                        },
+                        onclick: move |_| target.set(None),
                         "Cancel"
                     }
                     Button {
                         variant: ButtonVariant::Primary,
                         size: ButtonSize::Sm,
                         disabled: saving_value,
-                        onclick: move |e: MouseEvent| {
-                            e.stop_propagation();
-                            save(e);
-                        },
+                        onclick: save,
                         if saving_value { "Saving…" } else { "Save" }
                     }
-                }
-            }),
-            div { class: "space-y-4",
-                Field { label: "Name", required: true,
-                    Input {
-                        value: name(),
-                        on_input: move |value: String| name.set(value),
-                    }
-                }
-                ColorField {
-                    value: color,
-                    label: "Colour".to_string(),
-                    name: Some(name()),
-                    icon: Some(icon()),
-                }
-                Field { label: "Icon",
-                    SelectMenu {
-                        value: icon(),
-                        options: icon_options.clone(),
-                        on_change: move |value: String| icon.set(value),
-                        searchable: true,
-                        class: "w-full",
-                    }
-                }
-                if !error().is_empty() {
-                    p { class: "text-sm text-red-500", {error()} }
                 }
             }
         }

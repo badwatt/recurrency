@@ -400,7 +400,7 @@ fn account_ledger(
 
     for txn in transactions
         .iter()
-        .filter(|t| period.includes_recorded(t.date))
+        .filter(|t| t.date.year() == year && t.date.month() == month)
     {
         let entry = plan
             .entry(txn.account_id)
@@ -420,6 +420,7 @@ fn account_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
+        .filter(|charge| charge.kind != MoneyKind::OneOff)
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         let entry = plan
@@ -577,7 +578,7 @@ fn category_ledger(
 
     for transaction in transactions
         .iter()
-        .filter(|transaction| period.includes_recorded(transaction.date))
+        .filter(|transaction| transaction.date.year() == year && transaction.date.month() == month)
     {
         add(
             transaction.category_id,
@@ -589,6 +590,7 @@ fn category_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
+        .filter(|charge| charge.kind != MoneyKind::OneOff)
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         add(
@@ -685,6 +687,8 @@ pub fn upcoming_payments(
         } else {
             MoneyKind::Subscription
         };
+        // A first payment is the first charge even when the schedule day is
+        // earlier in the month; afterwards the recurrence takes over.
         let Some(next) = subscription.next_billing_date else {
             continue;
         };
@@ -692,7 +696,7 @@ pub fn upcoming_payments(
             &month,
             subscription.payment_anchor,
             &subscription.recurrence,
-            next,
+            Some(next),
             subscription.end_date,
             subscription.amount,
         ) {
@@ -773,9 +777,11 @@ fn upcoming_debt_dates(
             .into_iter()
             .collect();
     }
-    let (Some(next), Some(amount)) = (debt.next_payment_date, debt.monthly_payment) else {
+    let Some(amount) = debt.monthly_payment else {
         return Vec::new();
     };
+    // Before its first charge the debt has no computed next date yet.
+    let next = debt.next_payment_date.or(Some(debt.first_payment));
     let recurrence = crate::models::subscription::Recurrence {
         unit: "month".into(),
         interval: 1,
@@ -789,25 +795,28 @@ fn upcoming_dates(
     month: &std::ops::RangeInclusive<NaiveDate>,
     anchor: NaiveDate,
     recurrence: &crate::models::subscription::Recurrence,
-    next: NaiveDate,
+    next: Option<NaiveDate>,
     end: Option<NaiveDate>,
     amount: Decimal,
 ) -> Vec<(NaiveDate, Decimal)> {
+    let allowed = |date: NaiveDate| month.contains(&date) && end.is_none_or(|end| date <= end);
     let mut charges = occurrences_between(
         anchor,
         recurrence,
-        (*month.start()).max(next),
+        *month.start(),
         *month.end(),
         end,
         amount,
     );
-    // A user-set first payment can fall outside the regular recurrence.
-    if month.contains(&next)
-        && end.is_none_or(|end| next <= end)
-        && charges.first().is_none_or(|(date, _)| *date > next)
-    {
-        charges.insert(0, (next, amount));
+    charges.retain(|(date, _)| *date >= anchor);
+    // The first payment and the computed next charge can be dates the
+    // recurrence alone would skip, so both are added when they fall here.
+    for date in std::iter::once(anchor).chain(next) {
+        if allowed(date) && !charges.iter().any(|(charge, _)| *charge == date) {
+            charges.push((date, amount));
+        }
     }
+    charges.sort_by_key(|(date, _)| *date);
     charges
 }
 
@@ -822,7 +831,7 @@ fn PendingBar(progress: f64, over: bool) -> Element {
         div {
             class: "mt-5 h-2 w-full max-w-[280px] overflow-hidden rounded-full bg-muted",
             role: "meter",
-            "aria-label": "Budget pending",
+            "aria-label": "Budget paid",
             "aria-valuemin": "0",
             "aria-valuemax": "100",
             "aria-valuenow": percent,
@@ -1005,6 +1014,7 @@ pub fn Dashboard() -> Element {
                 div { class: "relative hidden min-[900px]:block",
                     AddPaymentButton { open: add_open }
                     if add_open() {
+                        div { class: "fixed inset-0 z-20", onclick: move |_| add_open.set(false) }
                         div {
                             class: "absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
                             onclick: move |event| event.stop_propagation(),
@@ -1102,7 +1112,7 @@ pub fn Dashboard() -> Element {
                                 format!("{} payments · {} days left", pending_count, days_left)
                             }}
                         }
-                        PendingBar { progress: ratio / 100.0, over: over_budget }
+                        PendingBar { progress: 1.0 - ratio / 100.0, over: over_budget }
                         p { class: "text-[11px] text-muted-foreground mt-2",
                             {if budget_total <= Decimal::ZERO {
                                 "No budget this month.".to_string()
@@ -1112,7 +1122,7 @@ pub fn Dashboard() -> Element {
                                     format_currency(pending_total - budget_total, &currency)
                                 )
                             } else {
-                                format!("{:.0}% of the budget pending", ratio)
+                                format!("{:.0}% paid · {} left", 100.0 - ratio, format_currency(pending_total, &currency))
                             }}
                         }
                     }
@@ -1893,17 +1903,19 @@ mod tests {
         ];
 
         let payments = upcoming_payments(&subs, &txns, &[], today);
-        assert_eq!(payments.len(), 4);
+        // The whole month, with the earlier charges marked as paid.
+        assert_eq!(payments.len(), 5);
         assert_eq!(payments[0].date, date(2026, 11, 20));
+        assert_eq!(payments[0].kind, MoneyKind::OneOff);
         assert!(is_paid(&payments[0], today));
-        assert_eq!(payments[1].date, today);
-        assert!(!is_paid(&payments[1], today));
-        assert_eq!(payments[1].kind, MoneyKind::OneOff);
-        assert_eq!(payments[2].date, date(2026, 11, 23));
-        assert_eq!(payments[2].kind, MoneyKind::OneOff);
-        assert_eq!(payments[3].date, date(2026, 11, 25));
-        assert_eq!(payments[3].kind, MoneyKind::Subscription);
-        assert_eq!(payments[3].amount, dec!(10));
+        assert_eq!(payments[1].date, date(2026, 11, 20));
+        assert_eq!(payments[1].kind, MoneyKind::Subscription);
+        assert_eq!(payments[2].date, today);
+        assert!(!is_paid(&payments[2], today));
+        assert_eq!(payments[3].date, date(2026, 11, 23));
+        assert_eq!(payments[4].date, date(2026, 11, 25));
+        assert_eq!(payments[4].kind, MoneyKind::Subscription);
+        assert_eq!(payments[4].amount, dec!(10));
     }
 
     #[test]
@@ -1937,13 +1949,80 @@ mod tests {
         let categories = category_ledger(&[], &subscriptions, &transactions, period, &rates);
         let category_pending: Decimal = categories.iter().map(|category| category.pending).sum();
 
+        // Today's recorded expense is already paid; only the charge due today
+        // from the schedule is still pending.
         assert_eq!(
             (
                 total_pending(&accounts),
                 category_pending,
                 accounts[0].pending_count
             ),
-            (dec!(13), dec!(13), 2)
+            (dec!(10), dec!(10), 1)
+        );
+        // The month's charges stay in the budget even when paused; pausing only
+        // removes them from what is still pending.
+        assert_eq!(accounts[0].budget, dec!(120));
+    }
+
+    #[test]
+    fn a_first_payment_after_the_schedule_day_still_shows_up() {
+        let today = date(2026, 12, 4);
+        let main = account("Main");
+        let mut membership = subscription(
+            main.id,
+            dec!(30),
+            "monthly",
+            date(2026, 12, 5),
+            Some(date(2026, 12, 5)),
+            true,
+        );
+        membership.recurrence.days = vec![1];
+
+        let payments = upcoming_payments(&[membership], &[], &[], today);
+
+        assert_eq!(
+            payments
+                .iter()
+                .filter(|payment| !is_paid(payment, today))
+                .map(|payment| payment.date)
+                .collect::<Vec<_>>(),
+            [date(2026, 12, 5)]
+        );
+    }
+
+    #[test]
+    fn an_automatic_debt_without_a_next_date_uses_its_first_payment() {
+        let today = date(2026, 12, 4);
+        let debt = Debt {
+            id: Uuid::new_v4(),
+            user_id: Uuid::nil(),
+            account_id: Uuid::nil(),
+            category_id: Uuid::nil(),
+            name: "Loan".into(),
+            currency: "EUR".into(),
+            total_amount: dec!(1200),
+            remaining_amount: dec!(1200),
+            paid_amount: Decimal::ZERO,
+            debt_type: "automatic".into(),
+            monthly_payment: Some(dec!(100)),
+            payment_days: vec![1],
+            first_payment: date(2026, 12, 5),
+            next_payment_date: None,
+            subscription_id: None,
+            is_active: true,
+            notes: None,
+            logo_url: None,
+            created_at: chrono::DateTime::UNIX_EPOCH,
+            updated_at: chrono::DateTime::UNIX_EPOCH,
+        };
+
+        let payments = upcoming_payments(&[], &[], &[debt], today);
+
+        assert_eq!(
+            payments
+                .first()
+                .map(|payment| (payment.date, payment.amount)),
+            Some((date(2026, 12, 5), dec!(100)))
         );
     }
 

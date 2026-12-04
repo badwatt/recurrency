@@ -95,6 +95,8 @@ pub struct EditTarget {
     pub amount: String,
     pub currency: String,
     pub date: NaiveDate,
+    /// Whether the record already carries that date; a new one may start empty.
+    pub has_date: bool,
     pub end_date: Option<NaiveDate>,
     pub account_id: Uuid,
     pub category_id: Uuid,
@@ -127,28 +129,36 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
-    // Opening on a record fills the form once.
-    use_effect(move || {
-        let Some(record) = target() else {
+    // Load the lists the pickers read, once.
+    use_hook(move || {
+        spawn(async move {
+            if CATEGORIES().categories.is_empty()
+                && let Ok(data) = Storage::list_categories().await
+            {
+                CATEGORIES.write().set_data(data);
+            }
+            if ACCOUNTS().accounts.is_empty()
+                && let Ok(data) = Storage::list_accounts().await
+            {
+                ACCOUNTS.write().set_data(data);
+            }
+        });
+    });
+
+    // Filling the form depends only on the target: a newly created account or
+    // category must stay selected instead of being reset by a list refresh.
+    let opening = target();
+    use_effect(use_reactive!(|(opening,)| {
+        let Some(record) = opening else {
             return;
         };
-        if CATEGORIES().categories.is_empty() {
-            spawn(async move {
-                if let Ok(data) = Storage::list_categories().await {
-                    CATEGORIES.write().set_data(data);
-                }
-            });
-        }
-        if ACCOUNTS().accounts.is_empty() {
-            spawn(async move {
-                if let Ok(data) = Storage::list_accounts().await {
-                    ACCOUNTS.write().set_data(data);
-                }
-            });
-        }
         name.set(record.name.clone());
         amount.set(record.amount.clone());
-        date.set(record.date.to_string());
+        date.set(if record.has_date {
+            record.date.to_string()
+        } else {
+            String::new()
+        });
         end_date.set(
             record
                 .end_date
@@ -177,7 +187,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         debt_type.set(record.debt_type.clone());
         recurrence.set(record.recurrence.clone());
         error.set(String::new());
-    });
+    }));
 
     let Some(record) = target() else {
         return rsx! {};
@@ -201,8 +211,13 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             error.set("Write an amount".to_string());
             return;
         };
-        let Ok(day) = date().parse::<NaiveDate>() else {
+        let written = date().parse::<NaiveDate>().ok();
+        if kind == EditKind::OneOff && written.is_none() {
             error.set("Write a date".to_string());
+            return;
+        }
+        // Without a first payment, the first charge is the next scheduled day.
+        let Some(day) = written.or_else(|| Some(inferred_first_payment(&recurrence()))) else {
             return;
         };
         let account_id = Uuid::parse_str(&account()).ok();
@@ -572,4 +587,28 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             }
         }
     }
+}
+
+/// The next date the agreed schedule charges, used when no first payment is set.
+fn inferred_first_payment(recurrence: &crate::models::subscription::Recurrence) -> NaiveDate {
+    use chrono::Datelike;
+    let today = chrono::Local::now().date_naive();
+    let mut days = recurrence.days.clone();
+    days.sort_unstable();
+    days.dedup();
+    for day in days.iter().copied() {
+        if let Some(date) = today.with_day(u32::from(day))
+            && date >= today
+        {
+            return date;
+        }
+    }
+    let (year, month) = if today.month() == 12 {
+        (today.year() + 1, 1)
+    } else {
+        (today.year(), today.month() + 1)
+    };
+    let day = days.first().copied().unwrap_or(1).max(1);
+    let last = crate::utils::recurrence::days_in_month(year, month);
+    NaiveDate::from_ymd_opt(year, month, u32::from(day).min(last)).unwrap_or(today)
 }

@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    Banknote, Copy, CreditCard, FileText, History, Pause, Pencil, Play, Trash,
+    Copy, CreditCard, FileText, HandCoins, History, Pause, Pencil, Play, Trash,
 };
 use rust_decimal::Decimal;
 
@@ -276,7 +276,7 @@ fn DebtActions(
                 radius: ButtonRadius::Lg,
                 class: "hover:bg-muted".to_string(),
                 onclick: move |_| on_pay.call(()),
-                Banknote { size: 15 }
+                HandCoins { size: 15 }
             }
         }
     }

@@ -14,6 +14,7 @@ pub use atoms::field;
 pub use atoms::input;
 pub use atoms::logo_image;
 pub use atoms::logo_image::logo_image_with_fallback;
+pub use atoms::scroll_fade::ScrollFade;
 pub use atoms::segmented;
 pub use atoms::selection;
 pub use atoms::skeleton;
