@@ -848,6 +848,11 @@ pub fn MoneyPage() -> Element {
     let needle_dialog = needle.clone();
     let needle_sheet_account = needle.clone();
     let needle_sheet_category = needle.clone();
+    let payments_pill_class = if matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment) {
+        "max-w-[220px] overflow-hidden opacity-100 transition-all duration-200 ease-out"
+    } else {
+        "max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-in"
+    };
     let desktop_list = if as_list() {
         "min-[900px]:!grid-cols-1 min-[900px]:gap-2"
     } else {
@@ -921,11 +926,7 @@ pub fn MoneyPage() -> Element {
                         // A second pill slides out of Debts, the way a nested
                         // menu unfolds: only while a debt view is open.
                         div {
-                            class: if matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment) {
-                                "max-w-[220px] overflow-hidden opacity-100 transition-all duration-200 ease-out"
-                            } else {
-                                "max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-in"
-                            },
+                            class: payments_pill_class,
                             button {
                                 r#type: "button",
                                 aria_label: format!("Payments {debt_payment_count}"),
