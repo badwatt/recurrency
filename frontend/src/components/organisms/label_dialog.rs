@@ -62,6 +62,7 @@ pub fn LabelDialog(
     let mut name = use_signal(String::new);
     let mut color = use_signal(String::new);
     let mut icon = use_signal(String::new);
+    let mut icon_search = use_signal(String::new);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
@@ -192,8 +193,13 @@ pub fn LabelDialog(
                         icon: Some(icon()),
                     }
                     Field { label: "Icon",
-                        div { class: "grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
-                            for option in ICON_NAMES {
+                        Input {
+                            value: icon_search(),
+                            placeholder: "Search icons".to_string(),
+                            on_input: move |value: String| icon_search.set(value),
+                        }
+                        div { class: "mt-2 grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
+                            for option in icon_matches(&icon_search()) {
                                 button {
                                     key: "{option}",
                                     r#type: "button",
@@ -233,4 +239,14 @@ pub fn LabelDialog(
             }
         }
     }
+}
+
+/// Icons whose name contains the search text, case-insensitively.
+fn icon_matches(search: &str) -> Vec<&'static str> {
+    let needle = search.trim().to_lowercase();
+    ICON_NAMES
+        .iter()
+        .copied()
+        .filter(|name| needle.is_empty() || name.to_lowercase().contains(&needle))
+        .collect()
 }

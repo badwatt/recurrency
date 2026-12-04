@@ -420,7 +420,7 @@ fn account_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
-        .filter(|charge| charge.kind != MoneyKind::OneOff)
+        .filter(|charge| !matches!(charge.kind, MoneyKind::OneOff | MoneyKind::Debt))
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         let entry = plan
@@ -590,7 +590,7 @@ fn category_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
-        .filter(|charge| charge.kind != MoneyKind::OneOff)
+        .filter(|charge| !matches!(charge.kind, MoneyKind::OneOff | MoneyKind::Debt))
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         add(
@@ -812,7 +812,7 @@ fn upcoming_dates(
     // The first payment and the computed next charge can be dates the
     // recurrence alone would skip, so both are added when they fall here.
     for date in std::iter::once(anchor).chain(next) {
-        if allowed(date) && !charges.iter().any(|(charge, _)| *charge == date) {
+        if date >= anchor && allowed(date) && !charges.iter().any(|(charge, _)| *charge == date) {
             charges.push((date, amount));
         }
     }
@@ -2024,6 +2024,72 @@ mod tests {
                 .map(|payment| (payment.date, payment.amount)),
             Some((date(2026, 12, 5), dec!(100)))
         );
+    }
+
+    #[test]
+    fn a_charge_before_the_first_payment_is_not_shown() {
+        let today = date(2026, 12, 5);
+        // Schedule says day 1, but the first charge is the 15th.
+        let mut membership = subscription(
+            Uuid::nil(),
+            dec!(30),
+            "monthly",
+            date(2026, 12, 15),
+            Some(date(2026, 12, 1)),
+            true,
+        );
+        membership.recurrence.days = vec![1];
+
+        let payments = upcoming_payments(&[membership], &[], &[], today);
+
+        assert_eq!(
+            payments
+                .iter()
+                .map(|payment| payment.date)
+                .collect::<Vec<_>>(),
+            [date(2026, 12, 15)]
+        );
+    }
+
+    #[test]
+    fn debt_plans_do_not_inflate_the_transfer_total_but_their_payments_do() {
+        let today = date(2026, 12, 5);
+        let account = account("Main");
+        let debt = Debt {
+            id: Uuid::new_v4(),
+            user_id: Uuid::nil(),
+            account_id: account.id,
+            category_id: Uuid::nil(),
+            name: "Loan".into(),
+            currency: "EUR".into(),
+            total_amount: dec!(1000),
+            remaining_amount: dec!(1000),
+            paid_amount: Decimal::ZERO,
+            debt_type: "manual".into(),
+            monthly_payment: None,
+            payment_days: Vec::new(),
+            first_payment: today,
+            next_payment_date: None,
+            subscription_id: None,
+            is_active: true,
+            notes: None,
+            logo_url: None,
+            created_at: chrono::DateTime::UNIX_EPOCH,
+            updated_at: chrono::DateTime::UNIX_EPOCH,
+        };
+        let paid = transaction(account.id, dec!(1000), today);
+        let upcoming = upcoming_payments(&[], std::slice::from_ref(&paid), &[debt], today);
+        let period = LedgerMonth {
+            year: 2026,
+            month: 12,
+            pending_from: Some(today),
+            upcoming: Some(&upcoming),
+        };
+        let plan = account_ledger(&[account], &[], &[paid], period, &RatesState::default());
+
+        // The debt is a plan, not money to transfer; the payment is the expense.
+        assert_eq!(plan[0].budget, dec!(1000));
+        assert_eq!(plan[0].pending, Decimal::ZERO);
     }
 
     #[test]

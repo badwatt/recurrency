@@ -101,7 +101,7 @@ impl MoneyItem {
 
     fn surface_class(&self, today: NaiveDate) -> &'static str {
         if self.active && self.paid_before(today) {
-            "bg-card/40"
+            "bg-card/40 opacity-70"
         } else {
             "bg-card/80"
         }
@@ -1567,7 +1567,12 @@ mod tests {
 
         assert_eq!(
             surfaces,
-            ["bg-card/40", "bg-card/80", "bg-card/80", "bg-card/80"]
+            [
+                "bg-card/40 opacity-70",
+                "bg-card/80",
+                "bg-card/80",
+                "bg-card/80"
+            ]
         );
     }
 

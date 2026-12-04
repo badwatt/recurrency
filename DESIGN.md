@@ -652,9 +652,9 @@ new instruction here.
   A server that does not confirm the update gets an error toast instead.
   Resuming a one-off does not move it to the current month or remove it from
   paid history. In both Money views, a one-off
-  from an earlier day that still counts for this month uses the card fill at
-  40% opacity instead of 80%, with no change to text opacity or its Active
-  badge. Grid cards keep their normal opaque hover fill. Previously all active
+  from an earlier day that still counts for this month is drawn at 70% opacity
+  over a 40% card fill instead of 80%, keeping its Active badge. Grid cards keep
+  their normal opaque hover fill. Previously all active
   payments shared the same fill. Subscriptions and budgets are inactive if
   paused or past their end date; paid-off debts are inactive too.
   The previous Money view marked one-off payments Active regardless of date.
@@ -713,7 +713,7 @@ new instruction here.
 - **Creating an account or category from a picker**: typing a name that matches
   nothing offers `Create "…"`, and Enter on the search field opens a small
   floating card (no backdrop) with the name pre-filled, a colour field and a
-  grid of real icons to pick from. Saving selects the new record in the form
+  searchable grid of 900+ real icons (name filter, 8 columns, 32 px). Saving selects the new record in the form
   that opened it. The card cannot close the editor behind it; the form fields
   are also filled only when the editor's target changes, so refreshing the
   account list cannot undo that selection.
@@ -721,7 +721,8 @@ new instruction here.
   record leaves it empty and shows *Add first payment*; saving without one
   infers the next agreed day (the schedule's next day-of-month, or the first day
   of next month). A first payment dated later than this month's schedule day
-  still appears in Upcoming Payments.
+  still appears in Upcoming Payments, and nothing before it is listed: with the
+  first payment on the 15th and a day-1 schedule, this month shows only the 15th.
 - **A manual debt payment is also an expense**: recording it creates a one-off
   payment for the same amount and date, keeps the two linked (deleting either
   removes the other), and that row shows the *Debt payment* badge and opens the
@@ -773,9 +774,10 @@ new instruction here.
   only some types had badges, inline below the name.
 - **Pending totals** in the hero, accounts and categories use the month's
   scheduled charges due today or later. Recorded one-off payments are expenses
-  of their month whether or not the day has passed, so a debt payment recorded
-  today lowers *Pending* and raises *paid*, while the month total keeps both the
-  payment and the debt's remaining balance. Paused rows stay out of pending.
+  of their month whether or not the day has passed. A debt's *plan* is not part
+  of what has to be transferred: only its actual payments are, so paying €100 of
+  a debt raises *To transfer* by €100 through the linked expense without adding
+  the debt again, and *Pending* does not grow. Paused rows stay out of pending.
   The five lists load together instead of progressively reflowing the dashboard;
   upcoming rows use placeholders before the first load.
 - **Rows open the editor in place** — the account row opens the account editor,

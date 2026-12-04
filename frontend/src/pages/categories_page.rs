@@ -480,7 +480,10 @@ mod tests {
 
     #[test]
     fn icon_names_count_matches_display() {
-        assert_eq!(ICON_NAMES.len(), 83);
+        assert!(
+            ICON_NAMES.len() >= 900,
+            "the picker offers the full life-and-money catalogue"
+        );
     }
 
     // ── Request construction tests ──

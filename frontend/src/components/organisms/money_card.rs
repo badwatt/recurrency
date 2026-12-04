@@ -264,7 +264,7 @@ fn DebtActions(
                 label: "Payment history".to_string(),
                 size: ButtonSize::IconSm,
                 radius: ButtonRadius::Lg,
-                class: "text-muted-foreground hover:bg-muted".to_string(),
+                class: "hover:bg-muted".to_string(),
                 onclick: move |_| on_history.call(()),
                 History { size: 15 }
             }
