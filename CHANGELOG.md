@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.12.15
+
+- Android 13+ registers an `OnBackInvokedCallback`, with `onBackPressed` as the
+  fallback, so the page is always asked: overlays close, Settings returns to the
+  previous screen, and leaving asks for a second press within three seconds. If
+  the page cannot answer, the app closes instead of swallowing the press.
+- Keep the Payments pill reachable on phones: selecting Debts narrows the row to
+  the clear X, Debts and Payments, with Payments tucked beneath a complete Debts
+  pill.
 ## 26.12.14
 
 - Fix Android back: opt out of predictive back so the page receives the press,
