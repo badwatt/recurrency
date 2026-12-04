@@ -2,9 +2,11 @@ pub mod accounts;
 pub mod ai;
 pub mod app_mode;
 pub mod auth;
+pub mod back;
 pub mod categories;
 pub mod create_intent;
 pub mod debts;
+pub(crate) mod device_preferences;
 pub mod money_search;
 pub mod notifications;
 #[cfg(not(target_arch = "wasm32"))]

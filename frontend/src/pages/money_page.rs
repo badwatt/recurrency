@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ArrowDownUp, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SquareCheck, SquareCheckBig, Tag,
-    Trash, Wallet, X,
+    ArrowDownUp, Check, ChevronDown, Eye, EyeOff, LayoutGrid, List, Pencil, Plus, SquareCheck,
+    SquareCheckBig, Tag, Trash, Wallet, X,
 };
 use rust_decimal::Decimal;
 use std::collections::HashSet;
@@ -72,7 +72,13 @@ struct MoneyItem {
     name: String,
     amount: Decimal,
     currency: String,
+    /// The date the card shows: what comes next, or when the item began.
     date: NaiveDate,
+    /// When the next charge is due, which is what the date sort uses. Nothing
+    /// more to charge sorts last.
+    next_date: Option<NaiveDate>,
+    /// When the record last changed, which is what the last-modified sort uses.
+    updated: i64,
     active: bool,
     logo_url: Option<String>,
     account_id: Uuid,
@@ -82,6 +88,16 @@ struct MoneyItem {
 }
 
 impl MoneyItem {
+    fn payment_detail(&self) -> String {
+        if self.kind == MoneyKind::OneOff {
+            return format_display_date(&self.date);
+        }
+        self.next_date.map_or_else(
+            || "No next payment".to_string(),
+            |date| format!("Next: {}", format_display_date(&date)),
+        )
+    }
+
     fn can_toggle(&self) -> bool {
         match self.kind {
             MoneyKind::Subscription | MoneyKind::Budget => true,
@@ -95,9 +111,9 @@ fn items() -> Vec<MoneyItem> {
     let subs = SUBSCRIPTIONS();
     let txns = TRANSACTIONS();
     let debts = DEBTS();
+    let today = chrono::Utc::now().date_naive();
 
-    let mut items: Vec<MoneyItem> = subs
-        .subscriptions
+    subs.subscriptions
         .iter()
         .filter(|sub| {
             !debts
@@ -105,23 +121,28 @@ fn items() -> Vec<MoneyItem> {
                 .iter()
                 .any(|debt| debt.subscription_id == Some(sub.id))
         })
-        .map(|sub| MoneyItem {
-            id: sub.id,
-            kind: if sub.kind == "budget" {
-                MoneyKind::Budget
-            } else {
-                MoneyKind::Subscription
-            },
-            name: sub.name.clone(),
-            amount: sub.amount,
-            currency: sub.currency.clone(),
-            date: sub.next_billing_date.unwrap_or(sub.payment_anchor),
-            active: sub.is_active,
-            logo_url: sub.logo_url.clone(),
-            account_id: sub.account_id,
-            category_id: sub.category_id,
-            notes: sub.notes.clone().unwrap_or_default(),
-            finished: !sub.is_active,
+        .map(|sub| {
+            let active = still_running(sub.is_active, sub.end_date, today);
+            MoneyItem {
+                id: sub.id,
+                kind: if sub.kind == "budget" {
+                    MoneyKind::Budget
+                } else {
+                    MoneyKind::Subscription
+                },
+                name: sub.name.clone(),
+                amount: sub.amount,
+                currency: sub.currency.clone(),
+                date: sub.next_billing_date.unwrap_or(sub.payment_anchor),
+                next_date: sub.next_billing_date,
+                updated: sub.updated_at.timestamp_millis(),
+                active,
+                logo_url: sub.logo_url.clone(),
+                account_id: sub.account_id,
+                category_id: sub.category_id,
+                notes: sub.notes.clone().unwrap_or_default(),
+                finished: !active,
+            }
         })
         .chain(debts.debts.iter().map(|debt| MoneyItem {
             id: debt.id,
@@ -130,6 +151,8 @@ fn items() -> Vec<MoneyItem> {
             amount: debt.remaining_amount,
             currency: debt.currency.clone(),
             date: debt.next_payment_date.unwrap_or(debt.first_payment),
+            next_date: debt.next_payment_date,
+            updated: debt.updated_at.timestamp_millis(),
             active: debt.is_active,
             logo_url: debt.logo_url.clone(),
             account_id: debt.account_id,
@@ -137,25 +160,38 @@ fn items() -> Vec<MoneyItem> {
             notes: debt.notes.clone().unwrap_or_default(),
             finished: debt.remaining_amount <= Decimal::ZERO,
         }))
-        .chain(txns.transactions.iter().map(|txn| MoneyItem {
-            id: txn.id,
-            kind: MoneyKind::OneOff,
-            name: txn.name.clone(),
-            amount: txn.amount,
-            currency: txn.currency.clone(),
-            date: txn.date,
-            active: true,
-            logo_url: txn.logo_url.clone(),
-            account_id: txn.account_id,
-            category_id: txn.category_id,
-            notes: txn.notes.clone().unwrap_or_default(),
-            finished: false,
+        .chain(txns.transactions.iter().map(|txn| {
+            let active = in_current_month(txn.date, today);
+            MoneyItem {
+                id: txn.id,
+                kind: MoneyKind::OneOff,
+                name: txn.name.clone(),
+                amount: txn.amount,
+                currency: txn.currency.clone(),
+                date: txn.date,
+                next_date: Some(txn.date),
+                updated: txn.updated_at.timestamp_millis(),
+                active,
+                logo_url: txn.logo_url.clone(),
+                account_id: txn.account_id,
+                category_id: txn.category_id,
+                notes: txn.notes.clone().unwrap_or_default(),
+                finished: !active,
+            }
         }))
-        .collect();
+        .collect()
+}
 
-    // Soonest first, and what is still owed before what is already paid.
-    items.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.date.cmp(&b.date)));
-    items
+/// A subscription still counts while it is active and has not reached its end.
+fn still_running(active: bool, end_date: Option<NaiveDate>, today: NaiveDate) -> bool {
+    active && end_date.is_none_or(|end| end >= today)
+}
+
+/// A one-off payment belongs to the month it is paid in. Once that month is
+/// over it is history, and it reads as inactive without anyone pausing it.
+fn in_current_month(date: NaiveDate, today: NaiveDate) -> bool {
+    use chrono::Datelike;
+    date.year() == today.year() && date.month() == today.month()
 }
 
 /// Which picker the bulk bar has open.
@@ -165,24 +201,69 @@ enum BulkField {
     Category,
 }
 
-/// How the list is ordered.
+/// How the list is ordered, the way the shell orders it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum MoneySort {
     #[default]
-    Upcoming,
-    Amount,
+    Date,
     Name,
+    Amount,
+    Updated,
 }
 
+/// The keys the shell keeps the sort under, so both apps read one device alike.
+const SORT_FIELD_KEY: &str = "recurrency.money-sort-field";
+const SORT_DESCENDING_KEY: &str = "recurrency.money-sort-desc";
+
 impl MoneySort {
-    const ALL: [Self; 3] = [Self::Upcoming, Self::Amount, Self::Name];
+    const ALL: [Self; 4] = [Self::Date, Self::Name, Self::Amount, Self::Updated];
 
     fn label(self) -> &'static str {
         match self {
-            Self::Upcoming => "Upcoming",
-            Self::Amount => "Amount",
+            Self::Date => "Date",
             Self::Name => "Name",
+            Self::Amount => "Amount",
+            Self::Updated => "Last modified",
         }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Date => "date",
+            Self::Name => "name",
+            Self::Amount => "amount",
+            Self::Updated => "updated",
+        }
+    }
+
+    /// What the device remembers; anything it does not know is the default.
+    fn from_stored(field: Option<&str>, direction: Option<&str>) -> (Self, bool) {
+        let sort = field
+            .and_then(|field| Self::ALL.iter().copied().find(|sort| sort.key() == field))
+            .unwrap_or_default();
+        (sort, direction == Some("desc"))
+    }
+
+    fn save(self, descending: bool) {
+        crate::state::device_preferences::save_device(SORT_FIELD_KEY, self.key());
+        crate::state::device_preferences::save_device(
+            SORT_DESCENDING_KEY,
+            if descending { "desc" } else { "asc" },
+        );
+    }
+}
+
+/// By the chosen field, with what has no next date last.
+fn compare(a: &MoneyItem, b: &MoneyItem, sort: MoneySort) -> std::cmp::Ordering {
+    match sort {
+        MoneySort::Date => a
+            .next_date
+            .is_none()
+            .cmp(&b.next_date.is_none())
+            .then(a.next_date.cmp(&b.next_date)),
+        MoneySort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        MoneySort::Amount => a.amount.cmp(&b.amount),
+        MoneySort::Updated => a.updated.cmp(&b.updated),
     }
 }
 
@@ -474,8 +555,16 @@ pub fn MoneyPage() -> Element {
     let mut delete_one = use_signal(|| None::<(Uuid, MoneyKind)>);
     let mut busy = use_signal(|| false);
     let mut add_open = use_signal(|| false);
-    let mut sort = use_signal(MoneySort::default);
+    let (stored_sort, stored_descending) = use_hook(|| {
+        MoneySort::from_stored(
+            crate::state::device_preferences::device(SORT_FIELD_KEY).as_deref(),
+            crate::state::device_preferences::device(SORT_DESCENDING_KEY).as_deref(),
+        )
+    });
+    let mut sort = use_signal(move || stored_sort);
+    let mut sort_descending = use_signal(move || stored_descending);
     let mut sort_open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("sort", sort_open(), move || sort_open.set(false));
     let mut as_list = use_signal(|| false);
     let mut pay_for = use_signal(|| None::<Uuid>);
     let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
@@ -555,12 +644,9 @@ pub fn MoneyPage() -> Element {
         .filter(|item| item.active != inactive_only())
         .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
         .collect();
-    match sort() {
-        MoneySort::Upcoming => {}
-        MoneySort::Amount => visible.sort_by_key(|item| std::cmp::Reverse(item.amount)),
-        MoneySort::Name => {
-            visible.sort_by_key(|item| item.name.to_lowercase());
-        }
+    visible.sort_by(|a, b| compare(a, b, sort()));
+    if sort_descending() {
+        visible.reverse();
     }
 
     // One copy of the needle per handler that needs it.
@@ -584,6 +670,7 @@ pub fn MoneyPage() -> Element {
     let needle_dialog = needle.clone();
     let needle_sheet_account = needle.clone();
     let needle_sheet_category = needle.clone();
+    let grid_visibility = if as_list() { "min-[900px]:hidden" } else { "" };
 
     rsx! {
         PageLayout {
@@ -594,6 +681,7 @@ pub fn MoneyPage() -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         size: ButtonSize::Sm,
+                        class: "hidden min-[900px]:inline-flex".to_string(),
                         aria_label: Some("Add".to_string()),
                         onclick: move |_| add_open.toggle(),
                         Plus { size: 14 }
@@ -666,7 +754,13 @@ pub fn MoneyPage() -> Element {
                     },
                     if selecting() { SquareCheckBig { size: 16 } } else { SquareCheck { size: 16 } }
                 }
-                div { class: "relative",
+                div {
+                    class: "relative",
+                    onkeydown: move |event| {
+                        if event.key() == Key::Escape {
+                            sort_open.set(false);
+                        }
+                    },
                     IconButton {
                         label: "Sort".to_string(),
                         variant: ButtonVariant::Outline,
@@ -675,30 +769,64 @@ pub fn MoneyPage() -> Element {
                         ArrowDownUp { size: 16 }
                     }
                     if sort_open() {
+                        div { class: "fixed inset-0 z-40 bg-background/60 min-[900px]:bg-transparent",
+                            onclick: move |_| sort_open.set(false),
+                        }
                         div {
-                            class: "absolute right-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
-                            onclick: move |event| event.stop_propagation(),
+                            role: "dialog",
+                            aria_label: "Sort by",
+                            class: "fixed inset-x-0 bottom-0 z-50 flex max-h-dvh flex-col gap-1.5 overflow-y-auto rounded-t-2xl border border-border bg-card px-4 pt-4 pb-[calc(24px+env(safe-area-inset-bottom))] shadow-xl min-[900px]:absolute min-[900px]:inset-x-auto min-[900px]:bottom-auto min-[900px]:right-0 min-[900px]:top-[calc(100%+4px)] min-[900px]:w-[210px] min-[900px]:gap-0.5 min-[900px]:rounded-lg min-[900px]:p-2",
+                            div { class: "flex items-center justify-between pb-1.5 min-[900px]:pb-0",
+                                h2 { class: "text-lg font-bold min-[900px]:text-xs min-[900px]:font-medium min-[900px]:text-muted-foreground", "Sort by" }
+                                button {
+                                    r#type: "button",
+                                    aria_label: "Close sort".to_string(),
+                                    class: "inline-flex h-9 w-9 items-center justify-center rounded-lg bg-muted/40 text-muted-foreground min-[900px]:hidden",
+                                    onclick: move |_| sort_open.set(false),
+                                    X { size: 16 }
+                                }
+                            }
                             for option in MoneySort::ALL {
                                 button {
-                                    key: "{option.label()}",
+                                    key: "{option.key()}",
                                     r#type: "button",
-                                    class: if sort() == option {
-                                        "block w-full bg-primary/10 px-3 py-2 text-left text-sm font-medium"
-                                    } else {
-                                        "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
-                                    },
                                     aria_label: option.label().to_string(),
+                                    aria_pressed: sort() == option,
+                                    class: if sort() == option {
+                                        "flex h-12 shrink-0 items-center justify-between rounded-[10px] bg-primary/10 px-3.5 text-[15px] font-medium text-primary min-[900px]:h-[34px] min-[900px]:rounded-md min-[900px]:px-2.5 min-[900px]:text-[13px]"
+                                    } else {
+                                        "flex h-12 shrink-0 items-center justify-between rounded-[10px] bg-muted/25 px-3.5 text-[15px] font-medium text-foreground hover:bg-muted min-[900px]:h-[34px] min-[900px]:rounded-md min-[900px]:bg-transparent min-[900px]:px-2.5 min-[900px]:text-[13px]"
+                                    },
                                     onclick: move |_| {
                                         sort.set(option);
-                                        sort_open.set(false);
+                                        option.save(sort_descending());
                                     },
                                     {option.label()}
+                                    if sort() == option { Check { size: 16 } }
                                 }
+                            }
+                            button {
+                                r#type: "button",
+                                aria_label: "Direction".to_string(),
+                                class: "flex h-12 shrink-0 items-center justify-between rounded-[10px] border border-border px-3.5 text-[15px] font-medium min-[900px]:h-8 min-[900px]:rounded-lg min-[900px]:px-3 min-[900px]:text-sm",
+                                onclick: move |_| {
+                                    sort_descending.toggle();
+                                    sort().save(sort_descending());
+                                },
+                                if sort_descending() { "Descending" } else { "Ascending" }
+                                ChevronDown { size: 16, class: if sort_descending() { "" } else { "rotate-180" } }
+                            }
+                            button {
+                                r#type: "button",
+                                class: "mt-1 flex h-12 shrink-0 items-center justify-center rounded-[10px] border border-border text-[15px] font-medium min-[900px]:hidden",
+                                onclick: move |_| sort_open.set(false),
+                                "Close"
                             }
                         }
                     }
                 }
-                div { class: "flex items-center rounded-full border border-border/60 p-0.5",
+                // A phone only has the grid, so it never offers the list.
+                div { class: "hidden items-center rounded-full border border-border/60 p-0.5 min-[900px]:flex",
                     button {
                         r#type: "button",
                         aria_label: "Grid view".to_string(),
@@ -834,7 +962,7 @@ pub fn MoneyPage() -> Element {
                 }
             } else {
                 if as_list() {
-                    div { class: "flex flex-col gap-2",
+                    div { class: "hidden flex-col gap-2 min-[900px]:flex",
                         for item in visible.clone() {
                             div {
                                 key: "{item.id}",
@@ -882,7 +1010,7 @@ pub fn MoneyPage() -> Element {
                                         }
                                     }
                                     div { class: "mt-0.5 flex items-center gap-2 text-xs text-muted-foreground",
-                                        span { "Next: {format_display_date(&item.date)}" }
+                                        span { {item.payment_detail()} }
                                         span { class: "truncate",
                                             {ACCOUNTS()
                                                 .get_by_id(&item.account_id)
@@ -934,8 +1062,10 @@ pub fn MoneyPage() -> Element {
                             }
                         }
                     }
-                } else {
-                div { class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+                }
+                // The grid is what a phone shows, whatever a wider screen chose.
+                div {
+                    class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {grid_visibility}",
                     for item in visible {
                         {
                             let accounts = ACCOUNTS();
@@ -972,10 +1102,10 @@ pub fn MoneyPage() -> Element {
                                     name: name.clone(),
                                     logo_url: item.logo_url.clone(),
                                     kind_label: Some(kind.label().trim_end_matches('s').to_string()),
-                                    status_label: if item.kind == MoneyKind::Debt && item.finished { "Finalized".to_string() } else if item.active { "Active".to_string() } else { "Inactive".to_string() },
+                                    status_label: if item.active { "Active".to_string() } else { "Inactive".to_string() },
                                     is_active: item.active,
                                     finalized: item.finished,
-                                    next_text: format!("Next: {}", format_display_date(&item.date)),
+                                    next_text: item.payment_detail(),
                                     amount: item.amount,
                                     currency: item.currency.clone(),
                                     account_color: account_color,
@@ -1050,7 +1180,6 @@ pub fn MoneyPage() -> Element {
                             }
                         }
                     }
-                }
                 }
             }
 

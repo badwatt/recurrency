@@ -9,12 +9,17 @@ use uuid::Uuid;
 /// `confirm_id` is `Some`.
 #[component]
 pub fn DeleteSubscriptionDialog(
-    confirm_id: Signal<Option<Uuid>>,
+    mut confirm_id: Signal<Option<Uuid>>,
     calendar_items: Signal<Vec<CalendarItem>>,
     current_year: Signal<i32>,
     current_month: Signal<u32>,
 ) -> Element {
     let mut deleting = use_signal(|| false);
+    crate::state::back::use_closes_on_back(
+        "delete confirmation",
+        confirm_id().is_some(),
+        move || confirm_id.set(None),
+    );
     let handle_delete_confirm = move |_| {
         if deleting() {
             return;

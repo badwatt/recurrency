@@ -610,14 +610,20 @@ new instruction here.
 ### 15.2 Money
 
 - **One screen for every cost**: Subscription, Budget, One-off payment and Debt
-  share one list and one grid, one filter row and one sort.
+  share one filter row and one sort. Below 900 px, Money only shows the grid:
+  the view switch and page-level `Add` button are hidden, and the FAB is the
+  way to create an item. Wider screens keep the list and the page-level button.
 - **Filters are chips** under the header (`All · n`, `Subscriptions · n`, …) and
   they share one control row with what acts on the list: the selection toggle,
-  the sort and the view switch sit at the right of the same line, on the same
+  the sort and (at 900 px and wider) the view switch sit at the right of the same line, on the same
   gutters as the chips. A phone wraps the controls onto their own line, still
   flush right, and the chips wrap so no type hides behind a drag.
 - **Inactive items are hidden until asked for**: an eye at the start of the
   controls shows them, and the page always opens on what is still running.
+  A one-off payment counts as Active in its recorded calendar month only and
+  moves to Inactive automatically outside it. Subscriptions and budgets are
+  inactive if paused or past their end date; paid-off debts are inactive too.
+  The previous Money view marked one-off payments Active regardless of date.
 - **Grid breakpoints follow Tailwind**: one column, then 2 at 640 px, 3 at
   1024 px and 4 at 1280 px, measured from the page width.
 - **Cards look like the Dioxus frontend**: a 48 px logo tile on the left with the
@@ -632,7 +638,13 @@ new instruction here.
 - **A logo is drawn without a tile** behind it: the image itself, at 85 % of the
   box, on a neutral tile only as a fallback.
 - **Money's search and filters are the page's, the sort is per device** and
-  defaults to date, ascending.
+  defaults to Date, Ascending. `Sort by` offers Date, Name, Amount and Last
+  modified, plus a separate Ascending/Descending switch. In ascending date
+  order, items with no next payment come last; descending reverses the order.
+  The compact bottom sheet uses 16 px gutters, a 16 px top radius, a dimmed
+  backdrop, 48 px rows, and 24 px plus the safe area at the bottom. The wide
+  layout anchors a 210 px popover to the sort trigger with 34 px field rows.
+  This replaces the old three-option `Upcoming` dropdown.
 - **Debt-linked subscriptions stay out of Money**: the debt represents them.
 - **Selection is whole-card**, never per-row checkboxes, and the cards that are
   not selected dim to 0.55.
@@ -683,8 +695,10 @@ new instruction here.
   and one job keeps one control.
 - **The desktop month selector is 232 px wide**, so the arrows do not shift when
   the month's name changes.
-- **On a phone the pill takes the full width**, exactly as Reports draws it, and
-  Today sits centred underneath.
+- **On a phone the month navigation takes the full width** inside the page
+  gutters, in both Calendar and Reports. The arrows stay on either side while
+  the middle month button grows to fill all remaining space. This replaces
+  the fixed-width month button and right-aligned mobile Calendar row.
 - **The month picker opens centred on a phone** and hangs from the pill's left
   edge on a wide screen, always clamped inside the surface: 268 × 300 px.
 - **A day cell clips the name with an ellipsis** and keeps its amount from
@@ -692,8 +706,8 @@ new instruction here.
 
 ### 15.5 Reports and exports
 
-- **The header is Today · month group · Export** on one line; on a phone Today
-  and Export sit on the right above the month.
+- **The header keeps the month group and Export on one line** on wide screens.
+  On a phone Export sits on a separate row so the month group can take the full width.
 - **Export offers PDF and CSV**, right-aligned and never clipped to "Exp".
 - **The PDF is one designed page**: a header band, the total, three figure
   cards, the category bars and the trend columns in a bold sans face, named

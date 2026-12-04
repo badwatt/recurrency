@@ -40,6 +40,7 @@ pub fn MoneyTitle(
     on_change: EventHandler<MoneyTitleKind>,
 ) -> Element {
     let mut open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("title menu", open(), move || open.set(false));
 
     rsx! {
         div { class: "relative flex items-center gap-2",

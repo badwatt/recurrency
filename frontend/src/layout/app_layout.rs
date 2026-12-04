@@ -29,6 +29,7 @@ pub fn AppLoader() -> Element {
     }
 }
 use crate::state::auth::AUTH;
+use crate::state::back;
 use crate::state::create_intent::{CREATE_INTENT, CreateIntent};
 use crate::state::money_search::{MONEY_SEARCH, SEARCH_OPEN};
 use dioxus::prelude::*;
@@ -262,25 +263,39 @@ pub fn AppLayout() -> Element {
 
     let nav = navigator();
     let fab_open = use_signal(|| false);
+
     let mut theme_menu_open = use_signal(|| false);
-    let in_settings = matches!(
-        current_route,
-        crate::Route::Settings {}
-            | crate::Route::SettingsProfile {}
-            | crate::Route::SettingsPreferences {}
-            | crate::Route::SettingsAppearance {}
-            | crate::Route::SettingsAi {}
-            | crate::Route::SettingsMoney {}
-            | crate::Route::SettingsNotifications {}
-            | crate::Route::SettingsData {}
-            | crate::Route::SettingsServer {}
-            | crate::Route::SettingsAboutPage {}
-            | crate::Route::SettingsAdmin {}
-            | crate::Route::SettingsAccounts {}
-            | crate::Route::SettingsCategories {}
-            | crate::Route::Accounts {}
-            | crate::Route::Categories {}
-    );
+    back::use_settings_return(current_route.clone());
+    back::use_closes_on_back("theme menu", theme_menu_open(), move || {
+        theme_menu_open.set(false)
+    });
+    back::use_closes_on_back("search", SEARCH_OPEN(), close_mobile_search);
+
+    // Android's back button arrives here once the page has decided it may be handled.
+    let route_for_now = current_route.clone();
+    let mut route_now = use_signal(move || route_for_now);
+    let route_for_effects = current_route.clone();
+    use_effect(use_reactive!(
+        |(route_for_effects,)| route_now.set(route_for_effects)
+    ));
+    use_future(move || async move {
+        let mut requests = dioxus::document::eval(
+            "window.__recurrencyBackHandler = function () { dioxus.send('back'); };",
+        );
+        while requests.recv::<String>().await.is_ok() {
+            back::handle_back(back::is_settings(&route_now()), nav);
+        }
+    });
+    // What is open, and where the page is, decides whether a press may leave.
+    use_effect(move || {
+        let state = format!(
+            "window.__recurrencyBackState = {{ overlays: {}, settings: {} }};",
+            back::OPEN_OVERLAYS(),
+            back::is_settings(&route_now())
+        );
+        let _ = dioxus::document::eval(&state);
+    });
+    let in_settings = back::is_settings(&current_route);
 
     let on_money = matches!(&current_route, crate::Route::Money {});
     rsx! {
@@ -534,6 +549,7 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
     let nav = navigator();
     let on_money = matches!(use_route::<crate::Route>(), crate::Route::Money {});
     let mut open = open;
+    back::use_closes_on_back("create menu", open(), move || open.set(false));
     let choose = Callback::new(move |intent: CreateIntent| {
         open.set(false);
         *CREATE_INTENT.write() = Some(intent);

@@ -243,19 +243,27 @@ fn the_card_actions_open_the_editor_and_the_delete_confirmation() {
 }
 
 #[test]
-fn switching_the_sort_and_the_view_through_the_toolbar() {
+fn money_sort_changes_the_order_and_can_reverse_it() {
     let fixture = Fixture::new();
     fixture.seed();
     let (runtime, mut dom) = fixture.page();
     runtime.block_on(async {
         settle(&mut dom).await;
         click(&mut dom, "Sort").await;
+        assert!(html(&dom).contains("Last modified"));
         click(&mut dom, "Name").await;
-        click(&mut dom, "List view").await;
-        assert!(html(&dom).contains("Next:"));
-        click(&mut dom, "Grid view").await;
-        click(&mut dom, "Show only what has stopped").await;
-        click(&mut dom, "Show everything").await;
+        let ascending = html(&dom);
+        assert!(
+            ascending.find(">Loan<").expect("loan card")
+                < ascending.find(">Streaming<").expect("subscription card")
+        );
+        click(&mut dom, "Direction").await;
+        click(&mut dom, "Close sort").await;
+        let descending = html(&dom);
+        assert!(
+            descending.find(">Streaming<").expect("subscription card")
+                < descending.find(">Loan<").expect("loan card")
+        );
     });
 }
 
@@ -339,5 +347,62 @@ fn the_card_pause_button_stops_one_item_and_activate_brings_it_back() {
         click(&mut dom, "Show only what has stopped").await;
         click(&mut dom, "Activate").await;
         assert!(!paused("Streaming").await);
+    });
+}
+
+#[test]
+fn a_one_off_payment_counts_until_its_month_is_over() {
+    let fixture = Fixture::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("fixture runtime");
+    runtime.block_on(async {
+        let today = chrono::Utc::now().date_naive();
+        let last_month = today
+            .checked_sub_months(chrono::Months::new(1))
+            .expect("prior month");
+        for (name, date) in [("This month", today), ("Last month", last_month)] {
+            Storage::create_transaction(&crate::models::transaction::CreateTransactionRequest {
+                name: name.to_string(),
+                amount: rust_decimal::Decimal::new(500, 2),
+                currency: "EUR".to_string(),
+                date,
+                account_id: uuid::Uuid::nil(),
+                category_id: None,
+                notes: None,
+                logo_url: None,
+            })
+            .await
+            .expect("store the one-off payment");
+        }
+    });
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        let shown = html(&dom);
+        assert!(shown.contains("This month"));
+        assert!(!shown.contains("Last month"));
+
+        click(&mut dom, "Show only what has stopped").await;
+        let stopped = html(&dom);
+        assert!(stopped.contains("Last month"));
+        assert!(!stopped.contains("This month"));
+    });
+}
+
+#[test]
+fn the_phone_keeps_the_grid_when_the_wide_screen_switches_to_list() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "List view").await;
+        let shown = html(&dom);
+        assert!(
+            shown.contains("hidden flex-col gap-2 min-[900px]:flex")
+                && shown.contains("xl:grid-cols-4 min-[900px]:hidden")
+        );
     });
 }

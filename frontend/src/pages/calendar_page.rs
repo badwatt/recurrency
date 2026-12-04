@@ -39,7 +39,7 @@ fn CalendarNavigation(
 ) -> Element {
     rsx! {
         // One control on the right: back, the month, forward.
-        div { class: "flex items-center justify-end gap-2",
+        div { class: "flex w-full items-center gap-2 sm:w-auto sm:justify-end",
             IconButton {
                 label: "Previous month".to_string(),
                 variant: ButtonVariant::Outline,
@@ -51,7 +51,7 @@ fn CalendarNavigation(
                 year: year,
                 month: month,
                 on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
-                class: "min-w-0",
+                class: "min-w-0 flex-1 sm:flex-none",
                 align_right: true,
             }
             IconButton {

@@ -4,7 +4,7 @@ members = ["backend", "nsh", "frontend", "tools"]
 exclude = ["vendor/tao", "vendor/dioxus-desktop"]
 
 [workspace.package]
-version = "26.12.11"
+version = "26.12.12"
 edition = "2024"
 authors = ["badwatt"]
 

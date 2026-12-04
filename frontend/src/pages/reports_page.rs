@@ -429,8 +429,8 @@ pub fn ReportsPage() -> Element {
             title: "Reports".to_string(),
             subtitle: "Analyze your spending patterns".to_string(),
             actions: rsx! {
-                div { class: "flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3",
-                    div { class: "flex items-center gap-2",
+                div { class: "flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3",
+                    div { class: "flex w-full items-center gap-2 sm:w-auto",
                         IconButton {
                             label: "Previous month".to_string(),
                             variant: ButtonVariant::Outline,
@@ -454,6 +454,7 @@ pub fn ReportsPage() -> Element {
                                 selected_year.set(year.to_string());
                                 selected_month.set(month.to_string());
                             },
+                            class: "min-w-0 flex-1 sm:flex-none".to_string(),
                         }
                         IconButton {
                             label: "Next month".to_string(),

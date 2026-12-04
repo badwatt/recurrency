@@ -38,6 +38,7 @@ pub fn Dialog(
             .collect::<String>()
     );
     let scroll_for_effect = scroll_id.clone();
+    crate::state::back::use_closes_on_back("dialog", open, move || on_close.call(()));
     use_effect(move || {
         if !open {
             return;

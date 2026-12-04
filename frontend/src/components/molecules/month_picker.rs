@@ -45,6 +45,7 @@ pub fn MonthPicker(
     align_right: bool,
 ) -> Element {
     let mut open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("month picker", open(), move || open.set(false));
     let mut picker_year = use_signal(|| year);
     let today = chrono::Utc::now().date_naive();
     let shown = if label.is_empty() {
@@ -62,7 +63,7 @@ pub fn MonthPicker(
                 class: if compact {
                     "inline-flex h-9 w-full items-center justify-center gap-1 rounded-full border border-border/60 bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted"
                 } else {
-                    "inline-flex h-10 min-w-[200px] items-center justify-center gap-1 rounded-full border border-border/60 bg-card px-5 text-base font-semibold transition-colors hover:bg-muted"
+                    "inline-flex h-10 w-full min-w-0 items-center justify-center gap-1 rounded-full border border-border/60 bg-card px-3 text-base font-semibold transition-colors hover:bg-muted sm:min-w-[200px] sm:px-5"
                 },
                 onclick: move |_| {
                     picker_year.set(year);

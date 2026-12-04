@@ -49,6 +49,27 @@
       } catch (_) {}
     })();
   </script>
+  <script>
+    // Android asks the active page before navigating or leaving the app.
+    (() => {
+      let armedAt = null;
+      window.__recurrencyBack = () => {
+        const state = window.__recurrencyBackState;
+        if ((state?.overlays > 0 || state?.settings) && window.__recurrencyBackHandler) {
+          armedAt = null;
+          window.__recurrencyBackHandler();
+          return 'handled';
+        }
+        const now = performance.now();
+        if (armedAt !== null && now - armedAt < 3000) {
+          armedAt = null;
+          return 'exit';
+        }
+        armedAt = now;
+        return 'confirm';
+      };
+    })();
+  </script>
   <style>
     /* Critical pre-WASM styles. Keep this tiny and self-contained: it must
        paint correctly before Tailwind or the WASM bundle exists. */

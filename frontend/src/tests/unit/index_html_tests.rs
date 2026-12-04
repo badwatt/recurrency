@@ -342,3 +342,48 @@ fn theme_bootstrap_sets_inline_loader_colors() {
     assert!(html.contains("style.backgroundColor = color"));
     assert!(html.contains("style.color = text"));
 }
+
+#[test]
+fn back_closes_what_is_open_and_elsewhere_leaves_only_on_a_second_press() {
+    let html = include_str!("../../../index.html");
+    let (marker, _) = html
+        .split_once("    // Android asks")
+        .expect("Android back script");
+    let body = &html[marker.len()..];
+    let (script, _) = body.split_once("  </script>").expect("script end");
+    let run = format!(
+        r#"const window = {{}};
+        let now = 0;
+        const performance = {{ now: () => now }};
+        {script}
+        let handled = 0;
+        window.__recurrencyBackHandler = () => handled += 1;
+        const press = (overlays, settings, time) => {{
+            window.__recurrencyBackState = {{ overlays, settings }};
+            now = time;
+            return window.__recurrencyBack();
+        }};
+        console.log(JSON.stringify([
+            press(0, false, 0),
+            press(1, false, 500),
+            press(0, true, 600),
+            press(0, false, 700),
+            press(0, false, 3900),
+            press(0, false, 4100),
+            handled,
+        ]));"#
+    );
+    let output = std::process::Command::new("node")
+        .args(["-e", &run])
+        .output()
+        .expect("Node runs the Android back script");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).trim(),
+        r#"["confirm","handled","handled","confirm","confirm","exit",2]"#,
+    );
+}

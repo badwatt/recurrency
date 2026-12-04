@@ -75,6 +75,7 @@ pub fn DatePicker(
     let generated_id = use_hook(|| format!("date-picker-{}", uuid::Uuid::new_v4()));
     let input_id = if id.is_empty() { generated_id } else { id };
     let mut open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("date picker", open(), move || open.set(false));
     let initial = parse_date(&value).unwrap_or_else(|| chrono::Local::now().date_naive());
     let mut view = use_signal(|| month_start(initial));
     let selected = parse_date(&value);

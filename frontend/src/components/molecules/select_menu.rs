@@ -41,6 +41,7 @@ pub fn SelectMenu(
     let generated_id = use_hook(|| format!("select-menu-{}", uuid::Uuid::new_v4()));
     let button_id = id.unwrap_or(generated_id);
     let mut open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("select", open(), move || open.set(false));
     let mut drop_up = use_signal(|| false);
     let mut query = use_signal(String::new);
     let filter_id = use_signal(|| format!("select-filter-{}", uuid::Uuid::new_v4()));

@@ -36,6 +36,7 @@ pub fn Popover(
     #[props(default)] panel_class: String,
     children: Element,
 ) -> Element {
+    crate::state::back::use_closes_on_back("popover", open, move || on_close.call(()));
     if !open {
         return rsx! {};
     }

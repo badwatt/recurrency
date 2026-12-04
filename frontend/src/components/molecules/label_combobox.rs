@@ -40,6 +40,7 @@ pub fn LabelCombobox(
 ) -> Element {
     let mut search = use_signal(String::new);
     let mut open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("label picker", open(), move || open.set(false));
     let mut creating = use_signal(|| false);
     let mut create_name = use_signal(String::new);
     let mut creating_loading = use_signal(|| false);

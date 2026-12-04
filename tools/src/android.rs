@@ -641,7 +641,7 @@ private class DownloadBridge(private val view: android.webkit.WebView) {
 pub fn patch_wry_activity(content: &str) -> String {
     let mut out = patch_speech_activity(content.to_string());
     if out.contains("// --- Recurrency image picker ---") {
-        return patch_file_and_back(out);
+        return release_back_key(patch_file_and_back(out));
     }
     if !out.contains("import android.content.Intent") {
         out = out.replace(
@@ -653,7 +653,7 @@ pub fn patch_wry_activity(content: &str) -> String {
     if out.contains(field) {
         out = out.replace(
             field,
-            &format!("{field}\n    private var recurrencyImageWebView: android.webkit.WebView? = null\n    private var recurrencyFileWebView: android.webkit.WebView? = null\n    private var recurrencySyncWebView: android.webkit.WebView? = null\n    private var recurrencyQrWebView: android.webkit.WebView? = null\n    private var recurrencyUpdateWebView: android.webkit.WebView? = null\n    private var recurrencyLastBackPress: Long = 0"),
+            &format!("{field}\n    private var recurrencyImageWebView: android.webkit.WebView? = null\n    private var recurrencyFileWebView: android.webkit.WebView? = null\n    private var recurrencySyncWebView: android.webkit.WebView? = null\n    private var recurrencyQrWebView: android.webkit.WebView? = null\n    private var recurrencyUpdateWebView: android.webkit.WebView? = null"),
         );
     }
     let methods = r##"    // --- Recurrency image picker ---
@@ -803,24 +803,6 @@ pub fn patch_wry_activity(content: &str) -> String {
         }
     }
 
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (mWebView.canGoBack()) {
-            mWebView.goBack()
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (now - recurrencyLastBackPress < 2000) {
-            super.onBackPressed()
-            return
-        }
-        recurrencyLastBackPress = now
-        android.widget.Toast.makeText(
-            this,
-            "Press back again to exit",
-            android.widget.Toast.LENGTH_SHORT,
-        ).show()
-    }
 
 "##;
     if !out.contains("// --- Recurrency file picker and back handling ---")
@@ -839,7 +821,47 @@ pub fn patch_wry_activity(content: &str) -> String {
         "    companion object {\n",
         "    companion object {\n        private const val RECURRENCY_IMAGE_PICK = 4711\n        private const val RECURRENCY_FILE_PICK = 4712\n        private const val RECURRENCY_SYNC_FOLDER = 4713\n",
     );
-    patch_file_and_back(out)
+    release_back_key(patch_file_and_back(out))
+}
+
+/// wry walks the WebView history on the back key before the page is asked.
+/// Recurrency's page answers every back press itself, so the key goes straight
+/// to the activity, whose `onBackPressed` asks the page.
+fn release_back_key(content: String) -> String {
+    const WRY_HISTORY_BACK: &str = "        if (handleBackNavigation && keyCode == KeyEvent.KEYCODE_BACK && mWebView.canGoBack()) {\n            mWebView.goBack()\n            return true\n        }\n";
+    const BACK_HANDLER: &str = r#"    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (!::mWebView.isInitialized) return
+        mWebView.evaluateJavascript("window.__recurrencyBack?.()") { action ->
+            when (action) {
+                "\"exit\"" -> recurrencyLeave()
+                "\"confirm\"" -> android.widget.Toast.makeText(
+                    this, "Press back again to exit", android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                else -> Unit
+            }
+        }
+    }
+
+    private fun recurrencyLeave() {
+        super.onBackPressed()
+    }
+
+"#;
+    let mut out = content.replace(WRY_HISTORY_BACK, "");
+    if out.contains("window.__recurrencyBack?.()") {
+        return out;
+    }
+    // Update an already patched project as well as a fresh Dioxus bundle.
+    if let Some(start) =
+        out.find("    @Suppress(\"DEPRECATION\")\n    override fun onBackPressed() {")
+        && let Some(end) = out[start..].find("\n    }\n")
+    {
+        out.replace_range(start..start + end + "\n    }\n".len(), BACK_HANDLER);
+    } else if let Some(pos) = out.rfind("    companion object {") {
+        out.insert_str(pos, BACK_HANDLER);
+    }
+    out
 }
 
 /// Return the scanned QR value to the WebView. Without this branch the
@@ -1011,7 +1033,7 @@ fn patch_file_and_back(mut out: String) -> String {
     if !out.contains("recurrencyFileWebView") && out.contains(field) {
         out = out.replace(
             field,
-            &format!("{field}\n    private var recurrencyFileWebView: android.webkit.WebView? = null\n    private var recurrencySyncWebView: android.webkit.WebView? = null\n    private var recurrencyQrWebView: android.webkit.WebView? = null\n    private var recurrencyUpdateWebView: android.webkit.WebView? = null\n    private var recurrencyLastBackPress: Long = 0"),
+            &format!("{field}\n    private var recurrencyFileWebView: android.webkit.WebView? = null\n    private var recurrencySyncWebView: android.webkit.WebView? = null\n    private var recurrencyQrWebView: android.webkit.WebView? = null\n    private var recurrencyUpdateWebView: android.webkit.WebView? = null"),
         );
     }
     let methods = r##"    // --- Recurrency file picker and back handling ---
@@ -1028,24 +1050,6 @@ fn patch_file_and_back(mut out: String) -> String {
         }
     }
 
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (mWebView.canGoBack()) {
-            mWebView.goBack()
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (now - recurrencyLastBackPress < 2000) {
-            super.onBackPressed()
-            return
-        }
-        recurrencyLastBackPress = now
-        android.widget.Toast.makeText(
-            this,
-            "Press back again to exit",
-            android.widget.Toast.LENGTH_SHORT,
-        ).show()
-    }
 
 "##;
     if !out.contains("// --- Recurrency file picker and back handling ---")
@@ -1640,6 +1644,14 @@ mod tests {
     }
 
     #[test]
+    fn the_back_key_is_never_answered_by_the_webview_history() {
+        let wry = "    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {\n        if (handleBackNavigation && keyCode == KeyEvent.KEYCODE_BACK && mWebView.canGoBack()) {\n            mWebView.goBack()\n            return true\n        }\n        return super.onKeyDown(keyCode, event)\n    }\n";
+        let once = release_back_key(wry.to_string());
+        assert!(!once.contains("goBack"));
+        assert_eq!(once, release_back_key(once.clone()));
+    }
+
+    #[test]
     fn patch_strings_replaces_generated_name() {
         let content = "<string name=\"app_name\">RecurrencyFrontend</string>";
         assert_eq!(
@@ -1728,7 +1740,9 @@ mod image_picker_tests {
         assert!(once.contains("recurrencyImageWebView"));
         assert!(once.contains("RECURRENCY_IMAGE_PICK = 4711"));
         assert!(once.contains("onBackPressed"));
-        assert!(once.contains("Press back again to exit"));
+        assert!(once.contains("window.__recurrencyBack?.()"));
+        assert!(once.contains("recurrencyLeave()"));
+        assert!(!once.contains("mWebView.goBack()"));
         assert!(once.contains("RECURRENCY_FILE_PICK"));
         assert!(once.contains("RECURRENCY_SYNC_FOLDER"));
         assert!(once.contains("chooseSyncFolder"));
