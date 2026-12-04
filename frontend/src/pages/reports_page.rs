@@ -732,48 +732,6 @@ pub fn ReportsPage() -> Element {
                             }
                         }
 
-                        // ── Every charge of the month ──────────────────
-                        Card { radius: CardRadius::Lg, class: "p-6",
-                            div { class: "mb-4 flex items-center justify-between gap-3",
-                                h3 { class: "text-lg font-semibold", "All Charges" }
-                                span { class: "text-xs text-muted-foreground", "{r.items.len()} this month" }
-                            }
-                            if r.items.is_empty() {
-                                p { class: "text-muted-foreground text-center py-8", "No charges this month" }
-                            } else {
-                                div { class: "overflow-x-auto",
-                                    table { class: "w-full min-w-[640px] text-sm",
-                                        thead {
-                                            tr { class: "border-b border-border/60 text-left text-xs uppercase tracking-wide text-muted-foreground",
-                                                th { class: "py-2 pr-3 font-medium", "Date" }
-                                                th { class: "py-2 pr-3 font-medium", "Charge" }
-                                                th { class: "py-2 pr-3 font-medium", "Type" }
-                                                th { class: "py-2 pr-3 font-medium", "Account" }
-                                                th { class: "py-2 pr-3 font-medium", "Category" }
-                                                th { class: "py-2 text-right font-medium", "Amount" }
-                                            }
-                                        }
-                                        tbody {
-                                            for item in r.items.iter() {
-                                                tr { key: "{item.date}-{item.name}-{item.total}", class: "border-b border-border/40 last:border-0",
-                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.date.format("%d %b").to_string()} }
-                                                    td { class: "py-2 pr-3 font-medium", {item.name.clone()} }
-                                                    td { class: "py-2 pr-3",
-                                                        span { class: "rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
-                                                            {item.label.clone()}
-                                                        }
-                                                    }
-                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.account_name.clone()} }
-                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.category_name.clone()} }
-                                                    td { class: "py-2 text-right font-semibold tabular-nums", {format_currency(item.total, &currency)} }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
                         // ── Category Details Table ──────────────────────
                         Card { radius: CardRadius::Lg, class: "p-6",
                             h3 { class: "text-lg font-semibold mb-4", "Category Breakdown" }
@@ -811,6 +769,48 @@ pub fn ReportsPage() -> Element {
                                                 }
                                             }
                                         }}
+                                    }
+                                }
+                            }
+                        }
+
+                        // ── Every charge of the month ──────────────────
+                        Card { radius: CardRadius::Lg, class: "p-6",
+                            div { class: "mb-4 flex items-center justify-between gap-3",
+                                h3 { class: "text-lg font-semibold", "All Charges" }
+                                span { class: "text-xs text-muted-foreground", "{r.items.len()} this month" }
+                            }
+                            if r.items.is_empty() {
+                                p { class: "text-muted-foreground text-center py-8", "No charges this month" }
+                            } else {
+                                div { class: "overflow-x-auto",
+                                    table { class: "w-full min-w-[640px] text-sm",
+                                        thead {
+                                            tr { class: "border-b border-border/60 text-left text-xs uppercase tracking-wide text-muted-foreground",
+                                                th { class: "py-2 pr-3 font-medium", "Date" }
+                                                th { class: "py-2 pr-3 font-medium", "Charge" }
+                                                th { class: "py-2 pr-3 font-medium", "Type" }
+                                                th { class: "py-2 pr-3 font-medium", "Account" }
+                                                th { class: "py-2 pr-3 font-medium", "Category" }
+                                                th { class: "py-2 text-right font-medium", "Amount" }
+                                            }
+                                        }
+                                        tbody {
+                                            for item in r.items.iter() {
+                                                tr { key: "{item.date}-{item.name}-{item.total}", class: "border-b border-border/40 last:border-0",
+                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.date.format("%d %b").to_string()} }
+                                                    td { class: "py-2 pr-3 font-medium", {item.name.clone()} }
+                                                    td { class: "py-2 pr-3",
+                                                        span { class: "rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
+                                                            {item.label.clone()}
+                                                        }
+                                                    }
+                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.account_name.clone()} }
+                                                    td { class: "py-2 pr-3 text-muted-foreground", {item.category_name.clone()} }
+                                                    td { class: "py-2 text-right font-semibold tabular-nums", {format_currency(item.total, &currency)} }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

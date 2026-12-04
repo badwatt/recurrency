@@ -189,31 +189,35 @@ fn account_breakdown(items: &[ReportItem]) -> Vec<AccountBreakdown> {
     rows
 }
 
-/// Totals per kind of money, in a stable order.
+/// Totals per kind of money. The four types always appear, even at zero, and
+/// the expenses a debt payment produced are reported as Debt.
 fn type_breakdown(items: &[ReportItem]) -> Vec<TypeBreakdown> {
     let overall: Decimal = items.iter().map(|item| item.total).sum();
-    let order = ["subscription", "budget", "one_off", "debt_payment"];
-    let mut rows = Vec::new();
-    for kind in order {
-        let matching: Vec<&ReportItem> = items.iter().filter(|item| item.kind == kind).collect();
-        if matching.is_empty() {
-            continue;
-        }
-        let total: Decimal = matching.iter().map(|item| item.total).sum();
-        let count = i64::try_from(matching.len()).unwrap_or(0);
-        let label = matching
-            .first()
-            .map(|item| item.label.clone())
-            .unwrap_or_default();
-        rows.push(TypeBreakdown {
-            kind: kind.to_string(),
-            label,
-            total,
-            count,
-            percentage: calculate_percentage(total, overall),
-        });
-    }
-    rows
+    let kinds = [
+        ("subscription", "Subscription"),
+        ("budget", "Budget"),
+        ("one_off", "One-off payment"),
+        ("debt", "Debt"),
+    ];
+    kinds
+        .iter()
+        .map(|(kind, label)| {
+            let source = match *kind {
+                "debt" => "debt_payment",
+                other => other,
+            };
+            let matching: Vec<&ReportItem> =
+                items.iter().filter(|item| item.kind == source).collect();
+            let total: Decimal = matching.iter().map(|item| item.total).sum();
+            TypeBreakdown {
+                kind: (*kind).to_string(),
+                label: (*label).to_string(),
+                total,
+                count: i64::try_from(matching.len()).unwrap_or(0),
+                percentage: calculate_percentage(total, overall),
+            }
+        })
+        .collect()
 }
 
 type SubscriptionRow = (

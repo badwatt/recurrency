@@ -420,7 +420,12 @@ fn account_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
-        .filter(|charge| !matches!(charge.kind, MoneyKind::OneOff | MoneyKind::Debt))
+        .filter(|charge| {
+            !matches!(
+                charge.kind,
+                MoneyKind::OneOff | MoneyKind::Debt | MoneyKind::DebtPayment
+            )
+        })
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         let entry = plan
@@ -590,7 +595,12 @@ fn category_ledger(
     for charge in upcoming
         .unwrap_or_default()
         .iter()
-        .filter(|charge| !matches!(charge.kind, MoneyKind::OneOff | MoneyKind::Debt))
+        .filter(|charge| {
+            !matches!(
+                charge.kind,
+                MoneyKind::OneOff | MoneyKind::Debt | MoneyKind::DebtPayment
+            )
+        })
         .filter(|charge| pending_from.is_some_and(|cutoff| charge.date >= cutoff))
     {
         add(
@@ -752,7 +762,11 @@ pub fn upcoming_payments(
             category_id: transaction.category_id,
             date: transaction.date,
             logo_url: transaction.logo_url.clone(),
-            kind: MoneyKind::OneOff,
+            kind: if transaction.debt_id.is_some() {
+                MoneyKind::DebtPayment
+            } else {
+                MoneyKind::OneOff
+            },
         });
     }
 

@@ -735,9 +735,11 @@ new instruction here.
   either removes the other), and that row shows the *Debt payment* badge and
   opens the debt's history. These rows are their own **Debt payments** type: they
   never appear among the one-off cards, have no history button, and are only
-  Active in their own month. Under the **Debts** pill a second pill slides out
-  (width and opacity, 200 ms); the debt card counts its payments and unfolds
-  them as a deck beneath itself. The pay dialog asks for the amount and the date,
+  Active in their own month. Under the **Debts** pill a **Payments** pill slides
+  out and stays attached to it, sharing one capsule (width and opacity, 200 ms); the debt card counts its payments next to its
+  action icons (no extra height, the whole card is a pointer) and unfolds them
+  as a deck beneath itself. Selecting any filter other than All shows a leading
+  X that returns to All. The pay dialog asks for the amount and the date,
   today by default, so an earlier payment can be recorded where it belongs; the
   history's own **Add payment** button reopens it for that debt. An automatic debt also shows two amounts:
   the monthly instalment large and `Pending €…` small below it, which is what is

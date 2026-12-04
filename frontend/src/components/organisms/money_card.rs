@@ -84,6 +84,11 @@ pub fn MoneyCard(
         ""
     };
     let selection = crate::components::selection::selection_card_class(selection_mode, selected);
+    let can_expand = if payment_count > 0 && !selection_mode {
+        "cursor-pointer"
+    } else {
+        ""
+    };
     let (layout, heading, logo, identity, badges, price, metadata) = if list_view {
         (
             "min-[900px]:flex-row min-[900px]:items-center min-[900px]:px-4 min-[900px]:py-3",
@@ -100,7 +105,7 @@ pub fn MoneyCard(
 
     rsx! {
         div {
-            class: "group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card transition-colors duration-150 {base_opacity} {selection}",
+            class: "group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card transition-colors duration-150 {base_opacity} {selection} {can_expand}",
             aria_label: selection_label,
             aria_pressed: selection_mode.then(|| selected.to_string()),
             onclick: move |_| {
@@ -207,17 +212,16 @@ pub fn MoneyCard(
                     }
                 }
 
-                if payment_count > 0 && !selection_mode {
-                    div { class: "flex items-center gap-1 text-[11px] text-muted-foreground",
-                        ChevronDown { size: 14, class: if expanded { "rotate-180 transition-transform" } else { "transition-transform" } }
-                        {if expanded { "Hide payments".to_string() } else { format!("{payment_count} payments") }}
-                    }
-                }
-
                 if !selection_mode {
                     div {
                         class: "mt-auto flex flex-wrap items-center gap-0.5 pt-1 min-[900px]:mt-0 min-[900px]:pt-0",
                         onclick: move |e| e.stop_propagation(),
+                        if payment_count > 0 {
+                            span { class: "mr-1 inline-flex items-center gap-0.5 text-[11px] text-muted-foreground",
+                                ChevronDown { size: 13, class: if expanded { "rotate-180 transition-transform" } else { "transition-transform" } }
+                                {payment_count.to_string()}
+                            }
+                        }
                         Tooltip { content: notes,
                             IconButton {
                                 label: "Notes".to_string(),
