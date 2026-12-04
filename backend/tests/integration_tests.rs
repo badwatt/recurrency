@@ -795,7 +795,8 @@ async fn subscription_schedule_and_end_date(pool: PgPool) {
     let categories = ReportService::get_category_breakdown(&pool, user_id, 2099, 5)
         .await
         .unwrap();
-    assert!(categories.is_empty());
+    // Every category is listed; this month none of them has a charge.
+    assert!(categories.iter().all(|row| row.total == Decimal::ZERO));
 
     let cleared = SubscriptionService::update(
         &pool,

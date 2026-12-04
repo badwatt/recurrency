@@ -194,11 +194,7 @@ pub fn DatePicker(
                                     button {
                                         key: "{name}",
                                         r#type: "button",
-                                        class: if view().month() == index as u32 + 1 {
-                                            "rounded-md bg-primary px-2 py-2 text-xs font-semibold text-primary-foreground"
-                                        } else {
-                                            "rounded-md px-2 py-2 text-xs text-foreground transition-colors hover:bg-accent"
-                                        },
+                                        class: month_cell_class(view().month() == index as u32 + 1),
                                         onclick: move |_| {
                                             if let Some(date) = view().with_month(index as u32 + 1) {
                                                 view.set(date);
@@ -317,5 +313,14 @@ mod tests {
         assert!(source.contains("Open date picker"));
         assert!(source.contains("\"Today\""));
         assert!(source.contains("\"Clear\""));
+    }
+}
+
+/// The selected month in the picker's grid.
+fn month_cell_class(selected: bool) -> &'static str {
+    if selected {
+        "rounded-md bg-primary px-2 py-2 text-xs font-semibold text-primary-foreground"
+    } else {
+        "rounded-md px-2 py-2 text-xs text-foreground transition-colors hover:bg-accent"
     }
 }

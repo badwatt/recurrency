@@ -54,6 +54,11 @@ pub fn MonthPicker(
     } else {
         label
     };
+    let choose_class = if compact {
+        "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-sm font-semibold transition-colors hover:bg-muted"
+    } else {
+        "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-3 text-base font-semibold transition-colors hover:bg-muted"
+    };
 
     rsx! {
         div { class: "relative {class}",
@@ -75,11 +80,7 @@ pub fn MonthPicker(
                     r#type: "button",
                     aria_label: "Choose month".to_string(),
                     aria_expanded: if open() { "true" } else { "false" },
-                    class: if compact {
-                        "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-sm font-semibold transition-colors hover:bg-muted"
-                    } else {
-                        "inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-3 text-base font-semibold transition-colors hover:bg-muted"
-                    },
+                    class: choose_class,
                     onclick: move |_| {
                         picker_year.set(year);
                         open.toggle();

@@ -179,7 +179,7 @@ pub fn MoneyCard(
                     }
                 }
 
-                div { class: "{price}",
+                div { class: price,
                     p { class: "text-2xl font-extrabold tracking-tight",
                         ConvertedAmount { amount, currency: currency.clone() }
                     }

@@ -38,7 +38,7 @@ pub fn ScrollFade(children: Element) -> Element {
     rsx! {
         div { class: "relative min-w-0",
             div {
-                id: "{id}",
+                id: id.clone(),
                 class: "flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                 {children}
             }
