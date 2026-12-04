@@ -64,6 +64,9 @@ pub fn LabelDialog(
     let mut icon = use_signal(String::new);
     let mut icon_search = use_signal(String::new);
     let mut saving = use_signal(|| false);
+    crate::state::back::use_closes_on_back("new label", target().is_some(), move || {
+        target.set(None)
+    });
     let mut error = use_signal(String::new);
 
     use_effect(move || {

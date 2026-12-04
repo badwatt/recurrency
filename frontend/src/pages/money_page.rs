@@ -717,6 +717,7 @@ pub fn MoneyPage() -> Element {
     let mut delete_one = use_signal(|| None::<(Uuid, MoneyKind)>);
     let mut busy = use_signal(|| false);
     let mut add_open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("add payment", add_open(), move || add_open.set(false));
     let (stored_sort, stored_descending) = use_hook(|| {
         MoneySort::from_stored(
             crate::state::device_preferences::device(SORT_FIELD_KEY).as_deref(),

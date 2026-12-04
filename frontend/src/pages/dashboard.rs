@@ -973,6 +973,7 @@ pub fn Dashboard() -> Element {
     };
 
     let mut add_open = use_signal(|| false);
+    crate::state::back::use_closes_on_back("add payment", add_open(), move || add_open.set(false));
     let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
     let mut label_target = use_signal(|| None::<crate::components::label_dialog::LabelTarget>);
     let mut hovered_account = use_signal(|| None::<Uuid>);

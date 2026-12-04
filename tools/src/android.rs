@@ -228,6 +228,16 @@ pub fn patch_manifest(content: &str) -> String {
             out.insert_str(position, scanner);
         }
     }
+    // Android 13+ hands back to the system unless the app opts out of
+    // predictive back; without this the activity closes before the page can
+    // ask for a second press or close an overlay.
+    if !out.contains("android:enableOnBackInvokedCallback") {
+        out = out.replacen(
+            "<application",
+            "<application android:enableOnBackInvokedCallback=\"false\"",
+            1,
+        );
+    }
     if !out.contains("android.speech.RecognitionService")
         && let Some(pos) = out.find("<application")
     {
@@ -1670,6 +1680,9 @@ mod tests {
         assert!(patched.contains("android.permission.RECORD_AUDIO"));
         assert!(patched.contains("android.speech.RecognitionService"));
         assert!(patched.contains("android.permission.MODIFY_AUDIO_SETTINGS"));
+        // Without this, Android 13+ finishes the activity before the page can
+        // ask for a second press or close an overlay.
+        assert!(patched.contains("android:enableOnBackInvokedCallback=\"false\""));
         assert_eq!(patch_manifest(&patched), patched);
     }
 

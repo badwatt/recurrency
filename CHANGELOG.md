@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.12.14
+
+- Fix Android back: opt out of predictive back so the page receives the press,
+  close dialogs, pickers, search and menus first, return from Settings to the
+  previous screen, and ask for a second press before leaving.
+- Count automatic debt instalments in the Dashboard's To transfer and Pending;
+  a manual debt adds only its recorded payments.
+- Attach the Payments pill to Debts and list Reports' four money types, with All
+  Charges under Category Breakdown.
+
 ## 26.12.13
 
 - Make every payment pausable, including one-off payments, with a Paused badge,

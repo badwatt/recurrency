@@ -611,9 +611,12 @@ new instruction here.
   `/` and Ctrl+K can also open it. Previously the compact trigger used an outlined
   button and could target the hidden desktop field; the bare control and focused
   top row match NSH.
-- **Android back**: the keyboard first, then whatever overlay is open, then
-  Settings returns to the screen it was opened from, otherwise the first press
-  asks for a second one within 3 s (*Press back again to exit*).
+- **Android back**: the keyboard first, then whatever overlay is open (dialog,
+  picker, search, Add payment menu or the small label card), then Settings
+  returns to the screen it was opened from, otherwise the first press asks for a
+  second one within 3 s (*Press back again to exit*). The manifest opts out of
+  predictive back (`android:enableOnBackInvokedCallback="false"`); without it
+  Android 13+ finishes the activity before the page is asked.
 
 ### 15.2 Money
 
