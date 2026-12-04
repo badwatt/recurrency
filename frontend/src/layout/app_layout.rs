@@ -379,6 +379,7 @@ pub fn AppLayout() -> Element {
                                 value: MONEY_SEARCH(),
                                 aria_keyshortcuts: "/",
                                 class: "h-[34px] w-full rounded-full border border-border/60 bg-background pl-9 pr-9 text-sm outline-none transition-colors focus:border-primary/50",
+                                onkeydown: clear_search_on_escape,
                                 oninput: move |event| {
                                     *MONEY_SEARCH.write() = event.value();
                                     if !on_money {
@@ -438,13 +439,7 @@ pub fn AppLayout() -> Element {
                                     }
                                 },
                                 oninput: move |event| *MONEY_SEARCH.write() = event.value(),
-                                onkeydown: move |event| {
-                                    if event.key() == Key::Escape {
-                                        event.prevent_default();
-                                        event.stop_propagation();
-                                        MONEY_SEARCH.write().clear();
-                                    }
-                                },
+                                onkeydown: clear_search_on_escape,
                             }
                         }
                         button {
@@ -521,6 +516,14 @@ pub fn AppLayout() -> Element {
 
         AiChat {}
         ToastContainer {}
+    }
+}
+
+fn clear_search_on_escape(event: KeyboardEvent) {
+    if event.key() == Key::Escape {
+        event.prevent_default();
+        event.stop_propagation();
+        MONEY_SEARCH.write().clear();
     }
 }
 

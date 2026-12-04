@@ -1,20 +1,18 @@
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ArrowDownUp, Check, ChevronDown, Eye, EyeOff, LayoutGrid, List, Pause, Pencil, Play, Plus,
-    SquareCheck, SquareCheckBig, Tag, Trash, Wallet, X,
+    ArrowDownUp, Check, ChevronDown, Eye, EyeOff, LayoutGrid, List, Pause, Play, Plus, SquareCheck,
+    SquareCheckBig, Tag, Trash, Wallet, X,
 };
 use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
 
-use crate::components::badge::{Badge, BadgeVariant};
 use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
 use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
 use crate::components::input::Input;
-use crate::components::logo_image_with_fallback;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_layout::PageLayout;
 use crate::state::accounts::ACCOUNTS;
@@ -110,6 +108,16 @@ impl MoneyItem {
             || "No next payment".to_string(),
             |date| format!("Next: {}", format_display_date(&date)),
         )
+    }
+
+    fn status_label(&self) -> &'static str {
+        if self.active {
+            "Active"
+        } else if !self.enabled && (self.kind == MoneyKind::OneOff || !self.finished) {
+            "Paused"
+        } else {
+            "Inactive"
+        }
     }
 
     fn can_toggle(&self) -> bool {
@@ -500,6 +508,8 @@ async fn apply_to_selection(chosen: Vec<(Uuid, MoneyKind)>, field: BulkField, va
 async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) -> HashSet<Uuid> {
     let mut changed = HashSet::new();
     let mut failed = false;
+    let mut unconfirmed = false;
+    let mut one_off_changed = false;
     for (id, kind) in chosen {
         let result = match kind {
             MoneyKind::Subscription | MoneyKind::Budget => Storage::update_subscription(
@@ -520,15 +530,36 @@ async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) 
             )
             .await
             .map(|_| ()),
-            MoneyKind::OneOff => Storage::update_transaction(
-                &id,
-                &crate::models::transaction::UpdateTransactionRequest {
-                    is_paused: Some(!active),
-                    ..Default::default()
-                },
-            )
-            .await
-            .map(|_| ()),
+            MoneyKind::OneOff => {
+                match Storage::update_transaction(
+                    &id,
+                    &crate::models::transaction::UpdateTransactionRequest {
+                        is_paused: Some(!active),
+                        ..Default::default()
+                    },
+                )
+                .await
+                {
+                    Ok(payment) if payment.is_paused == active => {
+                        // Older servers accept the update but ignore the pause field.
+                        unconfirmed = true;
+                        continue;
+                    }
+                    Ok(payment) => {
+                        if let Some(item) = TRANSACTIONS
+                            .write()
+                            .transactions
+                            .iter_mut()
+                            .find(|item| item.id == id)
+                        {
+                            *item = payment;
+                        }
+                        one_off_changed = true;
+                        Ok(())
+                    }
+                    Err(error) => Err(error),
+                }
+            }
             MoneyKind::All => continue,
         };
         if result.is_ok() {
@@ -538,10 +569,18 @@ async fn set_active_for_selection(chosen: Vec<(Uuid, MoneyKind)>, active: bool) 
         }
     }
     reload_money().await;
-    if failed {
+    if unconfirmed {
+        crate::components::toast::TOAST.write().error("The server did not save the one-off payment status. Check that the server is up to date.");
+    } else if failed {
         crate::components::toast::TOAST
             .write()
             .error("Could not change the status of some items.");
+    } else if one_off_changed {
+        crate::components::toast::TOAST.write().success(if active {
+            "One-off payments resumed."
+        } else {
+            "One-off payments paused."
+        });
     }
     changed
 }
@@ -564,14 +603,22 @@ async fn delete_selection(chosen: Vec<(Uuid, MoneyKind)>) {
 }
 
 async fn reload_money() {
-    if let Ok(data) = Storage::list_subscriptions().await {
-        SUBSCRIPTIONS.write().set_data(data);
+    let (subscriptions, payments, debts) = futures_util::join!(
+        Storage::list_subscriptions(),
+        Storage::list_transactions(),
+        Storage::list_debts(),
+    );
+    match subscriptions {
+        Ok(data) => SUBSCRIPTIONS.write().set_data(data),
+        Err(error) => SUBSCRIPTIONS.write().set_error(error.to_string()),
     }
-    if let Ok(data) = Storage::list_transactions().await {
-        TRANSACTIONS.write().set_data(data);
+    match payments {
+        Ok(data) => TRANSACTIONS.write().set_data(data),
+        Err(error) => TRANSACTIONS.write().set_error(error.to_string()),
     }
-    if let Ok(data) = Storage::list_debts().await {
-        DEBTS.write().set_data(data);
+    match debts {
+        Ok(data) => DEBTS.write().set_data(data),
+        Err(error) => DEBTS.write().set_error(error.to_string()),
     }
 }
 
@@ -640,7 +687,8 @@ pub fn MoneyPage() -> Element {
         edit_target.set(Some(blank_target(kind)));
     });
 
-    // Opened straight from a URL, the lists are still empty: ask for them.
+    // Opened straight from a URL, show placeholders rather than a false empty state.
+    let mut first_load = use_signal(|| true);
     use_future(move || async move {
         let lists = [
             (
@@ -656,6 +704,7 @@ pub fn MoneyPage() -> Element {
         if lists.iter().any(|(empty, loading)| *empty && !loading) {
             reload_money().await;
         }
+        first_load.set(false);
         // The editor names accounts and categories, so they have to be here.
         if ACCOUNTS().accounts.is_empty()
             && let Ok(data) = Storage::list_accounts().await
@@ -709,7 +758,11 @@ pub fn MoneyPage() -> Element {
     let needle_dialog = needle.clone();
     let needle_sheet_account = needle.clone();
     let needle_sheet_category = needle.clone();
-    let grid_visibility = if as_list() { "min-[900px]:hidden" } else { "" };
+    let desktop_list = if as_list() {
+        "min-[900px]:!grid-cols-1 min-[900px]:gap-2"
+    } else {
+        ""
+    };
 
     rsx! {
         PageLayout {
@@ -976,117 +1029,27 @@ pub fn MoneyPage() -> Element {
                 }
             }
 
-            if visible.is_empty() {
+            if first_load() && visible.is_empty() {
+                div { class: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {desktop_list}", aria_busy: "true",
+                    for _ in 0..4 {
+                        if as_list() {
+                            div { class: "hidden min-[900px]:block",
+                                crate::components::skeleton::SubscriptionListSkeleton {}
+                            }
+                        }
+                        div { class: if as_list() { "min-[900px]:hidden" } else { "" },
+                            crate::components::skeleton::SubscriptionCardSkeleton {}
+                        }
+                    }
+                }
+            } else if visible.is_empty() {
                 EmptyState {
                     title: "Nothing here yet".to_string(),
                     description: "Add a subscription, a debt or a one-off payment to see it here.".to_string(),
                 }
             } else {
-                if as_list() {
-                    div { class: "hidden flex-col gap-2 min-[900px]:flex",
-                        for item in visible.clone() {
-                            div {
-                                key: "{item.id}",
-                                class: format!("relative flex items-center gap-3 overflow-hidden rounded-xl border border-border/40 px-4 py-3 {}", item.surface_class(today)),
-                                if let Some(url) = item.logo_url.as_deref() {
-                                    img {
-                                        src: url.to_string(),
-                                        alt: "",
-                                        aria_hidden: "true",
-                                        class: "pointer-events-none absolute inset-0 h-full w-full select-none object-cover",
-                                        style: "opacity:0.28; filter:blur(52px) saturate(1.7); transform:scale(1.35);",
-                                    }
-                                    div {
-                                        class: "pointer-events-none absolute inset-0",
-                                        style: "background-color: var(--card); opacity: 0.75;",
-                                    }
-                                }
-                                if let Some(percent) = debt_progress(item.kind, &item)
-                                    .map(|(percent, _, _)| percent)
-                                {
-                                    div { class: "absolute bottom-0 left-0 right-0 h-[3px] bg-muted",
-                                        div {
-                                            class: "h-full bg-primary",
-                                            style: "width: {percent.clamp(0, 100)}%;",
-                                        }
-                                    }
-                                }
-                                div { class: "relative z-10 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted",
-                                    {logo_image_with_fallback(
-                                        &format!("money-row-{}", item.id),
-                                        item.logo_url.as_deref(),
-                                        &item.name,
-                                        "h-9 w-9 object-contain",
-                                    )}
-                                }
-                                div { class: "relative z-10 min-w-0 flex-1",
-                                    div { class: "flex items-center gap-2",
-                                        p { class: "truncate text-sm font-semibold", {item.name.clone()} }
-                                        Badge { variant: BadgeVariant::Secondary,
-                                            {item.kind.label().trim_end_matches('s').to_string()}
-                                        }
-                                        Badge {
-                                            variant: if item.active { BadgeVariant::Success } else { BadgeVariant::Muted },
-                                            {if item.active { "Active" } else { "Inactive" }}
-                                        }
-                                    }
-                                    div { class: "mt-0.5 flex items-center gap-2 text-xs text-muted-foreground",
-                                        span { {item.payment_detail()} }
-                                        span { class: "truncate",
-                                            {ACCOUNTS()
-                                                .get_by_id(&item.account_id)
-                                                .map(|account| account.name.clone())
-                                                .unwrap_or_default()}
-                                        }
-                                        if let Some(category) = CATEGORIES()
-                                            .get_by_id(&item.category_id)
-                                            .filter(|category| !category.is_system)
-                                        {
-                                            span { class: "truncate", {category.name.clone()} }
-                                        }
-                                    }
-                                }
-                                span { class: "w-24 shrink-0 text-right text-sm font-bold tabular-nums",
-                                    {format_currency(item.amount, &item.currency)}
-                                }
-                                div { class: "flex shrink-0 items-center gap-0.5",
-                                    IconButton {
-                                        label: "Open".to_string(),
-                                        variant: ButtonVariant::Ghost,
-                                        size: ButtonSize::Icon,
-                                        class: "text-muted-foreground hover:bg-muted".to_string(),
-                                        onclick: {
-                                            let id = item.id;
-                                            let kind = item.kind;
-                                            move |_| {
-                                                edit_target.set(edit_target_for(kind, id));
-                                            }
-                                        },
-                                        Pencil { size: 14 }
-                                    }
-                                    IconButton {
-                                        label: "Delete".to_string(),
-                                        variant: ButtonVariant::Ghost,
-                                        size: ButtonSize::Icon,
-                                        class: "text-red-500 hover:bg-red-500/10".to_string(),
-                                        onclick: {
-                                            let id = item.id;
-                                            let kind = item.kind;
-                                            move |_| {
-                                                delete_one.set(Some((id, kind)));
-                                                confirm_delete.set(true);
-                                            }
-                                        },
-                                        Trash { size: 14 }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                // The grid is what a phone shows, whatever a wider screen chose.
                 div {
-                    class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {grid_visibility}",
+                    class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {desktop_list}",
                     for item in visible {
                         {
                             let accounts = ACCOUNTS();
@@ -1122,9 +1085,10 @@ pub fn MoneyPage() -> Element {
                                     id: item.id.to_string(),
                                     name: name.clone(),
                                     surface_class: item.surface_class(today),
+                                    list_view: as_list(),
                                     logo_url: item.logo_url.clone(),
                                     kind_label: Some(kind.label().trim_end_matches('s').to_string()),
-                                    status_label: if item.active { "Active".to_string() } else { "Inactive".to_string() },
+                                    status_label: item.status_label().to_string(),
                                     is_active: item.active,
                                     finalized: item.finished,
                                     next_text: item.payment_detail(),

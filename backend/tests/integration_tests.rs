@@ -2968,6 +2968,19 @@ async fn one_off_payment_handlers_cover_crud_and_date_range(pool: PgPool) {
     .unwrap();
     assert!(in_range.first().expect("payment in date range").is_paused);
 
+    let request = serde_json::from_value(serde_json::json!({"is_paused": false}))
+        .expect("a resume request only needs the pause field");
+    let Json(resumed) = backend::one_off_payments::handlers::update(
+        State(state.clone()),
+        OptionalQuery(None),
+        axum::extract::Path(created.id),
+        headers.clone(),
+        Json(request),
+    )
+    .await
+    .expect("resume the stored payment");
+    assert_eq!((resumed.is_paused, resumed.date), (false, date));
+
     let status = backend::one_off_payments::handlers::delete(
         State(state.clone()),
         OptionalQuery(None),

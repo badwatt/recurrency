@@ -49,7 +49,7 @@ pub fn MoneyTitle(
                 r#type: "button",
                 aria_label: "Choose the kind of money".to_string(),
                 aria_expanded: if open() { "true" } else { "false" },
-                class: "inline-flex items-center gap-1 text-lg font-semibold text-foreground transition-colors hover:text-primary",
+                class: "inline-flex items-center gap-1 text-lg font-semibold text-primary underline-offset-4 hover:underline",
                 onclick: move |_| open.toggle(),
                 {kind.label()}
                 ChevronDown { size: 16 }

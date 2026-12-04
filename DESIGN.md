@@ -603,8 +603,9 @@ new instruction here.
   8 px gap. The 34 px field grows and keeps the card fill, 14 px magnifier,
   13 px text; the 34 px close button has an 18 px X. The boxed `/` hint is
   desktop-only, inset 12 px from the field's right edge. Focus moves to the
-  field on open and back to the top magnifier on X. Escape clears the compact
-  query without closing or blurring the field; previously it closed the bar.
+  field on open and back to the top magnifier on X. Escape clears the query
+  without closing or blurring the field at either width; previously the desktop
+  field did not handle Escape and the compact field originally closed.
   `/` and Ctrl+K can also open it. Previously the compact trigger used an outlined
   button and could target the hidden desktop field; the bare control and focused
   top row match NSH.
@@ -626,19 +627,29 @@ new instruction here.
   flush right, and the chips wrap so no type hides behind a drag.
 - **Grid/List are two 36 px square buttons** with 8 px corners, a 4 px gap and
   16 px icons; the selected view uses the primary fill and the other is outlined.
-  These replace the previous shared pill. The bulk status actions use 15 px
+  These replace the previous shared pill. Grid and List render the same set of
+  32 px icon buttons in the same order: debt history and Pay if available, then
+  Notes, Play/Pause, Edit, Duplicate and Delete. List lays the same card out as
+  a compact row, and phones keep the grid without rendering a second card.
+  Cards transition colors over 150 ms, not size or position (the former 1.02×
+  hover scale could move a card under a stationary pointer on reload).
+  The bulk status actions use 15 px
   Pause and Play icons rather than eyes; the separate visibility filter keeps its eye.
 - **Add payment** is shared by desktop Money and Dashboard: a 44 px primary
   button with 12 px corners, 20 px plus, 14 px label and 14 px menu chevron.
   It replaces the 32 px `Add` button. Below 900 px creation stays in the FAB.
   Add and the view buttons use the shared hover and press colors; switching
-  views replaces the layout immediately.
+  views replaces the layout immediately. On first load, existing card or row
+  skeletons fill the results area instead of showing an empty-state card.
 - **Inactive items are hidden until asked for**: an eye at the start of the
   controls shows them, and the page always opens on what is still running.
   A one-off payment counts as Active in its recorded calendar month only and
   moves to Inactive automatically outside it. A separate, saved pause state
-  drives the Play/Pause action on every Money card and in bulk. Resuming a
-  one-off does not move it to the current month or remove it from paid history. In both Money views, a one-off
+  drives the Play/Pause action on every Money card and in bulk. A paused badge
+  and a confirmation toast make the state change visible even on past payments.
+  A server that does not confirm the update gets an error toast instead.
+  Resuming a one-off does not move it to the current month or remove it from
+  paid history. In both Money views, a one-off
   from an earlier day that still counts for this month uses the card fill at
   40% opacity instead of 80%, with no change to text opacity or its Active
   badge. Grid cards keep their normal opaque hover fill. Previously all active
@@ -680,11 +691,14 @@ new instruction here.
   the way out on the first line; five tiles the thumb reaches — Account,
   Category, Inactive, Active and a destructive Delete — on the second. Its
   contents start on the same gutters as the chips above and the icons beside.
-- **Pause and reactivate** apply to subscriptions, budgets, and unpaid debts,
-  not to one-off payments or paid-off debts. Successful status changes clear
+- **Pause and reactivate** apply to subscriptions, budgets, one-off payments
+  and unpaid debts, not to paid-off debts. Successful status changes clear
   those items from the selection. Pausing an automatic debt also pauses its
   linked subscription; resuming schedules the next installment without catching
   up on dates skipped while paused.
+- **Add/Edit title** uses the primary text token for the money type and the
+  chevron at rest, next to the neutral verb. Hover underlines the type instead
+  of being required to reveal its accent color.
 - **Debt date fields say `First payment`** for both manual and automatic debts;
   the earlier split label made the same date look like two different fields.
 - **Bulk account and category changes open the sort menu's bottom sheet on a

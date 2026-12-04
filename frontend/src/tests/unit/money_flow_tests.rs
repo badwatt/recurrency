@@ -433,7 +433,7 @@ fn a_one_off_payment_counts_until_its_month_is_over() {
 }
 
 #[test]
-fn the_phone_keeps_the_grid_when_the_wide_screen_switches_to_list() {
+fn switching_money_to_list_keeps_one_set_of_actions_per_payment() {
     let fixture = Fixture::new();
     fixture.seed();
     let (runtime, mut dom) = fixture.page();
@@ -441,9 +441,18 @@ fn the_phone_keeps_the_grid_when_the_wide_screen_switches_to_list() {
         settle(&mut dom).await;
         click(&mut dom, "List view").await;
         let shown = html(&dom);
-        assert!(
-            shown.contains("hidden flex-col gap-2 min-[900px]:flex")
-                && shown.contains("xl:grid-cols-4 min-[900px]:hidden")
+        assert_eq!(
+            [
+                "Duplicate",
+                "Open",
+                "Pause",
+                "Notes",
+                "Delete",
+                "Pay",
+                "Payment history"
+            ]
+            .map(|label| shown.matches(&format!("aria-label=\"{label}\"")).count()),
+            [2, 2, 2, 2, 2, 1, 1],
         );
     });
 }

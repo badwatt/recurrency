@@ -19,6 +19,8 @@ pub fn MoneyCard(
     name: String,
     /// Background class kept separate from content opacity so paid items stay readable.
     surface_class: &'static str,
+    /// A wide screen can lay this same card out as a compact row.
+    list_view: bool,
     logo_url: Option<String>,
     kind_label: Option<String>,
     status_label: String,
@@ -71,10 +73,23 @@ pub fn MoneyCard(
         ""
     };
     let selection = crate::components::selection::selection_card_class(selection_mode, selected);
+    let (layout, heading, logo, identity, badges, price, metadata) = if list_view {
+        (
+            "min-[900px]:flex-row min-[900px]:items-center min-[900px]:px-4 min-[900px]:py-3",
+            "min-[900px]:flex min-[900px]:flex-1 min-[900px]:items-center",
+            "min-[900px]:size-9 min-[900px]:rounded-lg",
+            "min-[900px]:order-none min-[900px]:flex-1",
+            "min-[900px]:order-1 min-[900px]:justify-self-auto",
+            "min-[900px]:w-24 min-[900px]:shrink-0 min-[900px]:text-right min-[900px]:text-sm",
+            "min-[900px]:hidden",
+        )
+    } else {
+        ("", "", "", "", "", "", "")
+    };
 
     rsx! {
         div {
-            class: "group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card hover:scale-[1.02] transition-all duration-300 {base_opacity} {selection}",
+            class: "group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card transition-colors duration-150 {base_opacity} {selection}",
             aria_label: selection_label,
             aria_pressed: selection_mode.then(|| selected.to_string()),
             onclick: move |_| {
@@ -113,16 +128,25 @@ pub fn MoneyCard(
                 }
             }
 
-            div { class: "relative z-10 flex flex-col p-5 pb-4 gap-3",
-                div { class: "flex items-start justify-between gap-2",
-                    div { class: "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl",
-                        {logo_image_with_fallback(&format!("money-card-{id}"), logo_url.as_deref(), &name, "h-12 w-12 object-contain")}
+            div { class: "relative z-10 flex flex-col gap-3 p-5 pb-4 {layout}",
+                div { class: "grid min-w-0 grid-cols-[auto_1fr] items-start gap-2 {heading}",
+                    div { class: "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl {logo}",
+                        {logo_image_with_fallback(&format!("money-card-{id}"), logo_url.as_deref(), &name, "h-full w-full object-contain")}
                         if logo_url.is_none() {
                             span { class: "text-muted-foreground", CreditCard { size: 22 } }
                         }
                     }
-                    div { class: "flex items-center gap-1",
-                        if let Some(label) = kind_label.clone() {
+                    div { class: "order-1 col-span-2 min-w-0 {identity}",
+                        p { class: "truncate text-sm font-semibold leading-tight", {name} }
+                        p { class: "mt-1 truncate text-xs text-muted-foreground",
+                            {next_text}
+                            if list_view {
+                                span { class: "hidden min-[900px]:inline", " · {account_name}" }
+                            }
+                        }
+                    }
+                    div { class: "flex items-center gap-1 justify-self-end {badges}",
+                        if let Some(label) = kind_label {
                             span {
                                 class: "inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
                                 {label}
@@ -132,16 +156,11 @@ pub fn MoneyCard(
                     }
                 }
 
-                div { class: "min-w-0",
-                    p { class: "truncate text-sm font-semibold leading-tight", {name} }
-                    p { class: "mt-1 text-xs text-muted-foreground", {next_text} }
+                p { class: "text-2xl font-extrabold tracking-tight {price}",
+                    ConvertedAmount { amount, currency }
                 }
 
-                p { class: "text-2xl font-extrabold tracking-tight",
-                    ConvertedAmount { amount: amount, currency: currency.clone() }
-                }
-
-                div { class: "flex flex-wrap items-center gap-1.5",
+                div { class: "flex flex-wrap items-center gap-1.5 {metadata}",
                     span {
                         class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
                         style: "color: {account_color}; background-color: {account_color}15; border: 1px solid {account_color}25;",
@@ -156,31 +175,31 @@ pub fn MoneyCard(
                             {label}
                         }
                     }
-                    if can_history {
-                        IconButton {
-                            label: "Payment history".to_string(),
-                            size: ButtonSize::IconSm,
-                            radius: ButtonRadius::Lg,
-                            class: "ml-auto text-muted-foreground hover:bg-muted".to_string(),
-                            onclick: move |_| on_history.call(()),
-                            History { size: 15 }
-                        }
-                    }
-                    if can_pay {
-                        IconButton {
-                            label: "Pay".to_string(),
-                            size: ButtonSize::IconSm,
-                            radius: ButtonRadius::Lg,
-                            class: (if can_history { "text-primary hover:bg-primary/10" } else { "ml-auto text-primary hover:bg-primary/10" }).to_string(),
-                            onclick: move |_| on_pay.call(()),
-                            Banknote { size: 15 }
-                        }
-                    }
                 }
 
                 if !selection_mode {
-                    div { class: "mt-auto flex items-center gap-0.5 pt-1",
-                        Tooltip { content: notes.clone(),
+                    div { class: "mt-auto flex flex-wrap items-center gap-0.5 pt-1 min-[900px]:mt-0 min-[900px]:pt-0",
+                        if can_history {
+                            IconButton {
+                                label: "Payment history".to_string(),
+                                size: ButtonSize::IconSm,
+                                radius: ButtonRadius::Lg,
+                                class: "text-muted-foreground hover:bg-muted".to_string(),
+                                onclick: move |_| on_history.call(()),
+                                History { size: 15 }
+                            }
+                        }
+                        if can_pay {
+                            IconButton {
+                                label: "Pay".to_string(),
+                                size: ButtonSize::IconSm,
+                                radius: ButtonRadius::Lg,
+                                class: "text-primary hover:bg-primary/10".to_string(),
+                                onclick: move |_| on_pay.call(()),
+                                Banknote { size: 15 }
+                            }
+                        }
+                        Tooltip { content: notes,
                             IconButton {
                                 label: "Notes".to_string(),
                                 size: ButtonSize::IconSm,
