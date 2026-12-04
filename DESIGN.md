@@ -738,8 +738,10 @@ new instruction here.
   either removes the other), and that row shows the *Debt payment* badge and
   opens the debt's history. These rows are their own **Debt payments** type: they
   never appear among the one-off cards, have no history button, and are only
-  Active in their own month. Under the **Debts** pill a **Payments** pill slides
-  out and stays attached to it, sharing one capsule (width and opacity, 200 ms); the debt card counts its payments next to its
+  Active in their own month. Selecting **Debts** narrows the row to the clear X,
+  Debts and a **Payments** pill that slides out attached beneath it — Debts stays
+  a complete pill with no left border on Payments, so it overlaps it — and all
+  three fit a phone without scrolling; the debt card counts its payments next to its
   action icons (no extra height, the whole card is a pointer) and unfolds them
   as a deck beneath itself. Selecting any filter other than All shows a leading
   X that returns to All. The pay dialog asks for the amount and the date,

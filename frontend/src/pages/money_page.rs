@@ -849,7 +849,8 @@ pub fn MoneyPage() -> Element {
     let needle_dialog = needle.clone();
     let needle_sheet_account = needle.clone();
     let needle_sheet_category = needle.clone();
-    let payments_pill_class = if matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment) {
+    let debt_view = matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment);
+    let payments_pill_class = if debt_view {
         "max-w-[220px] overflow-hidden opacity-100 transition-all duration-200 ease-out"
     } else {
         "max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-in"
@@ -902,26 +903,37 @@ pub fn MoneyPage() -> Element {
                             }
                         }
                         for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
+                            if !matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment)
+                                || option == MoneyKind::Debt
+                            {
                             button {
                                 key: "{option:?}",
                                 r#type: "button",
                                 class: format!(
-                                    "{} {}",
+                                    "{} {} {}",
                                     if filter() == option || (option == MoneyKind::Debt && filter() == MoneyKind::DebtPayment) {
                                         "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
                                     } else {
                                         "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
                                     },
-                                    if option == MoneyKind::Debt && matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment) {
-                                        "rounded-r-none border-r-0"
+                                    if option == MoneyKind::Debt {
+                                        "relative z-10"
+                                    } else {
+                                        ""
+                                    },
+                                    if option == MoneyKind::Debt && debt_view {
+                                        "px-3 text-xs"
                                     } else {
                                         ""
                                     }
                                 ),
                                 aria_label: format!("{} {count}", option.label()),
-                                onclick: move |_| filter.set(option),
+                                onclick: move |_| {
+                                    filter.set(option);
+                                },
                                 {option.label()}
                                 span { class: "text-xs tabular-nums text-muted-foreground", "{count}" }
+                            }
                             }
                         }
                         // A second pill slides out of Debts, the way a nested
@@ -932,9 +944,9 @@ pub fn MoneyPage() -> Element {
                                 r#type: "button",
                                 aria_label: format!("Payments {debt_payment_count}"),
                                 class: if filter() == MoneyKind::DebtPayment {
-                                    "-ml-2 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-l-none rounded-r-full border border-primary/40 bg-primary/10 px-4 text-sm font-medium text-foreground"
+                                    "-ml-3 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-l-0 border-primary/40 bg-primary/10 px-3 text-xs font-medium text-foreground"
                                 } else {
-                                    "-ml-2 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-l-none rounded-r-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                    "-ml-3 inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-l-0 border-border/60 px-3 text-xs text-muted-foreground transition-colors hover:text-foreground"
                                 },
                                 onclick: move |_| filter.set(MoneyKind::DebtPayment),
                                 "Payments"
