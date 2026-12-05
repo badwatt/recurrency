@@ -37,7 +37,6 @@ pub fn NotesSubscriptionDialog(
             on_close: move |_| open.set(false),
             title: title,
             footer: rsx! {
-                div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2",
                     Button {
                         variant: ButtonVariant::Outline,
                         onclick: move |_| open.set(false),
@@ -66,7 +65,6 @@ pub fn NotesSubscriptionDialog(
                         },
                         if saving() { "Saving..." } else { "Save" }
                     }
-                }
             },
             Textarea {
                 class: "min-h-[120px] resize-none",

@@ -1539,7 +1539,6 @@ pub fn MoneyPage() -> Element {
                 on_close: move |_| pay_for.set(None),
                 title: "Record a payment".to_string(),
                 footer: Some(rsx! {
-                    div { class: "flex justify-end gap-2",
                         Button {
                             variant: ButtonVariant::Outline,
                             size: ButtonSize::Sm,
@@ -1587,7 +1586,6 @@ pub fn MoneyPage() -> Element {
                             },
                             "Pay"
                         }
-                    }
                 }),
                 div { class: "space-y-3",
                     p { class: "text-sm text-muted-foreground", "How much of this debt was paid?" }
@@ -1615,7 +1613,6 @@ pub fn MoneyPage() -> Element {
                 on_close: move |_| confirm_delete.set(false),
                 title: "Delete the selection",
                 footer: Some(rsx! {
-                    div { class: "flex justify-end gap-2",
                         Button {
                             variant: ButtonVariant::Outline,
                             size: ButtonSize::Sm,
@@ -1645,7 +1642,6 @@ pub fn MoneyPage() -> Element {
                             },
                             Trash { size: 15 }
                         }
-                    }
                 }),
                 p { class: "text-sm text-muted-foreground",
                     "This removes the selected items and cannot be undone."

@@ -74,6 +74,23 @@ pub fn DeleteAccountCard() -> Element {
                 error.set(String::new());
             },
             title: "Delete account".to_string(),
+            footer: Some(rsx! {
+                Button {
+                    variant: ButtonVariant::Outline,
+                    onclick: move |_| {
+                        open.set(false);
+                        password.set(String::new());
+                        error.set(String::new());
+                    },
+                    "Cancel"
+                }
+                Button {
+                    variant: ButtonVariant::Destructive,
+                    disabled: busy(),
+                    onclick: delete,
+                    if busy() { "Deleting..." } else { "Delete account" }
+                }
+            }),
             div { class: "space-y-4",
                 p { class: "text-sm text-muted-foreground",
                     "This permanently deletes your account, subscriptions, one-off payments, accounts, categories and notification settings."
@@ -89,23 +106,6 @@ pub fn DeleteAccountCard() -> Element {
                 }
                 if !error().is_empty() {
                     p { class: "text-sm text-destructive", role: "alert", {error()} }
-                }
-                div { class: "flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end",
-                    Button {
-                        variant: ButtonVariant::Outline,
-                        onclick: move |_| {
-                            open.set(false);
-                            password.set(String::new());
-                            error.set(String::new());
-                        },
-                        "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Destructive,
-                        disabled: busy(),
-                        onclick: delete,
-                        if busy() { "Deleting..." } else { "Delete account" }
-                    }
                 }
             }
         }

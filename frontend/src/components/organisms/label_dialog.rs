@@ -213,20 +213,18 @@ pub fn LabelDialog(
             on_close: move |_| target.set(None),
             title,
             footer: Some(rsx! {
-                div { class: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-                    Button {
-                        variant: ButtonVariant::Outline,
-                        size: ButtonSize::Sm,
-                        onclick: move |_| target.set(None),
-                        "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        size: ButtonSize::Sm,
-                        disabled: saving_value,
-                        onclick: save,
-                        if saving_value { "Saving…" } else { "Save" }
-                    }
+                Button {
+                    variant: ButtonVariant::Outline,
+                    size: ButtonSize::Sm,
+                    onclick: move |_| target.set(None),
+                    "Cancel"
+                }
+                Button {
+                    variant: ButtonVariant::Primary,
+                    size: ButtonSize::Sm,
+                    disabled: saving_value,
+                    onclick: save,
+                    if saving_value { "Saving…" } else { "Save" }
                 }
             }),
             div { class: "space-y-4",

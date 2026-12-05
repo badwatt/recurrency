@@ -647,6 +647,20 @@ pub fn DebtsPage() -> Element {
                 open: dialog_open(),
                 on_close: move |_| dialog_open.set(false),
                 title: if editing_id().is_some() { "Edit Debt".to_string() } else { "Add Debt".to_string() },
+                footer: Some(rsx! {
+                    Button {
+                        variant: ButtonVariant::Outline,
+                        aria_label: Some("Cancel the debt".to_string()),
+                        onclick: move |_| dialog_open.set(false),
+                        "Cancel"
+                    }
+                    Button {
+                        disabled: saving(),
+                        aria_label: Some("Save debt".to_string()),
+                        onclick: save,
+                        if saving() { "Saving…" } else if editing_id().is_some() { "Save changes" } else { "Add Debt" }
+                    }
+                }),
                 div { class: "space-y-4",
                     Field { label: "Name", required: true,
                         Input {
@@ -817,20 +831,6 @@ pub fn DebtsPage() -> Element {
                     if !error().is_empty() {
                         p { class: "text-sm text-destructive", {error()} }
                     }
-                    div { class: "flex justify-end gap-2 pt-2",
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            aria_label: Some("Cancel the debt".to_string()),
-                            onclick: move |_| dialog_open.set(false),
-                            "Cancel"
-                        }
-                        Button {
-                            disabled: saving(),
-                            aria_label: Some("Save debt".to_string()),
-                            onclick: save,
-                            if saving() { "Saving…" } else if editing_id().is_some() { "Save changes" } else { "Add Debt" }
-                        }
-                    }
                 }
             }
 
@@ -838,6 +838,17 @@ pub fn DebtsPage() -> Element {
                 open: pay_open(),
                 on_close: move |_| pay_open.set(false),
                 title: "Record payment",
+                footer: Some(rsx! {
+                    Button {
+                        variant: ButtonVariant::Outline,
+                        onclick: move |_| pay_open.set(false),
+                        "Cancel"
+                    }
+                    Button {
+                        onclick: submit_payment,
+                        "Record payment"
+                    }
+                }),
                 div { class: "space-y-4",
                     if let Some(debt) = pay_debt() {
                         p { class: "text-sm text-muted-foreground",
@@ -874,17 +885,6 @@ pub fn DebtsPage() -> Element {
                     }
                     if !pay_error().is_empty() {
                         p { class: "text-sm text-destructive", {pay_error()} }
-                    }
-                    div { class: "flex justify-end gap-2",
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            onclick: move |_| pay_open.set(false),
-                            "Cancel"
-                        }
-                        Button {
-                            onclick: submit_payment,
-                            "Record payment"
-                        }
                     }
                 }
             }
@@ -943,29 +943,29 @@ pub fn DebtsPage() -> Element {
                 open: delete_open(),
                 on_close: move |_| delete_open.set(false),
                 title: "Delete debt",
+                footer: Some(rsx! {
+                    Button {
+                        variant: ButtonVariant::Outline,
+                        onclick: move |_| delete_open.set(false),
+                        "Cancel"
+                    }
+                    Button {
+                        variant: ButtonVariant::Destructive,
+                        onclick: move |_| {
+                            let Some(debt) = delete_debt() else { return };
+                            spawn(async move {
+                                let _ = crate::storage::Storage::delete_debt(&debt.id).await;
+                                delete_open.set(false);
+                                load.call(());
+                            });
+                        },
+                        "Delete"
+                    }
+                }),
                 div { class: "space-y-4",
                     if let Some(debt) = delete_debt() {
                         p { class: "text-sm",
                             "Delete “{debt.name}”? Its payment history will be removed. Automatic debts also remove their linked subscription."
-                        }
-                    }
-                    div { class: "flex justify-end gap-2",
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            onclick: move |_| delete_open.set(false),
-                            "Cancel"
-                        }
-                        Button {
-                            variant: ButtonVariant::Destructive,
-                            onclick: move |_| {
-                                let Some(debt) = delete_debt() else { return };
-                                spawn(async move {
-                                    let _ = crate::storage::Storage::delete_debt(&debt.id).await;
-                                    delete_open.set(false);
-                                    load.call(());
-                                });
-                            },
-                            "Delete"
                         }
                     }
                 }

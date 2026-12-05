@@ -1,4 +1,5 @@
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
+use crate::components::dialog::Dialog;
 use crate::models::subscription::CalendarItem;
 use crate::state::subscriptions::SUBSCRIPTIONS;
 use crate::storage::Storage;
@@ -15,11 +16,6 @@ pub fn DeleteSubscriptionDialog(
     current_month: Signal<u32>,
 ) -> Element {
     let mut deleting = use_signal(|| false);
-    crate::state::back::use_closes_on_back(
-        "delete confirmation",
-        confirm_id().is_some(),
-        move || confirm_id.set(None),
-    );
     let handle_delete_confirm = move |_| {
         if deleting() {
             return;
@@ -46,33 +42,35 @@ pub fn DeleteSubscriptionDialog(
     };
 
     rsx! {
-        div { class: "fixed inset-0 z-[70] flex items-center justify-center bg-black/50",
-            div { class: "bg-background rounded-none sm:rounded-lg p-4 sm:p-6 w-full sm:w-80 space-y-4 shadow-lg h-dvh sm:h-auto flex flex-col",
-                h3 { class: "font-semibold", "Delete subscription?" }
-                p { class: "text-sm text-muted-foreground",
-                    "This action cannot be undone."
+        Dialog {
+            open: true,
+            on_close: move |_| {
+                if !deleting() {
+                    confirm_id.set(None);
                 }
-                div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2",
-                    Button {
-                        variant: ButtonVariant::Outline,
-                        size: ButtonSize::Sm,
-                        disabled: deleting(),
-                        onclick: move |_| {
-                            if !deleting() {
-                                confirm_id.set(None);
-                            }
-                        },
-                        "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Destructive,
-                        size: ButtonSize::Sm,
-                        disabled: deleting(),
-                        onclick: handle_delete_confirm,
-                        if deleting() { "Deleting..." } else { "Delete" }
-                    }
+            },
+            title: "Delete subscription?".to_string(),
+            footer: Some(rsx! {
+                Button {
+                    variant: ButtonVariant::Outline,
+                    size: ButtonSize::Sm,
+                    disabled: deleting(),
+                    onclick: move |_| {
+                        if !deleting() {
+                            confirm_id.set(None);
+                        }
+                    },
+                    "Cancel"
                 }
-            }
+                Button {
+                    variant: ButtonVariant::Destructive,
+                    size: ButtonSize::Sm,
+                    disabled: deleting(),
+                    onclick: handle_delete_confirm,
+                    if deleting() { "Deleting..." } else { "Delete" }
+                }
+            }),
+            p { class: "text-sm text-muted-foreground", "This action cannot be undone." }
         }
     }
 }

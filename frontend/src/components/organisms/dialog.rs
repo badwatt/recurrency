@@ -142,7 +142,11 @@ pub fn Dialog(
 
                 if let Some(footer) = footer {
                     div { class: "p-4 sm:p-6 border-t border-border shrink-0",
-                        {footer}
+                        // One action layout for every dialog: the primary sits
+                        // on top on a phone and on the right on a wide screen.
+                        div { class: "dialog-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+                            {footer}
+                        }
                     }
                 }
             }

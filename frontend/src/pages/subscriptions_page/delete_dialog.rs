@@ -19,7 +19,6 @@ pub fn DeleteSubscriptionDialog(confirm_id: Signal<Option<Uuid>>) -> Element {
             },
             title: "Delete subscription?".to_string(),
             footer: rsx! {
-                div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2",
                     Button {
                         variant: ButtonVariant::Outline,
                         size: ButtonSize::Sm,
@@ -55,7 +54,6 @@ pub fn DeleteSubscriptionDialog(confirm_id: Signal<Option<Uuid>>) -> Element {
                         },
                         if deleting() { "Deleting..." } else { "Delete" }
                     }
-                }
             },
             p { class: "text-sm text-muted-foreground", "This action cannot be undone." }
         }
@@ -77,7 +75,6 @@ pub fn BulkDeleteSubscriptionsDialog(ids: Signal<Vec<Uuid>>, on_done: EventHandl
             },
             title: format!("Delete {count} subscription{}?", if count == 1 { "" } else { "s" }),
             footer: rsx! {
-                div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2",
                     Button {
                         variant: ButtonVariant::Outline,
                         size: ButtonSize::Sm,
@@ -113,7 +110,6 @@ pub fn BulkDeleteSubscriptionsDialog(ids: Signal<Vec<Uuid>>, on_done: EventHandl
                         },
                         if deleting() { "Deleting..." } else { "Delete" }
                     }
-                }
             },
             p { class: "text-sm text-muted-foreground", "This action cannot be undone." }
         }
