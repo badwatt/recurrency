@@ -43,7 +43,7 @@ impl BackupServiceTrait for SqlxBackupService {
         .fetch_all(&self.pool)
         .await?;
         let subscriptions = sqlx::query_as::<_, Subscription>(
-            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, created_at, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at",
+            "SELECT id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -61,7 +61,7 @@ impl BackupServiceTrait for SqlxBackupService {
         .fetch_all(&self.pool)
         .await?;
         let debt_payments = sqlx::query_as::<_, DebtPayment>(
-            "SELECT id, debt_id, user_id, amount, paid_on, note, created_at FROM debt_payments WHERE user_id = $1 ORDER BY paid_on",
+            "SELECT id, debt_id, user_id, amount, paid_on, note, one_off_payment_id, created_at FROM debt_payments WHERE user_id = $1 ORDER BY paid_on",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -161,7 +161,7 @@ impl BackupServiceTrait for SqlxBackupService {
         }
         for subscription in &backup.subscriptions {
             sqlx::query(
-                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
+                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, schedule_day, schedule_month, recurrence, payment_anchor, end_date, next_billing_date, is_active, notes, logo_url, kind, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)",
             )
             .bind(subscription.id)
             .bind(user_id)
@@ -180,6 +180,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(subscription.is_active)
             .bind(&subscription.notes)
             .bind(&subscription.logo_url)
+            .bind(&subscription.kind)
             .bind(subscription.created_at)
             .bind(subscription.updated_at)
             .execute(&mut *tx)
@@ -207,7 +208,7 @@ impl BackupServiceTrait for SqlxBackupService {
         }
         for debt in &backup.debts {
             sqlx::query(
-                "INSERT INTO debts (id, user_id, account_id, category_id, name, currency, total_amount, remaining_amount, debt_type, monthly_payment, payment_days, first_payment, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
+                "INSERT INTO debts (id, user_id, account_id, category_id, name, currency, total_amount, remaining_amount, debt_type, monthly_payment, payment_days, recurrence, first_payment, next_payment_date, subscription_id, is_active, notes, logo_url, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)",
             )
             .bind(debt.id)
             .bind(user_id)
@@ -220,6 +221,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(&debt.debt_type)
             .bind(debt.monthly_payment)
             .bind(&debt.payment_days)
+            .bind(&debt.recurrence)
             .bind(debt.first_payment)
             .bind(debt.next_payment_date)
             .bind(debt.subscription_id)
@@ -233,7 +235,7 @@ impl BackupServiceTrait for SqlxBackupService {
         }
         for payment in &backup.debt_payments {
             sqlx::query(
-                "INSERT INTO debt_payments (id, debt_id, user_id, amount, paid_on, note, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+                "INSERT INTO debt_payments (id, debt_id, user_id, amount, paid_on, note, one_off_payment_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
             )
             .bind(payment.id)
             .bind(payment.debt_id)
@@ -241,6 +243,7 @@ impl BackupServiceTrait for SqlxBackupService {
             .bind(payment.amount)
             .bind(payment.paid_on)
             .bind(&payment.note)
+            .bind(payment.one_off_payment_id)
             .bind(payment.created_at)
             .execute(&mut *tx)
             .await?;

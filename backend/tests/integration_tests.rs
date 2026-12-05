@@ -629,6 +629,153 @@ async fn subscription_update_name(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn subscription_update_switches_kind(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let sub = create_subscription(&pool, user_id, "Gym", Decimal::from(3000), "monthly").await;
+
+    let req = UpdateSubscriptionRequest {
+        kind: Some("budget".to_string()),
+        ..Default::default()
+    };
+    let updated = SubscriptionService::update(&pool, user_id, sub.id, req)
+        .await
+        .unwrap();
+    assert_eq!(updated.kind, "budget");
+
+    let stored: String = sqlx::query_scalar("SELECT kind FROM subscriptions WHERE id = $1")
+        .bind(sub.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, "budget");
+}
+
+#[sqlx::test]
+async fn backup_export_and_import_keep_kind_and_debt_plan(pool: PgPool) {
+    use backend::backup::models::UserBackup;
+    use backend::backup::service::{BackupServiceTrait, SqlxBackupService};
+
+    let (user_id, _) = create_test_user(&pool).await;
+    let mut budget =
+        create_subscription(&pool, user_id, "Gym", Decimal::from(3000), "monthly").await;
+    budget = SubscriptionService::update(
+        &pool,
+        user_id,
+        budget.id,
+        UpdateSubscriptionRequest {
+            kind: Some("budget".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let debt = DebtService::create(
+        &pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Loan".into(),
+            total_amount: Decimal::from(500),
+            currency: "EUR".into(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            debt_type: "manual".into(),
+            monthly_payment: Some(Decimal::from(50)),
+            payment_days: vec![20],
+            recurrence: None,
+            first_payment: Some(NaiveDate::from_ymd_opt(2024, 3, 20).unwrap()),
+            notes: None,
+            logo_url: None,
+        },
+    )
+    .await
+    .expect("debt fixture");
+
+    // The debt carries a recurrence the API cannot create yet (weekly plan).
+    sqlx::query("UPDATE debts SET recurrence = $2 WHERE id = $1")
+        .bind(debt.id)
+        .bind(sqlx::types::Json(
+            backend::subscriptions::models::Recurrence {
+                interval: 3,
+                unit: "week".to_string(),
+                days: Vec::new(),
+                weekdays: vec![3],
+                dates: Vec::new(),
+            },
+        ))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            amount: Decimal::from(10),
+            paid_on: NaiveDate::from_ymd_opt(2024, 4, 20).unwrap(),
+            note: Some("First instalment".to_string()),
+        },
+    )
+    .await
+    .expect("debt payment fixture");
+
+    let service = SqlxBackupService::new(pool.clone());
+    let exported = service.export(user_id).await.expect("backup exports");
+    assert_eq!(exported.debt_payments.len(), 1);
+    let budget_row = exported
+        .subscriptions
+        .iter()
+        .find(|row| row.id == budget.id)
+        .expect("the budget is in the backup");
+    assert_eq!(budget_row.kind, "budget");
+
+    sqlx::query("DELETE FROM debt_payments WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM debts WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM subscriptions WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let encoded = serde_json::to_value(&exported).unwrap();
+    let decoded: UserBackup = serde_json::from_value(encoded).unwrap();
+    service
+        .import(user_id, decoded)
+        .await
+        .expect("backup imports");
+
+    let restored: String = sqlx::query_scalar("SELECT kind FROM subscriptions WHERE id = $1")
+        .bind(budget.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(restored, "budget");
+    let restored_payment: (Decimal, Option<Uuid>) = sqlx::query_as(
+        "SELECT amount, one_off_payment_id FROM debt_payments WHERE debt_id = $1",
+    )
+    .bind(debt.id)
+    .fetch_one(&pool)
+    .await
+    .expect("the payment survives the round trip");
+    assert_eq!(restored_payment.0, Decimal::from(10));
+
+    let restored_debt = DebtService::get_by_id(&pool, user_id, debt.id)
+        .await
+        .expect("the debt survives the round trip");
+    assert_eq!(restored_debt.recurrence.unit, "week");
+    assert_eq!(restored_debt.recurrence.interval, 3);
+    assert_eq!(restored_debt.recurrence.weekdays, vec![3]);
+}
+
+#[sqlx::test]
 async fn subscription_update_deactivate(pool: PgPool) {
     let (user_id, _) = create_test_user(&pool).await;
     let sub = create_subscription(&pool, user_id, "Netflix", Decimal::from(1599), "monthly").await;
@@ -2694,6 +2841,13 @@ async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
         .await
         .unwrap();
     DemoService::reset_demo_data(&pool, demo_id).await.unwrap();
+
+    let demo_name: String = sqlx::query_scalar("SELECT name FROM users WHERE id = $1")
+        .bind(demo_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(demo_name, "John Doe");
 
     let subscriptions: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM subscriptions WHERE user_id = $1")

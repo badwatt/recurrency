@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Dialog actions stack the primary button above Cancel on a phone: the shared
+  `Dialog` footer owns the layout, and every caller drops its own row.
+- Editing a money item can change its kind. A subscription becomes a budget in
+  place; saving it as a one-off or a debt writes the new record first and then
+  removes the old one. Switching no longer wipes what is already typed.
+- Backup download works again: the export query returns the `kind` of each plan,
+  each payment's `one_off_payment_id` and a debt's `recurrence`, and a restore
+  writes all three back instead of rejecting the file.
+- The demo account is named **John Doe**.
 - One editor for accounts and categories: the dashboard, Settings ▸ Accounts &
   categories and the inline `Create "…"` of a picker all open the same dialog.
   It is full screen on a phone and a 512 px card on a wide screen, and its Name

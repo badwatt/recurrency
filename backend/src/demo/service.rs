@@ -47,7 +47,7 @@ impl DemoService {
         sqlx::query(
             r#"
             INSERT INTO users (id, email, password_hash, name, currency, verified, created_at, updated_at)
-            VALUES ($1, $2, $3, 'Demo User', 'EUR', true, NOW(), NOW())
+            VALUES ($1, $2, $3, $4, 'EUR', true, NOW(), NOW())
             ON CONFLICT (email) DO UPDATE SET
                 password_hash = EXCLUDED.password_hash,
                 verified = true,
@@ -58,6 +58,7 @@ impl DemoService {
         .bind(Uuid::new_v4())
         .bind(email)
         .bind(password_hash)
+        .bind(crate::shared::constants::DEMO_USER_NAME)
         .execute(pool)
         .await
         .map_err(|e| format!("Failed to init demo user: {}", e))?;
@@ -75,9 +76,10 @@ impl DemoService {
         seed_debts(pool, user_id, &accounts, &categories).await?;
 
         sqlx::query(
-            "UPDATE users SET currency = 'EUR', name = 'Demo User', verified = true, updated_at = NOW() WHERE id = $1",
+            "UPDATE users SET currency = 'EUR', name = $2, verified = true, updated_at = NOW() WHERE id = $1",
         )
         .bind(user_id)
+        .bind(crate::shared::constants::DEMO_USER_NAME)
         .execute(pool)
         .await
         .map_err(|e| e.to_string())?;
