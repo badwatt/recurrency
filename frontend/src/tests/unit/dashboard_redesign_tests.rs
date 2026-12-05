@@ -127,8 +127,12 @@ fn dashboard_has_one_upcoming_list_and_no_manual_panel() {
         "the separate manual payments panel must be gone"
     );
     assert!(
-        production.contains("All scheduled payments left this month."),
-        "upcoming payments must describe the date range"
+        production.contains("The next payments left this month."),
+        "upcoming payments must describe what is on screen"
+    );
+    assert!(
+        production.contains("Every payment this month."),
+        "expanding must say the whole month is listed"
     );
     assert!(
         production.contains("One-off payment"),

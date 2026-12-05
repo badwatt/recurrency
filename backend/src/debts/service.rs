@@ -568,7 +568,7 @@ impl DebtService {
                 pool,
                 user_id,
                 CreateOneOffPaymentRequest {
-                    name: format!("Debt payment: {}", debt.name),
+                    name: format!("Amortization: {}", debt.name),
                     amount: req.amount,
                     currency: debt.currency.clone(),
                     date: req.paid_on,

@@ -5,6 +5,42 @@ pub fn count_label(count: i64, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
+/// Read an amount the way people write it: `9,99`, `9.99`, `1.234,56`,
+/// `1,234.56`, with or without spaces and a currency symbol.
+///
+/// A lone `,` is the decimal separator unless it splits a three-digit group
+/// (`1,234`), which is how thousands are written in English.
+pub fn parse_amount(input: &str) -> Option<Decimal> {
+    let cleaned: String = input
+        .chars()
+        .filter(|character| {
+            !character.is_whitespace() && !matches!(character, '€' | '$' | '£' | '¥')
+        })
+        .collect();
+    if cleaned.is_empty() || cleaned == "-" {
+        return None;
+    }
+    let normalized = match (cleaned.contains('.'), cleaned.contains(',')) {
+        (true, true) => {
+            if cleaned.rfind('.') > cleaned.rfind(',') {
+                cleaned.replace(',', "")
+            } else {
+                cleaned.replace('.', "").replace(',', ".")
+            }
+        }
+        (false, true) => {
+            let decimals = cleaned.rsplit(',').next().unwrap_or_default().len();
+            if cleaned.matches(',').count() == 1 && decimals == 3 {
+                cleaned.replace(',', "")
+            } else {
+                cleaned.replace(',', ".")
+            }
+        }
+        _ => cleaned,
+    };
+    normalized.parse::<Decimal>().ok()
+}
+
 /// Format an amount as currency string (e.g., "€1,500.00", "$9.99", "¥1,500")
 /// Mirrors the JS Intl.NumberFormat behavior from the React frontend.
 pub fn format_currency(amount: Decimal, currency: &str) -> String {
@@ -232,6 +268,21 @@ mod tests {
     #[test]
     fn add_thousands_separators_seven_digits() {
         assert_eq!(add_thousands_separators("5000000"), "5,000,000");
+    }
+
+    #[test]
+    fn amounts_accept_a_comma_or_a_dot() {
+        assert_eq!(parse_amount("9,99"), Some(dec!(9.99)));
+        assert_eq!(parse_amount("9.99"), Some(dec!(9.99)));
+        assert_eq!(parse_amount(" 9,99 "), Some(dec!(9.99)));
+        assert_eq!(parse_amount("1.234,56"), Some(dec!(1234.56)));
+        assert_eq!(parse_amount("1,234.56"), Some(dec!(1234.56)));
+        assert_eq!(parse_amount("1,234"), Some(dec!(1234)));
+        assert_eq!(parse_amount("12,5"), Some(dec!(12.5)));
+        assert_eq!(parse_amount("€9,99"), Some(dec!(9.99)));
+        assert_eq!(parse_amount("-3,50"), Some(dec!(-3.5)));
+        assert_eq!(parse_amount(""), None);
+        assert_eq!(parse_amount("abc"), None);
     }
 
     #[test]

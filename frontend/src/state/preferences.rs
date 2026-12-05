@@ -85,6 +85,8 @@ pub struct PreferencesState {
     theme_from_local: bool,
     /// True when the current theme still needs to be written to the server.
     theme_dirty: bool,
+    /// True when the list/grid choice still needs to be written to the server.
+    view_dirty: bool,
 }
 
 impl Default for PreferencesState {
@@ -98,6 +100,7 @@ impl Default for PreferencesState {
             view_from_local: false,
             theme_from_local: false,
             theme_dirty: false,
+            view_dirty: false,
         }
     }
 }
@@ -129,6 +132,15 @@ impl PreferencesState {
     /// Mark the current theme as persisted on the server.
     pub fn mark_theme_synced(&mut self) {
         self.theme_dirty = false;
+    }
+
+    /// Whether the list/grid choice still needs to reach the server.
+    pub fn view_dirty(&self) -> bool {
+        self.view_dirty
+    }
+
+    pub fn mark_view_synced(&mut self) {
+        self.view_dirty = false;
     }
 
     pub fn set_show_updates(&mut self, show: bool) {
@@ -187,6 +199,10 @@ impl PreferencesState {
     pub fn apply_server_theme(&mut self, prefs: &PreferencesResponse) -> Option<String> {
         if self.theme_dirty {
             return Some(self.preferences.theme.clone());
+        }
+        if VALID_VIEWS.contains(&prefs.subscriptions_view.as_str()) && !self.view_dirty {
+            self.preferences.subscriptions_view = prefs.subscriptions_view.clone();
+            persist_local(VIEW_KEY, VIEW_FILE, &self.preferences.subscriptions_view);
         }
         if prefs.theme_is_set {
             self.preferences.theme = prefs.theme.clone();
@@ -250,6 +266,7 @@ impl PreferencesState {
         if VALID_VIEWS.contains(&view.as_str()) {
             persist_local(VIEW_KEY, VIEW_FILE, &view);
             self.view_from_local = true;
+            self.view_dirty = true;
         }
         self.preferences.subscriptions_view = view;
     }

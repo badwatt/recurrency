@@ -1199,7 +1199,7 @@ pub async fn record_debt_payment(
     let payment_id = Uuid::new_v4();
     let one_off = {
         create_transaction(&crate::models::transaction::CreateTransactionRequest {
-            name: format!("Debt payment: {}", existing.name),
+            name: format!("Amortization: {}", existing.name),
             amount: req.amount,
             currency: existing.currency.clone(),
             date: req.paid_on,
@@ -1674,7 +1674,7 @@ pub async fn get_report_summary(
             name: txn.name.clone(),
             kind: if linked { "debt_payment" } else { "one_off" }.to_string(),
             label: if linked {
-                "Debt payment"
+                "Amortization"
             } else {
                 "One-off payment"
             }

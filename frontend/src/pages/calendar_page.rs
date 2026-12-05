@@ -3,6 +3,7 @@ use dioxus_icons::lucide::{Pencil, Plus, Receipt, Trash};
 use uuid::Uuid;
 
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant};
+use crate::components::confirm_dialog::ConfirmDialog;
 use crate::components::dialog::Dialog;
 use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
 use crate::components::logo_image_with_fallback;
@@ -15,6 +16,7 @@ use crate::pages::money_page::{MoneyKind, blank_target, edit_target_for, reload_
 use crate::state::accounts::ACCOUNTS;
 use crate::state::auth::AUTH;
 use crate::state::categories::CATEGORIES;
+use crate::state::debts::DEBTS;
 use crate::state::preferences::PREFERENCES;
 use crate::state::rates::RATES;
 use crate::state::subscriptions::SUBSCRIPTIONS;
@@ -24,10 +26,27 @@ use crate::utils::format::format_currency;
 use crate::utils::icons::icon_display;
 use chrono::{Datelike, Local, NaiveDate};
 
-mod delete_dialog;
 mod logic;
-use delete_dialog::DeleteSubscriptionDialog;
 pub use logic::*;
+
+/// What the delete confirmation will remove once accepted.
+#[derive(Debug, Clone, PartialEq)]
+enum CalendarDelete {
+    Subscription(Uuid),
+    OneOff(Uuid),
+}
+
+/// One row of the day dialog: the entry, its account styling and what its
+/// Edit button opens.
+struct DayItem {
+    entry: CalendarEntry,
+    account_name: String,
+    account_icon: String,
+    account_color: String,
+    edit_kind: EditKind,
+    edit_id: Uuid,
+    kind_label: String,
+}
 
 #[component]
 fn CalendarNavigation(
@@ -49,7 +68,15 @@ fn CalendarNavigation(
     }
 }
 
-type MobileCalendarRow = (String, String, String, String, Option<String>, bool, bool);
+type MobileCalendarRow = (
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    bool,
+    Option<String>,
+);
 
 #[component]
 fn CalendarPaymentRow(
@@ -59,7 +86,7 @@ fn CalendarPaymentRow(
     amount_str: String,
     logo_url: Option<String>,
     is_past: bool,
-    is_transaction: bool,
+    badge: Option<String>,
 ) -> Element {
     let row_class = if is_past {
         "rounded-lg border border-border bg-card p-3 opacity-55"
@@ -75,7 +102,7 @@ fn CalendarPaymentRow(
                     div { class: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10",
                         if let Some(url) = logo_url {
                             {logo_image_with_fallback(&format!("month-{id}"), Some(url.as_str()), &name, "h-6 w-6 rounded object-contain")}
-                        } else if is_transaction {
+                        } else if badge.is_some() {
                             span { class: "text-primary", Receipt { size: 16 } }
                         } else {
                             span { class: "text-primary", {icon_credit_card()} }
@@ -85,9 +112,9 @@ fn CalendarPaymentRow(
                         p { class: "truncate font-medium", {name} }
                         p { class: "text-sm text-muted-foreground",
                             {date_str}
-                            if is_transaction {
+                            if let Some(badge) = badge {
                                 span { class: "ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
-                                    "One-time"
+                                    {badge}
                                 }
                             }
                         }
@@ -110,8 +137,8 @@ pub fn CalendarPage() -> Element {
     // The same editor Money uses, opened on a record or on a pre-filled day.
     let mut edit_target = use_signal(|| None::<EditTarget>);
 
-    // Delete confirmation state
-    let mut delete_confirm_id = use_signal(|| None::<Uuid>);
+    // Delete confirmation state: the row waiting for a second tap.
+    let mut delete_target = use_signal(|| None::<CalendarDelete>);
 
     let year = current_year();
     let month = current_month();
@@ -139,6 +166,20 @@ pub fn CalendarPage() -> Element {
                 match Storage::list_subscriptions().await {
                     Ok(data) => SUBSCRIPTIONS.write().set_data(data),
                     Err(e) => SUBSCRIPTIONS.write().set_error(e.to_string()),
+                }
+            }
+        });
+    });
+
+    // Ensure debts are loaded so an amortization opens its debt.
+    use_effect(move || {
+        spawn(async move {
+            let state = DEBTS();
+            if !state.is_loading && state.debts.is_empty() && state.error.is_none() {
+                DEBTS.write().set_loading();
+                match Storage::list_debts().await {
+                    Ok(data) => DEBTS.write().set_data(data),
+                    Err(e) => DEBTS.write().set_error(e.to_string()),
                 }
             }
         });
@@ -248,7 +289,7 @@ pub fn CalendarPage() -> Element {
                 format_currency(entry.amount, &entry.currency),
                 entry.logo_url.clone(),
                 entry.date < today,
-                entry.kind == CalendarEntryKind::Transaction,
+                entry_badge(entry),
             )
         })
         .collect();
@@ -300,17 +341,55 @@ pub fn CalendarPage() -> Element {
     };
     let pick_month_mobile = pick_month;
 
-    // Selected day dialog data: gather CalendarItems with full display info
-    let selected_day_items: Vec<(CalendarEntry, String, String, String)> = selected_day()
+    // Selected day dialog data: every entry, with what its Edit button opens.
+    let selected_day_items: Vec<DayItem> = selected_day()
         .map(|(sy, sm, sd)| {
             let day_refs = entries_for_day(&entries, sy, sm, sd);
             day_refs
                 .iter()
                 .map(|entry| {
-                    let account_name = entry_account_name(entry);
-                    let account_icon = entry_account_icon(entry);
-                    let account_color = entry_account_color(entry);
-                    ((*entry).clone(), account_name, account_icon, account_color)
+                    let (edit_kind, edit_id) = match entry.kind {
+                        CalendarEntryKind::Subscription => {
+                            let is_budget = SUBSCRIPTIONS()
+                                .subscriptions
+                                .iter()
+                                .any(|sub| sub.id == entry.id && sub.kind == "budget");
+                            (
+                                if is_budget {
+                                    EditKind::Budget
+                                } else {
+                                    EditKind::Subscription
+                                },
+                                entry.id,
+                            )
+                        }
+                        CalendarEntryKind::Transaction => match entry.debt_id {
+                            // An amortization belongs to its debt: edit the plan.
+                            Some(debt_id) => (EditKind::Debt, debt_id),
+                            None => (EditKind::OneOff, entry.id),
+                        },
+                    };
+                    DayItem {
+                        entry: (*entry).clone(),
+                        account_name: entry_account_name(entry),
+                        account_icon: entry_account_icon(entry),
+                        account_color: entry_account_color(entry),
+                        edit_kind,
+                        edit_id,
+                        kind_label: match entry.kind {
+                            CalendarEntryKind::Subscription => {
+                                let kind = if edit_kind == EditKind::Budget {
+                                    "Budget"
+                                } else {
+                                    "Subscription"
+                                };
+                                format!("{kind} · {}", format_frequency(&entry.frequency))
+                            }
+                            CalendarEntryKind::Transaction => {
+                                entry_badge(entry).unwrap_or_else(|| "One-off payment".to_string())
+                            }
+                        },
+                    }
                 })
                 .collect::<Vec<_>>()
         })
@@ -327,9 +406,15 @@ pub fn CalendarPage() -> Element {
         })
         .unwrap_or_default();
 
-    // Handler: open edit dialog for a subscription
-    let mut handle_edit = move |sub_id: Uuid| {
-        edit_target.set(edit_target_for(MoneyKind::Subscription, sub_id));
+    // Handler: open the editor for any row, with the kind it really is.
+    let mut handle_edit = move |kind: EditKind, id: Uuid| {
+        let money_kind = match kind {
+            EditKind::Budget => MoneyKind::Budget,
+            EditKind::Subscription => MoneyKind::Subscription,
+            EditKind::OneOff => MoneyKind::OneOff,
+            EditKind::Debt => MoneyKind::Debt,
+        };
+        edit_target.set(edit_target_for(money_kind, id));
     };
     let mut open_new = move |day: NaiveDate| {
         let mut target = blank_target(EditKind::Subscription);
@@ -357,8 +442,8 @@ pub fn CalendarPage() -> Element {
         });
 
     // Handler: open delete confirmation
-    let mut handle_delete_request = move |sub_id: Uuid| {
-        delete_confirm_id.set(Some(sub_id));
+    let mut handle_delete_request = move |target: CalendarDelete| {
+        delete_target.set(Some(target));
     };
 
     rsx! {
@@ -435,7 +520,7 @@ pub fn CalendarPage() -> Element {
                                         "No upcoming payments left this month"
                                     }
                                 } else {
-                                    for (id, name, date_str, amount_str, logo_url, is_past, is_transaction) in &upcoming_display {
+                                    for (id, name, date_str, amount_str, logo_url, is_past, badge) in &upcoming_display {
                                         CalendarPaymentRow {
                                             key: "{id}",
                                             id: id.clone(),
@@ -444,7 +529,7 @@ pub fn CalendarPage() -> Element {
                                             amount_str: amount_str.clone(),
                                             logo_url: logo_url.clone(),
                                             is_past: *is_past,
-                                            is_transaction: *is_transaction,
+                                            badge: badge.clone(),
                                         }
                                     }
                                 }
@@ -457,7 +542,7 @@ pub fn CalendarPage() -> Element {
                                         }
                                         span { class: "text-xs text-muted-foreground", {payment_count_label(past_display.len())} }
                                     }
-                                    for (id, name, date_str, amount_str, logo_url, is_past, is_transaction) in &past_display {
+                                    for (id, name, date_str, amount_str, logo_url, is_past, badge) in &past_display {
                                         CalendarPaymentRow {
                                             key: "{id}",
                                             id: id.clone(),
@@ -466,7 +551,7 @@ pub fn CalendarPage() -> Element {
                                             amount_str: amount_str.clone(),
                                             logo_url: logo_url.clone(),
                                             is_past: *is_past,
-                                            is_transaction: *is_transaction,
+                                            badge: badge.clone(),
                                         }
                                     }
                                 }
@@ -615,7 +700,7 @@ pub fn CalendarPage() -> Element {
                         }
                         div { class: "flex items-center gap-2",
                             div { class: "h-4 w-4 rounded bg-muted" }
-                            span { "One-time" }
+                            span { "One-off payment" }
                         }
                     }
                 }
@@ -632,54 +717,58 @@ pub fn CalendarPage() -> Element {
                         p { class: "text-muted-foreground text-center py-4", "No payments scheduled" }
                     } else {
                         div { class: "space-y-3",
-                            for (item, cat_name, cat_icon, cat_color) in &selected_day_items {
+                            for item in &selected_day_items {
                                 {rsx! {
                                     div {
-                                        key: "{item.key()}",
-                                        class: if item.date < now { "rounded-lg border border-border p-4 space-y-2 opacity-50" } else { "rounded-lg border border-border p-4 space-y-2" },
+                                        key: "{item.entry.key()}",
+                                        class: if item.entry.date < now { "rounded-lg border border-border p-4 space-y-2 opacity-50" } else { "rounded-lg border border-border p-4 space-y-2" },
                                         // Top row: name + amount
                                         div { class: "flex items-start justify-between gap-2",
                                             div { class: "flex-1 min-w-0",
-                                                p { class: "font-semibold truncate", {item.name.to_string()} }
+                                                p { class: "font-semibold truncate", {item.entry.name.clone()} }
                                                 div { class: "flex items-center gap-2 mt-1 flex-wrap",
                                                     span {
                                                         class: "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-normal",
-                                                        style: "color: {cat_color}; background-color: {cat_color}15;",
-                                                        {icon_display(cat_icon)}
-                                                        {cat_name.to_string()}
+                                                        style: "color: {item.account_color}; background-color: {item.account_color}15;",
+                                                        {icon_display(&item.account_icon)}
+                                                        {item.account_name.clone()}
                                                     }
                                                     span { class: "text-xs text-muted-foreground",
-                                                        "{format_frequency(&item.frequency)}"
+                                                        {item.kind_label.clone()}
                                                     }
                                                 }
                                             }
                                             p { class: "amount-sensitive text-lg font-bold shrink-0",
-                                                "{format_currency(item.amount, &item.currency)}"
+                                                "{format_currency(item.entry.amount, &item.entry.currency)}"
                                             }
                                         }
-                                        if item.kind == CalendarEntryKind::Subscription {
-                                            div { class: "flex items-center gap-2 pt-1",
-                                                Button {
-                                                    variant: ButtonVariant::Outline,
-                                                    size: ButtonSize::Sm,
-                                                    onclick: {
-                                                        let sub_id = item.id;
-                                                        move |_| handle_edit(sub_id)
-                                                    },
-                                                    Pencil { size: 14 }
-                                                    "Edit"
-                                                }
-                                                Button {
-                                                    variant: ButtonVariant::Outline,
-                                                    size: ButtonSize::Sm,
-                                                    class: "text-red-600 hover:bg-red-50 dark:hover:bg-red-950",
-                                                    onclick: {
-                                                        let sub_id = item.id;
-                                                        move |_| handle_delete_request(sub_id)
-                                                    },
-                                                    Trash { size: 14 }
-                                                    "Delete"
-                                                }
+                                        div { class: "flex items-center gap-2 pt-1",
+                                            Button {
+                                                variant: ButtonVariant::Outline,
+                                                size: ButtonSize::Sm,
+                                                aria_label: Some(format!("Edit {}", item.entry.name)),
+                                                onclick: {
+                                                    let kind = item.edit_kind;
+                                                    let id = item.edit_id;
+                                                    move |_| handle_edit(kind, id)
+                                                },
+                                                Pencil { size: 14 }
+                                                "Edit"
+                                            }
+                                            Button {
+                                                variant: ButtonVariant::Outline,
+                                                size: ButtonSize::Sm,
+                                                class: "text-red-600 hover:bg-red-50 dark:hover:bg-red-950",
+                                                aria_label: Some(format!("Delete {}", item.entry.name)),
+                                                onclick: {
+                                                    let target = match item.entry.kind {
+                                                        CalendarEntryKind::Subscription => CalendarDelete::Subscription(item.entry.id),
+                                                        CalendarEntryKind::Transaction => CalendarDelete::OneOff(item.entry.id),
+                                                    };
+                                                    move |_| handle_delete_request(target.clone())
+                                                },
+                                                Trash { size: 14 }
+                                                "Delete"
                                             }
                                         }
                                     }
@@ -702,13 +791,46 @@ pub fn CalendarPage() -> Element {
                 },
             }
 
-            // Delete confirmation dialog
-            if delete_confirm_id().is_some() {
-                DeleteSubscriptionDialog {
-                    confirm_id: delete_confirm_id,
-                    calendar_items: calendar_items,
-                    current_year: current_year,
-                    current_month: current_month,
+            // Delete confirmation dialog: subscriptions and one-off payments alike.
+            if let Some(target) = delete_target() {
+                {
+                    let (title, description) = match target {
+                        CalendarDelete::Subscription(_) => (
+                            "Delete subscription?".to_string(),
+                            "This action cannot be undone.".to_string(),
+                        ),
+                        CalendarDelete::OneOff(_) => (
+                            "Delete one-off payment?".to_string(),
+                            "This action cannot be undone.".to_string(),
+                        ),
+                    };
+                    rsx! {
+                        ConfirmDialog {
+                            open: true,
+                            title,
+                            description,
+                            confirm_label: "Delete".to_string(),
+                            on_cancel: move |_| delete_target.set(None),
+                            on_confirm: move |_| {
+                                let Some(target) = delete_target() else { return };
+                                spawn(async move {
+                                    match target {
+                                        CalendarDelete::Subscription(id) => {
+                                            let _ = Storage::delete_subscription(&id).await;
+                                        }
+                                        CalendarDelete::OneOff(id) => {
+                                            let _ = Storage::delete_transaction(&id).await;
+                                        }
+                                    }
+                                    delete_target.set(None);
+                                    reload_money().await;
+                                    if let Ok(items) = Storage::calendar_month(current_year(), current_month()).await {
+                                        calendar_items.set(items);
+                                    }
+                                });
+                            },
+                        }
+                    }
                 }
             }
         }

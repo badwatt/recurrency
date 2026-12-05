@@ -151,7 +151,7 @@ pub fn MonthPicker(
                             on_change.call((today.year(), today.month()));
                             open.set(false);
                         },
-                        "This month"
+                        "Today"
                     }
                 }
             }

@@ -648,7 +648,7 @@ impl ReportService {
                 name,
                 kind: if linked { "debt_payment" } else { "one_off" }.to_string(),
                 label: if linked {
-                    "Debt payment"
+                    "Amortization"
                 } else {
                     "One-off payment"
                 }

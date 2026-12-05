@@ -779,6 +779,17 @@ new instruction here.
 - **The date picker's month heading is a button**: clicking `June 2026` swaps the
   day grid for a year arrow pair and the twelve months, exactly like the month
   control on Calendar and Reports.
+- **Amounts accept a comma or a dot.** `utils::format::parse_amount` normalizes
+  `9,99`, `9.99`, `1.234,56` and `1,234.56` (a lone `,` with exactly three digits
+  is thousands) and every money input uses it, including the amortization amount
+  and the annual per-date amount. No input rejects a comma.
+- **Debt payments are amortizations.** The Money sub-filter under Debts, the row
+  badge, the card action, its dialog and the dashboard all say *Amortization*;
+  the recorded expense is named `Amortization: <debt>`.
+- **Calendar rows are all editable.** Each row shows its kind (Subscription,
+  Budget, One-off payment, Amortization) and offers Edit and Delete. Edit opens
+  the shared editor on that record; an amortization opens its debt.
+- **The month picker's shortcut is Today**, not "This month".
 - **First payment is the first charge, then the schedule takes over.** A new
   record leaves it empty and shows *Add first payment*; saving without one
   infers the next agreed day (the schedule's next day-of-month, or the first day
@@ -871,7 +882,7 @@ new instruction here.
 ### 15.4 Calendar
 
 - **Reports and the calendar share one navigation**: the arrows and the month
-  pill. There is no Today button: the pill's picker already offers *This month*,
+  pill. There is no separate Today button: the pill's picker offers *Today*,
   and one job keeps one control.
 - **The month selector carries its arrows inside the pill**: previous, the
   month, next, one rounded border. Its dropdown is the same width and hangs

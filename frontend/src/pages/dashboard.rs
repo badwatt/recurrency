@@ -1178,7 +1178,13 @@ pub fn Dashboard() -> Element {
                         div { class: "p-5 md:p-6 pb-2 flex items-center justify-between",
                             div {
                                 h3 { class: "text-sm font-semibold text-muted-foreground uppercase tracking-[0.16em]", "Upcoming payments" }
-                                p { class: "text-xs text-muted-foreground mt-1", "All scheduled payments left this month." }
+                                p { class: "text-xs text-muted-foreground mt-1",
+                                    {if upcoming_expanded() {
+                                        "Every payment this month."
+                                    } else {
+                                        "The next payments left this month."
+                                    }}
+                                }
                             }
                             {
                                 let nav4 = nav;
@@ -1223,7 +1229,7 @@ pub fn Dashboard() -> Element {
                                             MoneyKind::Budget => "Budget",
                                             MoneyKind::Debt => "Debt",
                                             MoneyKind::OneOff => "One-off payment",
-                                            MoneyKind::DebtPayment => "Debt payment",
+                                            MoneyKind::DebtPayment => "Amortization",
                                             MoneyKind::All => "",
                                         };
                                         // Only the dimension on screen decides what

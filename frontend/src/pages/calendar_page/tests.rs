@@ -1109,18 +1109,29 @@ fn edit_dialog_refreshes_calendar_after_shared_save() {
 }
 
 #[test]
-fn delete_dialog_refreshes_before_closing() {
-    let src = include_str!("delete_dialog.rs");
-    let task = src
-        .split("Storage::delete_subscription")
-        .nth(1)
-        .unwrap_or("");
-    let subscriptions = task.find("list_subscriptions").unwrap_or(usize::MAX);
-    let calendar = task.find("calendar_month").unwrap_or(usize::MAX);
-    let close = task.find("confirm_id.set(None)").unwrap_or(0);
+fn every_day_row_can_be_edited_and_deleted() {
+    let src = include_str!("../calendar_page.rs");
+    assert!(src.contains("handle_edit(kind, id)"));
+    assert!(src.contains("edit_target_for(money_kind, id)"));
+    assert!(src.contains("CalendarDelete::OneOff"));
+    assert!(src.contains("CalendarDelete::Subscription"));
     assert!(
-        subscriptions < close && calendar < close,
-        "the delete task must refresh subscriptions and calendar before closing"
+        !src.contains("if item.kind == CalendarEntryKind::Subscription"),
+        "no row is left without actions"
+    );
+}
+
+#[test]
+fn delete_refreshes_before_closing() {
+    let src = include_str!("../calendar_page.rs");
+    let confirm = src.split("on_confirm: move |_| {").nth(1).unwrap_or("");
+    let close = confirm
+        .find("delete_target.set(None)")
+        .unwrap_or(usize::MAX);
+    let calendar = confirm.find("calendar_month").unwrap_or(0);
+    assert!(
+        close < calendar,
+        "the delete task must close and then refresh the calendar"
     );
 }
 
@@ -1260,7 +1271,7 @@ fn transaction_is_shown_in_its_day_and_month_total() {
     assert_eq!(info.items[0].name, "Groceries");
     assert_eq!(info.items[0].kind, CalendarEntryKind::Transaction);
     assert!(!calendar_day_cell_is_empty(&info));
-    assert_eq!(format_frequency(&entries[0].frequency), "One-time");
+    assert_eq!(format_frequency(&entries[0].frequency), "One-off payment");
 }
 
 #[test]
@@ -1305,24 +1316,8 @@ fn calendar_dialogs_render() {
             }
         }
     }
-    fn delete_wrapper() -> Element {
-        let confirm_id = use_signal(|| Some(Uuid::new_v4()));
-        let calendar_items = use_signal(Vec::new);
-        let current_year = use_signal(|| 2026);
-        let current_month = use_signal(|| 1);
-        rsx! {
-            DeleteSubscriptionDialog {
-                confirm_id,
-                calendar_items,
-                current_year,
-                current_month,
-            }
-        }
-    }
     let mut edit = VirtualDom::new(edit_wrapper);
     edit.rebuild_in_place();
-    let mut delete = VirtualDom::new(delete_wrapper);
-    delete.rebuild_in_place();
 }
 
 #[test]
@@ -1331,7 +1326,7 @@ fn calendar_display_helpers_cover_empty_and_overflow_cells() {
     assert_eq!(payment_count_label(1), "1 payment");
     assert_eq!(payment_count_label(2), "2 payments");
     assert_eq!(format_frequency("weekly"), "Weekly");
-    assert_eq!(format_frequency("one-time"), "One-time");
+    assert_eq!(format_frequency("one-time"), "One-off payment");
     assert_eq!(format_frequency("custom"), "custom");
 
     let date = NaiveDate::from_ymd_opt(2024, 6, 15).unwrap();

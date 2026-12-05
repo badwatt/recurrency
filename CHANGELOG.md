@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Amount fields read a comma or a dot: `9,99`, `9.99`, `1.234,56` and
+  `1,234.56` all work, with or without spaces or a currency symbol, in the
+  editor, the debt amortization and the annual billing amount.
+- Debt payments are called **amortizations**: the Money sub-filter, the row
+  badge, the action (`Amortize`), its dialog, the dashboard and the reports use
+  that word.
+- The dashboard's upcoming list says what it shows: the next payments while
+  collapsed, and every payment this month once expanded.
+- Money's bulk bar has one **Select all** that turns into **Clear** when
+  everything is selected.
+- The grid/list choice is a preference again: it survives reloads and reaches
+  other devices the way the theme does.
+- The month picker's shortcut reads **Today**.
+- Calendar day rows are all editable and deletable, with their real kind:
+  Subscription, Budget, One-off payment or Amortization. Editing an
+  amortization opens its debt.
+
 ## 26.12.17
 
 - Remove the pages the router redirects away from: the old Subscriptions,

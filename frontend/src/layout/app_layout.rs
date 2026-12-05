@@ -150,21 +150,24 @@ pub fn AppLayout() -> Element {
     });
     use_effect(move || {
         let theme = PREFERENCES().theme().to_string();
-        let dirty = PREFERENCES().theme_dirty();
+        let theme_dirty = PREFERENCES().theme_dirty();
+        let view = PREFERENCES().subscriptions_view().to_string();
+        let view_dirty = PREFERENCES().view_dirty();
         apply_theme_class(&theme);
 
         // The effect lives in the stable shell, not in the menu that closes
         // immediately after selection, so the request survives the click.
-        if dirty && !crate::api::client::is_offline_mode() {
+        if (theme_dirty || view_dirty) && !crate::api::client::is_offline_mode() {
             spawn(async move {
                 let req = crate::models::preferences::UpdatePreferencesRequest {
-                    theme: Some(theme),
-                    subscriptions_view: None,
+                    theme: theme_dirty.then_some(theme),
+                    subscriptions_view: view_dirty.then_some(view),
                     first_day_of_week: None,
                     date_format: None,
                 };
                 if crate::api::preferences::update(&req).await.is_ok() {
                     PREFERENCES.write().mark_theme_synced();
+                    PREFERENCES.write().mark_view_synced();
                 }
             });
         }

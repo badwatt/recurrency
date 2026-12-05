@@ -220,7 +220,7 @@ pub fn MoneyCard(
                             button {
                                 r#type: "button",
                                 class: "inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-lg text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground",
-                                aria_label: format!("{} debt payments ({payment_count})", if expanded { "Hide" } else { "Show" }),
+                                aria_label: format!("{} amortizations ({payment_count})", if expanded { "Hide" } else { "Show" }),
                                 aria_expanded: expanded,
                                 onclick: move |_| on_expand.call(()),
                                 ChevronDown { size: 13, class: if expanded { "rotate-180 transition-transform" } else { "transition-transform" } }
@@ -302,7 +302,7 @@ fn DebtActions(
         }
         if can_pay {
             IconButton {
-                label: "Pay".to_string(),
+                label: "Amortize".to_string(),
                 size: ButtonSize::IconSm,
                 radius: ButtonRadius::Lg,
                 class: "hover:bg-muted".to_string(),

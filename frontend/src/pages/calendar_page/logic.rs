@@ -176,7 +176,7 @@ pub fn format_frequency(freq: &str) -> &str {
         "monthly" => "Monthly",
         "quarterly" => "Quarterly",
         "yearly" => "Yearly",
-        "one-time" => "One-time",
+        "one-time" => "One-off payment",
         _ => freq,
     }
 }
@@ -201,6 +201,20 @@ pub struct CalendarEntry {
     pub logo_url: Option<String>,
     pub frequency: String,
     pub kind: CalendarEntryKind,
+    /// Set when the entry is the expense a debt amortization produced.
+    pub debt_id: Option<uuid::Uuid>,
+    pub debt_payment_id: Option<uuid::Uuid>,
+}
+
+/// The word the calendar uses for this row, when it is not a plan.
+pub fn entry_badge(entry: &CalendarEntry) -> Option<String> {
+    match entry.kind {
+        CalendarEntryKind::Subscription => None,
+        CalendarEntryKind::Transaction if entry.debt_id.is_some() => {
+            Some("Amortization".to_string())
+        }
+        CalendarEntryKind::Transaction => Some("One-off payment".to_string()),
+    }
 }
 
 impl CalendarEntry {
@@ -223,6 +237,8 @@ fn subscription_entry(item: &CalendarItem) -> CalendarEntry {
         logo_url: item.logo_url.clone(),
         frequency: item.frequency.clone(),
         kind: CalendarEntryKind::Subscription,
+        debt_id: None,
+        debt_payment_id: None,
     }
 }
 
@@ -236,6 +252,8 @@ fn transaction_entry(transaction: &Transaction) -> CalendarEntry {
         logo_url: transaction.logo_url.clone(),
         frequency: "one-time".to_string(),
         kind: CalendarEntryKind::Transaction,
+        debt_id: transaction.debt_id,
+        debt_payment_id: transaction.debt_payment_id,
     }
 }
 

@@ -60,7 +60,7 @@ impl MoneyKind {
             Self::Budget => "Budgets",
             Self::Debt => "Debts",
             Self::OneOff => "One-off payments",
-            Self::DebtPayment => "Debt payments",
+            Self::DebtPayment => "Amortizations",
         }
     }
 
@@ -750,7 +750,7 @@ pub(crate) fn AddPaymentButton(mut open: Signal<bool>) -> Element {
 fn MoneyFilter(option: MoneyKind, count: usize, filter: Signal<MoneyKind>) -> Element {
     let mut filter = filter;
     let label = if option == MoneyKind::DebtPayment {
-        "Payments"
+        "Amortizations"
     } else {
         option.label()
     };
@@ -791,7 +791,9 @@ pub fn MoneyPage() -> Element {
     let mut sort_descending = use_signal(move || stored_descending);
     let mut sort_open = use_signal(|| false);
     crate::state::back::use_closes_on_back("sort", sort_open(), move || sort_open.set(false));
-    let mut as_list = use_signal(|| false);
+    // The grid/list choice is a preference: it survives reloads and devices.
+    let mut as_list =
+        use_signal(|| crate::state::preferences::PREFERENCES().subscriptions_view() == "list");
     let mut pay_for = use_signal(|| None::<Uuid>);
     let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
     let mut history_for = use_signal(|| None::<Uuid>);
@@ -916,10 +918,15 @@ pub fn MoneyPage() -> Element {
         });
     });
     let needle_all = needle.clone();
-    let needle_all_for_all = needle.clone();
     let needle_dialog = needle.clone();
     let needle_sheet_account = needle.clone();
     let needle_sheet_category = needle.clone();
+    let selectable_ids: Vec<Uuid> = visible_kinds_for(filter(), &needle_dialog, inactive_only())
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    let all_selected =
+        !selectable_ids.is_empty() && selectable_ids.iter().all(|id| selected.read().contains(id));
     let debt_view = matches!(filter(), MoneyKind::Debt | MoneyKind::DebtPayment);
     let desktop_list = if as_list() {
         "min-[900px]:!grid-cols-1 min-[900px]:gap-2"
@@ -1091,7 +1098,12 @@ pub fn MoneyPage() -> Element {
                             aria_label: Some(label.to_string()),
                             aria_pressed: Some((as_list() == list_view).to_string()),
                             title: Some(label.to_string()),
-                            onclick: move |_| as_list.set(list_view),
+                            onclick: move |_| {
+                                as_list.set(list_view);
+                                crate::state::preferences::PREFERENCES.write().set_subscriptions_view(
+                                    if list_view { "list".to_string() } else { "grid".to_string() },
+                                );
+                            },
                             if list_view { List { size: 16 } } else { LayoutGrid { size: 16 } }
                         }
                     }
@@ -1154,38 +1166,17 @@ pub fn MoneyPage() -> Element {
                     button {
                         r#type: "button",
                         class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+                        aria_label: if all_selected { "Clear selection" } else { "Select all" },
                         onclick: move |_| {
-                            let ids: Vec<Uuid> = visible_kinds_for(filter(), &needle_dialog, inactive_only())
-                                .into_iter()
-                                .map(|(id, _)| id)
-                                .collect();
                             let mut chosen = selected.write();
-                            if chosen.len() == ids.len() {
+                            if all_selected {
                                 chosen.clear();
                             } else {
                                 chosen.clear();
-                                chosen.extend(ids);
+                                chosen.extend(selectable_ids.iter().copied());
                             }
                         },
-                        "Select all"
-                    }
-                    button {
-                        r#type: "button",
-                        class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-                        onclick: move |_| {
-                            let ids: Vec<Uuid> = visible_kinds_for(filter(), &needle_all_for_all.clone(), inactive_only())
-                                .into_iter()
-                                .map(|(id, _)| id)
-                                .collect();
-                            let mut chosen = selected.write();
-                            if chosen.len() == ids.len() {
-                                chosen.clear();
-                            } else {
-                                chosen.clear();
-                                chosen.extend(ids);
-                            }
-                        },
-                        "Select all"
+                        if all_selected { "Clear" } else { "Select all" }
                     }
                     IconButton {
                         label: "Clear selection".to_string(),
@@ -1479,7 +1470,7 @@ pub fn MoneyPage() -> Element {
             Dialog {
                 open: history_for().is_some(),
                 on_close: move |_| history_for.set(None),
-                title: "Payments".to_string(),
+                title: "Amortizations".to_string(),
                 footer: Some(rsx! {
                     Button {
                         variant: ButtonVariant::Primary,
@@ -1492,12 +1483,12 @@ pub fn MoneyPage() -> Element {
                             pay_error.set(String::new());
                             pay_for.set(Some(debt));
                         },
-                        "Add payment"
+                        "Add amortization"
                     }
                 }),
                 div { class: "space-y-2",
                     if history_rows().is_empty() {
-                        p { class: "text-sm text-muted-foreground", "No payments yet." }
+                        p { class: "text-sm text-muted-foreground", "No amortizations yet." }
                     } else {
                         for payment in history_rows() {
                             {
@@ -1559,7 +1550,7 @@ pub fn MoneyPage() -> Element {
             Dialog {
                 open: pay_for().is_some(),
                 on_close: move |_| pay_for.set(None),
-                title: "Record a payment".to_string(),
+                title: "Amortize debt".to_string(),
                 footer: Some(rsx! {
                         Button {
                             variant: ButtonVariant::Outline,
@@ -1571,10 +1562,10 @@ pub fn MoneyPage() -> Element {
                             variant: ButtonVariant::Primary,
                             size: ButtonSize::Sm,
                             disabled: busy(),
-                            aria_label: Some("Confirm payment".to_string()),
+                            aria_label: Some("Confirm amortization".to_string()),
                             onclick: move |_| {
                                 let Some(id) = pay_for() else { return; };
-                                let Ok(amount) = pay_amount().trim().parse::<Decimal>() else {
+                                let Some(amount) = crate::utils::format::parse_amount(&pay_amount()) else {
                                     pay_error.set("Write an amount".to_string());
                                     return;
                                 };
@@ -1598,7 +1589,7 @@ pub fn MoneyPage() -> Element {
                                             reload_money().await;
                                             pay_for.set(None);
                                             crate::components::toast::TOAST.write().success(
-                                                "Payment recorded. It is now a one-off payment in this month."
+                                                "Amortization recorded. It is now a one-off payment in this month."
                                             );
                                         }
                                         Err(error) => pay_error.set(error.to_string()),
@@ -1606,11 +1597,11 @@ pub fn MoneyPage() -> Element {
                                     busy.set(false);
                                 });
                             },
-                            "Pay"
+                            "Amortize"
                         }
                 }),
                 div { class: "space-y-3",
-                    p { class: "text-sm text-muted-foreground", "How much of this debt was paid?" }
+                    p { class: "text-sm text-muted-foreground", "How much of the debt are you paying off?" }
                     Input {
                         r#type: "text",
                         inputmode: "decimal",
@@ -1718,7 +1709,7 @@ mod tests {
         );
         payment.debt_id = Some(Uuid::new_v4());
 
-        assert_eq!(payment.kind_label(), "Debt payment");
+        assert_eq!(payment.kind_label(), "Amortization");
         assert!(!payment.can_history());
         assert!(!payment.can_toggle());
     }

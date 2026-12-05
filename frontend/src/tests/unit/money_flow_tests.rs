@@ -351,7 +351,7 @@ fn money_reveals_payments_only_for_debts_without_hiding_main_filters() {
         let all = html(&dom);
         click(&mut dom, "Debts 1").await;
         let debts = html(&dom);
-        click(&mut dom, "Payments 0").await;
+        click(&mut dom, "Amortizations 0").await;
         let payments = html(&dom);
         assert!(debts.contains("scroll-fade-") && all.contains("scroll-fade-"));
 
@@ -374,7 +374,7 @@ fn money_reveals_payments_only_for_debts_without_hiding_main_filters() {
             labels
                 .iter()
                 .all(|label| view.contains(&format!("aria-label=\"{label}\"")))
-                && view.contains("aria-label=\"Payments 0\"") == *shows_payments
+                && view.contains("aria-label=\"Amortizations 0\"") == *shows_payments
         }));
     });
 }
@@ -447,10 +447,10 @@ fn a_debt_opens_its_payment_dialog_and_refuses_an_empty_amount() {
     let (runtime, mut dom) = fixture.page();
     runtime.block_on(async {
         settle(&mut dom).await;
-        click(&mut dom, "Pay").await;
-        assert!(html(&dom).contains("Record a payment"));
+        click(&mut dom, "Amortize").await;
+        assert!(html(&dom).contains("Amortize debt"));
         type_into(&mut dom, "0.00", "0").await;
-        click(&mut dom, "Confirm payment").await;
+        click(&mut dom, "Confirm amortization").await;
         assert!(html(&dom).contains("has to be positive"));
     });
 }
@@ -462,14 +462,14 @@ fn a_debt_payment_is_recorded_and_listed_in_its_history() {
     let (runtime, mut dom) = fixture.page();
     runtime.block_on(async {
         settle(&mut dom).await;
-        click(&mut dom, "Pay").await;
+        click(&mut dom, "Amortize").await;
         type_into(&mut dom, "0.00", "25").await;
-        click(&mut dom, "Confirm payment").await;
+        click(&mut dom, "Confirm amortization").await;
         settle(&mut dom).await;
 
         click(&mut dom, "Payment history").await;
         assert!(html(&dom).contains("25"));
-        assert!(!html(&dom).contains("No payments yet"));
+        assert!(!html(&dom).contains("No amortizations yet"));
     });
 }
 
@@ -480,13 +480,13 @@ fn the_debt_payment_count_toggles_the_payment_deck() {
     let (runtime, mut dom) = fixture.page();
     runtime.block_on(async {
         settle(&mut dom).await;
-        click(&mut dom, "Pay").await;
+        click(&mut dom, "Amortize").await;
         type_into(&mut dom, "0.00", "25").await;
-        click(&mut dom, "Confirm payment").await;
+        click(&mut dom, "Confirm amortization").await;
 
-        click(&mut dom, "Show debt payments (1)").await;
+        click(&mut dom, "Show amortizations (1)").await;
         let expanded = html(&dom);
-        click(&mut dom, "Hide debt payments (1)").await;
+        click(&mut dom, "Hide amortizations (1)").await;
         let collapsed = html(&dom);
         assert!(expanded.contains("€25.00") && !collapsed.contains("€25.00"));
     });
@@ -683,7 +683,7 @@ fn switching_money_to_list_keeps_one_set_of_actions_per_payment() {
                 "Pause",
                 "Notes",
                 "Delete",
-                "Pay",
+                "Amortize",
                 "Payment history"
             ]
             .map(|label| shown.matches(&format!("aria-label=\"{label}\"")).count()),

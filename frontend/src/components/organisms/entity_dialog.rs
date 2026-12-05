@@ -401,7 +401,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let name_placeholder = name_placeholder(kind).to_string();
 
     let save = move |_| {
-        let Ok(value) = amount().trim().parse::<Decimal>() else {
+        let Some(value) = crate::utils::format::parse_amount(&amount()) else {
             error.set("Write an amount".to_string());
             return;
         };
@@ -423,7 +423,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             amount: value,
             // A debt converts into the charge a plan or one-off would carry.
             charge: if origin_kind() == Some(EditKind::Debt) && kind != EditKind::Debt {
-                monthly().trim().parse::<Decimal>().unwrap_or(value)
+                crate::utils::format::parse_amount(&monthly()).unwrap_or(value)
             } else {
                 value
             },
@@ -436,7 +436,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             logo_url: logo(),
             frequency: frequency(),
             schedule_day: schedule_day().trim().parse::<i16>().ok(),
-            monthly_payment: monthly().trim().parse::<Decimal>().ok(),
+            monthly_payment: crate::utils::format::parse_amount(&monthly()),
             debt_type: debt_type(),
             recurrence: recurrence(),
         };
