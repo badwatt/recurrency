@@ -1,16 +1,16 @@
 use dioxus::prelude::*;
 use uuid::Uuid;
 
-use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
+use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::color_picker::ColorField;
+use crate::components::dialog::Dialog;
 use crate::components::field::Field;
 use crate::components::input::Input;
 use crate::storage::provider::Storage;
 use crate::utils::icons::ICON_NAMES;
-use dioxus_icons::lucide::X;
 
-/// Icons built at once. The grid grows by this many rows as the reader nears
-/// its end, so opening the card never constructs the whole catalogue.
+/// Icons built at once. The grid grows by this many as the reader nears its
+/// end, so opening the editor never constructs the whole catalogue.
 const ICON_PAGE: usize = 48;
 
 /// The two things that are only a name, a colour and an icon.
@@ -54,29 +54,41 @@ impl LabelTarget {
             icon: icon.to_string(),
         }
     }
+
+    /// The editor opened on a saved record.
+    pub fn from_record(
+        kind: LabelKind,
+        id: Uuid,
+        name: &str,
+        color: Option<&str>,
+        icon: Option<&str>,
+    ) -> Self {
+        Self {
+            kind,
+            id: Some(id),
+            name: name.to_string(),
+            color: color.unwrap_or("#6b7280").to_string(),
+            icon: icon.unwrap_or("Tag").to_string(),
+        }
+    }
 }
 
-/// One dialog for an account and for a category, creating or editing.
-/// `on_saved` receives the new record's id when the dialog created it.
+/// The one editor for an account and for a category, creating or editing,
+/// shared by the dashboard, Settings and the inline create flow of a picker.
+/// `on_saved` receives the new record's id when the editor created it.
 #[component]
 pub fn LabelDialog(
     target: Signal<Option<LabelTarget>>,
     on_saved: EventHandler<Option<Uuid>>,
-    /// Whether an outside click closes this card instead of passing through.
-    #[props(default)]
-    dismiss_on_outside: bool,
 ) -> Element {
     let mut name = use_signal(String::new);
     let mut color = use_signal(String::new);
     let mut icon = use_signal(String::new);
     let mut icon_search = use_signal(String::new);
     let mut icon_limit = use_signal(|| ICON_PAGE);
-    // The grid arrives a frame after the card so opening it stays instant.
+    // The grid arrives a frame after the dialog so opening it stays instant.
     let mut icons_ready = use_signal(|| false);
     let mut saving = use_signal(|| false);
-    crate::state::back::use_closes_on_back("new label", target().is_some(), move || {
-        target.set(None)
-    });
     let mut error = use_signal(String::new);
 
     use_effect(move || {
@@ -86,6 +98,7 @@ pub fn LabelDialog(
         name.set(record.name.clone());
         color.set(record.color.clone());
         icon.set(record.icon.clone());
+        icon_search.set(String::new());
         icon_limit.set(ICON_PAGE);
         error.set(String::new());
     });
@@ -191,67 +204,66 @@ pub fn LabelDialog(
     } else {
         format!("New {}", kind.label())
     };
-    let card_class = if dismiss_on_outside {
-        "fixed inset-0 z-[60] flex items-center justify-center p-4"
-    } else {
-        "pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4"
-    };
+    let name_field = "label-editor-name";
+    let icon_field = "label-editor-icon";
 
     rsx! {
-        // Inline creation keeps its existing pass-through behavior. Dashboard
-        // edits intercept the outside click without dimming the page.
-        div {
-            class: card_class,
-            onclick: move |_| {
-                if dismiss_on_outside {
-                    target.set(None);
-                }
-            },
-            div {
-                class: "pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-2xl",
-                onclick: move |e| e.stop_propagation(),
-                div { class: "flex items-start justify-between gap-3 border-b border-border px-4 py-3",
-                    h2 { class: "text-base font-semibold text-foreground", {title} }
-                    IconButton {
-                        label: "Close".to_string(),
-                        size: ButtonSize::IconSm,
+        Dialog {
+            open: true,
+            on_close: move |_| target.set(None),
+            title,
+            footer: Some(rsx! {
+                div { class: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+                    Button {
+                        variant: ButtonVariant::Outline,
+                        size: ButtonSize::Sm,
                         onclick: move |_| target.set(None),
-                        X { size: 16 }
+                        "Cancel"
+                    }
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        size: ButtonSize::Sm,
+                        disabled: saving_value,
+                        onclick: save,
+                        if saving_value { "Saving…" } else { "Save" }
                     }
                 }
-                div { class: "space-y-3 p-4",
-                    Field { label: "Name", required: true,
-                        Input {
-                            value: name(),
-                            on_input: move |value: String| name.set(value),
-                        }
+            }),
+            div { class: "space-y-4",
+                Field { label: "Name", required: true, html_for: name_field,
+                    Input {
+                        id: name_field,
+                        value: name(),
+                        on_input: move |value: String| name.set(value),
                     }
-                    ColorField {
-                        value: color,
-                        label: "Colour".to_string(),
-                        name: Some(name()),
-                        icon: Some(icon()),
+                }
+                ColorField {
+                    value: color,
+                    label: "Colour".to_string(),
+                    name: Some(name()),
+                    icon: Some(icon()),
+                }
+                Field { label: "Icon", html_for: icon_field,
+                    Input {
+                        id: icon_field,
+                        value: icon_search(),
+                        placeholder: "Search icons".to_string(),
+                        on_input: move |value: String| {
+                            icon_search.set(value);
+                            icon_limit.set(ICON_PAGE);
+                        },
                     }
-                    Field { label: "Icon",
-                        Input {
-                            value: icon_search(),
-                            placeholder: "Search icons".to_string(),
-                            on_input: move |value: String| {
-                                icon_search.set(value);
-                                icon_limit.set(ICON_PAGE);
-                            },
-                        }
-                        div {
-                            class: "mt-2 grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
-                            onscroll: move |event| {
-                                if event.scroll_top() + f64::from(event.client_height())
-                                    >= f64::from(event.scroll_height()) - 24.0
-                                {
-                                    icon_limit.set(icon_limit() + ICON_PAGE);
-                                }
-                            },
-                            if icons_ready() {
-                                for option in icon_matches(&icon_search()).into_iter().take(icon_limit()) {
+                    div {
+                        class: "mt-2 grid max-h-40 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
+                        onscroll: move |event| {
+                            if event.scroll_top() + f64::from(event.client_height())
+                                >= f64::from(event.scroll_height()) - 24.0
+                            {
+                                icon_limit.set(icon_limit() + ICON_PAGE);
+                            }
+                        },
+                        if icons_ready() {
+                            for option in icon_matches(&icon_search()).into_iter().take(icon_limit()) {
                                 button {
                                     key: "{option}",
                                     r#type: "button",
@@ -266,28 +278,12 @@ pub fn LabelDialog(
                                     onclick: move |_| icon.set((*option).to_string()),
                                     {crate::utils::icons::icon_display(option)}
                                 }
-                                }
                             }
                         }
                     }
-                    if !error().is_empty() {
-                        p { class: "text-sm text-red-500", {error()} }
-                    }
                 }
-                div { class: "flex justify-end gap-2 border-t border-border px-4 py-3",
-                    Button {
-                        variant: ButtonVariant::Outline,
-                        size: ButtonSize::Sm,
-                        onclick: move |_| target.set(None),
-                        "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        size: ButtonSize::Sm,
-                        disabled: saving_value,
-                        onclick: save,
-                        if saving_value { "Saving…" } else { "Save" }
-                    }
+                if !error().is_empty() {
+                    p { class: "text-sm text-red-500", role: "alert", {error()} }
                 }
             }
         }
@@ -309,26 +305,41 @@ mod tests {
     use super::*;
     use crate::tests::unit::handler_harness::{html, settle, type_into};
 
-    #[test]
-    fn bounds_the_initial_icon_grid_but_searches_the_whole_catalog() {
-        fn editor() -> Element {
-            let target = use_signal(|| {
-                Some(LabelTarget {
-                    kind: LabelKind::Account,
-                    id: None,
-                    name: "Fixture".into(),
-                    color: String::new(),
-                    icon: String::new(),
-                })
-            });
-            rsx! { LabelDialog { target, on_saved: move |_| {} } }
-        }
+    #[component]
+    fn EditorHarness() -> Element {
+        let target = use_signal(|| {
+            Some(LabelTarget {
+                kind: LabelKind::Account,
+                id: None,
+                name: "Fixture".into(),
+                color: String::new(),
+                icon: String::new(),
+            })
+        });
+        rsx! { LabelDialog { target, on_saved: move |_| {} } }
+    }
+
+    fn render() -> String {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .expect("test runtime");
         runtime.block_on(async {
-            let mut dom = VirtualDom::new(editor);
+            let mut dom = VirtualDom::new(EditorHarness);
+            dom.rebuild_in_place();
+            settle(&mut dom).await;
+            html(&dom)
+        })
+    }
+
+    #[test]
+    fn bounds_the_initial_icon_grid_but_searches_the_whole_catalog() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let mut dom = VirtualDom::new(EditorHarness);
             dom.rebuild_in_place();
             settle(&mut dom).await;
             let initial = html(&dom);
@@ -340,5 +351,15 @@ mod tests {
                     && searched.contains("aria-label=\"ZapOff\"")
             );
         });
+    }
+
+    #[test]
+    fn every_label_points_at_the_control_it_names() {
+        let markup = render();
+
+        assert!(markup.contains("for=\"label-editor-name\""));
+        assert!(markup.contains("id=\"label-editor-name\""));
+        assert!(markup.contains("for=\"label-editor-icon\""));
+        assert!(markup.contains("id=\"label-editor-icon\""));
     }
 }

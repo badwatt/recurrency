@@ -21,7 +21,6 @@ pub use atoms::skeleton;
 pub use atoms::textarea;
 pub use atoms::toggle;
 pub use atoms::tooltip;
-pub use molecules::account_fields;
 pub use molecules::date_picker;
 pub use molecules::entry_form;
 pub use molecules::label_combobox::{AccountCombobox, CategoryCombobox};

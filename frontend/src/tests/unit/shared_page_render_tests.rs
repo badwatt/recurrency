@@ -426,21 +426,10 @@ fn pages_render_with_sample_data() {
 }
 
 #[test]
-fn privacy_and_account_form_primitives_render_with_ssr() {
+fn privacy_toggle_renders_with_ssr() {
     let html =
         dioxus_ssr::render_element(rsx! { crate::components::privacy_toggle::PrivacyToggle {} });
     assert!(html.contains("Hide amounts") || html.contains("Show amounts"));
-
-    #[component]
-    fn AccountFieldsHarness() -> Element {
-        let name = use_signal(|| "Main".to_string());
-        let icon = use_signal(|| "Wallet".to_string());
-        let color = use_signal(|| "#6366f1".to_string());
-        let error = use_signal(String::new);
-        rsx! { crate::components::account_fields::AccountFields { name, icon, color, name_error: error } }
-    }
-    let html = dioxus_ssr::render_element(rsx! { AccountFieldsHarness {} });
-    assert!(html.contains("Main"));
 }
 
 #[test]

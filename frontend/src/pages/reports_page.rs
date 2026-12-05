@@ -201,11 +201,11 @@ pub fn build_export_html(
             .and_then(|item| item.color.as_deref())
             .unwrap_or("#6366f1");
         category_rows.push_str(&format!(
-            r#"<div class="category"><div class="category-head"><span><i style="background:{color}"></i>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:{color}"></div></div><small>{} items · {:.1}% of spending</small></div>"#,
+            r#"<div class="category"><div class="category-head"><span><i style="background:{color}"></i>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:{color}"></div></div><small>{} · {:.1}% of spending</small></div>"#,
             html_escape(&category.category_name),
             format_currency(category.total, currency),
             category.percentage.clamp(0.0, 100.0),
-            category.count,
+            crate::utils::format::count_label(category.count, "item"),
             category.percentage,
         ));
     }
@@ -266,11 +266,11 @@ pub fn build_export_html(
     let mut account_rows = String::new();
     for account in &report.account_breakdown {
         account_rows.push_str(&format!(
-            r#"<div class="category"><div class="category-head"><span>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:#6366f1"></div></div><small>{} charges · {:.1}% of spending</small></div>"#,
+            r#"<div class="category"><div class="category-head"><span>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:#6366f1"></div></div><small>{} · {:.1}% of spending</small></div>"#,
             html_escape(&account.account_name),
             format_currency(account.total, currency),
             account.percentage.clamp(0.0, 100.0),
-            account.count,
+            crate::utils::format::count_label(account.count, "charge"),
             account.percentage,
         ));
     }
@@ -278,11 +278,11 @@ pub fn build_export_html(
     let mut type_rows = String::new();
     for kind in &report.type_breakdown {
         type_rows.push_str(&format!(
-            r#"<div class="category"><div class="category-head"><span>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:#6366f1"></div></div><small>{} charges · {:.1}% of spending</small></div>"#,
+            r#"<div class="category"><div class="category-head"><span>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:#6366f1"></div></div><small>{} · {:.1}% of spending</small></div>"#,
             html_escape(&kind.label),
             format_currency(kind.total, currency),
             kind.percentage.clamp(0.0, 100.0),
-            kind.count,
+            crate::utils::format::count_label(kind.count, "charge"),
             kind.percentage,
         ));
     }
@@ -659,7 +659,7 @@ pub fn ReportsPage() -> Element {
                                     {format_currency(r.monthly_summary.transactions_total, &currency)}
                                 }
                                 p { class: "text-xs text-muted-foreground",
-                                    "{r.monthly_summary.transactions_count} one-off payments"
+                                    {crate::utils::format::count_label(r.monthly_summary.transactions_count, "one-off payment")}
                                 }
                             }
                             // Avg per month (derived from trends)
@@ -790,7 +790,7 @@ pub fn ReportsPage() -> Element {
                                                 div { class: "flex items-center justify-between gap-3",
                                                     div { class: "flex min-w-0 items-center gap-2",
                                                         span { class: "truncate text-sm font-medium", {row.account_name.clone()} }
-                                                        span { class: "shrink-0 text-xs text-muted-foreground", "{row.count} charges" }
+                                                        span { class: "shrink-0 text-xs text-muted-foreground", {crate::utils::format::count_label(row.count, "charge")} }
                                                     }
                                                     span { class: "amount-sensitive shrink-0 text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
                                                 }
@@ -853,7 +853,7 @@ pub fn ReportsPage() -> Element {
                                                             {cat.category_name.to_string()}                                                        }
                                                     }
                                                     div { class: "flex items-center gap-4",
-                                                        span { class: "text-muted-foreground", "{cat.count} items" }
+                                                        span { class: "text-muted-foreground", {crate::utils::format::count_label(cat.count, "item")} }
                                                         span { class: "amount-sensitive font-bold",
                                                             {format_currency(cat.total, &currency)}
                                                         }

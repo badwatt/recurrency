@@ -1,5 +1,10 @@
 use rust_decimal::Decimal;
 
+/// `1 payment`, `2 payments`: the noun takes an `s` unless the count is one.
+pub fn count_label(count: i64, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
 /// Format an amount as currency string (e.g., "€1,500.00", "$9.99", "¥1,500")
 /// Mirrors the JS Intl.NumberFormat behavior from the React frontend.
 pub fn format_currency(amount: Decimal, currency: &str) -> String {
@@ -73,6 +78,14 @@ pub fn get_currency_symbol(currency: &str) -> &str {
 mod tests {
     use super::*;
     use rust_decimal_macros::dec;
+
+    #[test]
+    fn counts_of_one_stay_singular() {
+        assert_eq!(count_label(1, "payment"), "1 payment");
+        assert_eq!(count_label(2, "payment"), "2 payments");
+        assert_eq!(count_label(0, "subscription"), "0 subscriptions");
+        assert_eq!(count_label(1, "one-off payment"), "1 one-off payment");
+    }
 
     #[test]
     fn format_eur() {

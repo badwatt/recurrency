@@ -30,7 +30,8 @@ pub fn ColorField(
     rsx! {
         div { class: "space-y-2",
             div { class: "flex items-center justify-between gap-3",
-                label { class: "text-sm font-medium", {label.clone()} }
+                // A caption, not a <label>: the control is the swatch below.
+                p { class: "text-sm font-medium", {label.clone()} }
                 span {
                     class: "rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground",
                     {hex.clone()}

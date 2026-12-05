@@ -755,20 +755,20 @@ new instruction here.
 - **No transitions on the first paint**: `lib.rs` adds `recurrency-settled` to
   `<html>` one frame after reveal. Without it, every card's 1 px border animated
   from preflight's `currentColor` (near-white) to the theme border on reload.
-- **Creating an account or category from a picker**: typing a name that matches
-  nothing offers `Create "…"`, and Enter on the search field opens a small
-  floating card (no backdrop) with the name pre-filled, a colour field and a
-  searchable grid of 900+ real icons (name filter, 8 columns, 32 px). Both inline
-  creation and Dashboard editing paint the card first and then render 48 icons at
-  a time as the user approaches the end of the grid; search still matches the full
+- **One account and category editor everywhere**: `LabelDialog` is the editor for
+  adding and editing, shared by the dashboard rows, Settings ▸ Accounts &
+  categories, and the inline `Create "…"` of a picker. It is the shared `Dialog`:
+  full screen on a phone, a centred 512 px card above a dimmed backdrop on a wide
+  screen, with header, scrolling body and the actions in the footer (Save above
+  Cancel on a phone). Name and Icon are `Field`s with explicit `for`/`id`, and the
+  Colour caption is a paragraph rather than an orphan `<label>`; there are no
+  unassociated labels left. The editor paints first and then renders 48 icons at a
+  time as the reader approaches the end of the grid; search still matches the full
   catalogue. Previously all 922 icons were constructed inside the opening click,
   which could stall it for over a second. Saving selects the new record in the form
-  that opened it. The card cannot close the editor behind it; the form fields
-  are also filled only when the editor's target changes, so refreshing the
-  account list cannot undo that selection. The Dashboard's account/category
-  edit cards also keep their existing undimmed background, but a transparent
-  full-screen click target now dismisses them without also activating the page
-  underneath. Clicks within the card stay inside. Inline creation is unchanged.
+  that opened it. The form fields are filled only when the editor's target changes,
+  so refreshing the account list cannot undo that selection. A picker's editor sits
+  above the form that opened it and closing it leaves that form untouched.
 - **The date picker's month heading is a button**: clicking `June 2026` swaps the
   day grid for a year arrow pair and the twelve months, exactly like the month
   control on Calendar and Reports.

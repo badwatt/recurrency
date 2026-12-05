@@ -1050,7 +1050,6 @@ pub fn Dashboard() -> Element {
             },
             LabelDialog {
                 target: label_target,
-                dismiss_on_outside: true,
                 on_saved: move |_| {
                     spawn(async move {
                         if let Ok(data) = Storage::list_accounts().await {
@@ -1102,10 +1101,9 @@ pub fn Dashboard() -> Element {
                         div { class: "flex flex-wrap items-center gap-x-5 gap-y-2 mt-6 text-xs text-muted-foreground",
                             span { class: "inline-flex items-center gap-1.5",
                                 span { class: "h-1.5 w-1.5 rounded-full bg-primary" }
-                                "{visible.len()} accounts"
+                                {crate::utils::format::count_label(visible.len() as i64, "account")}
                             }
-                            span { "{active_count} active subscriptions" }
-                            span { "{manual_count} manual payments" }
+                            span { {format!("{} active · {}", crate::utils::format::count_label(active_count as i64, "subscription"), crate::utils::format::count_label(manual_count as i64, "manual payment"))} }
                         }
                     }
                     div { class: "border-t lg:border-t-0 lg:border-l border-border/60 p-6 md:p-8 bg-muted/20",
@@ -1120,9 +1118,9 @@ pub fn Dashboard() -> Element {
                             {if pending_count == 0 {
                                 "All covered through today.".to_string()
                             } else if days_left == 0 {
-                                format!("{} payments · last day of the month", pending_count)
+                                format!("{} · last day of the month", crate::utils::format::count_label(pending_count as i64, "payment"))
                             } else {
-                                format!("{} payments · {} days left", pending_count, days_left)
+                                format!("{} · {} days left", crate::utils::format::count_label(pending_count as i64, "payment"), days_left)
                             }}
                         }
                         PendingBar { progress: 1.0 - ratio / 100.0, over: over_budget }
@@ -1372,11 +1370,12 @@ pub fn Dashboard() -> Element {
                                     };
                                     let breakdown = if account.manual > Decimal::ZERO {
                                         format!(
-                                            "{} subscriptions · {} manual",
-                                            account.subscription_count, account.manual_count
+                                            "{} · {}",
+                                            crate::utils::format::count_label(account.subscription_count as i64, "subscription"),
+                                            crate::utils::format::count_label(account.manual_count as i64, "manual payment")
                                         )
                                     } else {
-                                        format!("{} subscriptions", account.subscription_count)
+                                        crate::utils::format::count_label(account.subscription_count as i64, "subscription")
                                     };
                                     let linked = hovered_account() == Some(account_id);
                                     let row_class = if linked {
@@ -1446,7 +1445,7 @@ pub fn Dashboard() -> Element {
                                                     {if account.pending_count == 0 {
                                                         "Up to date".to_string()
                                                     } else {
-                                                        format!("{} payments", account.pending_count)
+                                                        crate::utils::format::count_label(account.pending_count as i64, "payment")
                                                     }}
                                                 }
                                             }
@@ -1560,7 +1559,7 @@ pub fn Dashboard() -> Element {
                                                 div { class: "min-w-0",
                                                     p { class: "text-sm font-semibold text-foreground truncate", {category.name.clone()} }
                                                     p { class: "text-xs text-muted-foreground truncate",
-                                                        {format!("{} charges", category.charge_count)}
+                                                        {crate::utils::format::count_label(category.charge_count as i64, "charge")}
                                                     }
                                                 }
                                             }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- One editor for accounts and categories: the dashboard, Settings ▸ Accounts &
+  categories and the inline `Create "…"` of a picker all open the same dialog.
+  It is full screen on a phone and a 512 px card on a wide screen, and its Name
+  and Icon labels point at their fields instead of leaving orphan `<label>`s.
 - A complete demo: four accounts and eight categories, each with its own colour
   and icon; subscriptions on monthly, weekly and yearly schedules with charges
   spread across the month; two budgets, six one-off payments, a manual loan with

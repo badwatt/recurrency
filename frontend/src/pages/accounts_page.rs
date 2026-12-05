@@ -1,13 +1,12 @@
-use crate::components::account_fields::AccountFields;
 use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
-use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
+use crate::components::label_dialog::{LabelDialog, LabelKind, LabelTarget};
 use crate::components::page_header::PageHeader;
 use crate::components::skeleton::CategoryCardSkeleton;
 use crate::models::account::*;
 use crate::state::accounts::ACCOUNTS;
 use crate::storage::Storage;
-use crate::utils::color::{DEFAULT_COLOR, FALLBACK_COLOR, is_valid_hex, with_alpha};
+use crate::utils::color::{FALLBACK_COLOR, is_valid_hex, with_alpha};
 use crate::utils::icons::icon_display;
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{Pencil, Plus, Star, Tag, Trash};
@@ -15,15 +14,7 @@ use uuid::Uuid;
 
 #[component]
 pub fn AccountsPage(#[props(default = false)] embedded: bool) -> Element {
-    let mut dialog_open = use_signal(|| false);
-    let mut editing_id = use_signal(|| None::<Uuid>);
-    let mut form_name = use_signal(String::new);
-    let mut form_icon = use_signal(|| "Tag".to_string());
-    let mut form_color = use_signal(|| DEFAULT_COLOR.to_string());
-    let mut form_saving = use_signal(|| false);
-
-    // Validation error signals
-    let mut name_error = use_signal(String::new);
+    let mut label_target = use_signal(|| None::<LabelTarget>);
 
     // Load data
     use_future(move || async move {
@@ -41,75 +32,17 @@ pub fn AccountsPage(#[props(default = false)] embedded: bool) -> Element {
     let state = ACCOUNTS();
 
     let open_create = move |_| {
-        editing_id.set(None);
-        form_name.set(String::new());
-        form_icon.set("Tag".into());
-        form_color.set(DEFAULT_COLOR.into());
-        name_error.set(String::new());
-        dialog_open.set(true);
+        label_target.set(Some(LabelTarget::new(LabelKind::Account, String::new())));
     };
 
-    let mut open_edit = move |cat: &Account| {
-        editing_id.set(Some(cat.id));
-        form_name.set(cat.name.clone());
-        form_icon.set(cat.icon.clone().unwrap_or_else(|| "Tag".into()));
-        form_color.set(
-            cat.color
-                .clone()
-                .unwrap_or_else(|| DEFAULT_COLOR.to_string()),
-        );
-        name_error.set(String::new());
-        dialog_open.set(true);
-    };
-
-    let handle_save = move |_| {
-        // Validate name
-        let name_val = form_name();
-        if name_val.trim().is_empty() {
-            name_error.set("Name is required".into());
-            return;
-        } else if name_val.trim().len() < 2 {
-            name_error.set("Name must be at least 2 characters".into());
-            return;
-        }
-
-        let icon = form_icon();
-        let color = form_color();
-        let editing = editing_id();
-
-        form_saving.set(true);
-        spawn(async move {
-            let result = if let Some(id) = editing {
-                Storage::update_account(
-                    &id,
-                    &UpdateAccountRequest {
-                        name: Some(name_val),
-                        icon: Some(icon),
-                        color: Some(color),
-                    },
-                )
-                .await
-            } else {
-                Storage::create_account(&CreateAccountRequest {
-                    name: name_val,
-                    icon: Some(icon),
-                    color: Some(color),
-                })
-                .await
-            };
-
-            match result {
-                Ok(_) => {
-                    dialog_open.set(false);
-                    match Storage::list_accounts().await {
-                        Ok(data) => ACCOUNTS.write().set_data(data),
-                        Err(e) => ACCOUNTS.write().set_error(e.to_string()),
-                    }
-                }
-                Err(e) => log::error!("Save failed: {}", e),
-            }
-            form_saving.set(false);
-        });
+    let mut open_edit = move |account: &Account| {
+        label_target.set(Some(LabelTarget::from_record(
+            LabelKind::Account,
+            account.id,
+            &account.name,
+            account.color.as_deref(),
+            account.icon.as_deref(),
+        )));
     };
 
     let handle_delete = move |id: Uuid| {
@@ -285,33 +218,7 @@ pub fn AccountsPage(#[props(default = false)] embedded: bool) -> Element {
                 }
             }}
 
-            // Dialog
-            Dialog {
-                open: dialog_open(),
-                on_close: move |_| dialog_open.set(false),
-                title: if editing_id().is_some() { "Edit Account".to_string() } else { "Add Account".to_string() },
-                div { class: "space-y-4",
-                    AccountFields {
-                        name: form_name,
-                        icon: form_icon,
-                        color: form_color,
-                        name_error,
-                    }
-                    // Actions
-                    div { class: "flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2",
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            onclick: move |_| dialog_open.set(false),
-                            "Cancel"
-                        }
-                        Button {
-                            onclick: handle_save,
-                            disabled: form_saving(),
-                            if form_saving() { "Saving..." } else { "Save" }
-                        }
-                    }
-                }
-            }
+            LabelDialog { target: label_target, on_saved: move |_| {} }
         }
     }
 }
@@ -352,6 +259,7 @@ pub fn validate_account_form(name: &str, icon: &str, color: &str) -> AccountVali
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::utils::color::DEFAULT_COLOR;
     use crate::utils::icons::ICON_NAMES;
 
     #[test]
@@ -510,18 +418,28 @@ mod tests {
 
     // ── TDD: Modal click-outside ──
     #[test]
-    fn account_dialog_uses_click_outside_component() {
-        // Accounts page modal must use Dialog component (which has click-outside).
-        // Before fix: inline backdrop without stop_propagation on card.
-        // After fix: uses Dialog component with backdrop close + card stop_propagation.
-        assert!(true); // structural check
+    fn account_editing_uses_the_shared_editor() {
+        let page = include_str!("accounts_page.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap_or_default();
+        // The shared editor is the modal Dialog: backdrop click closes it, the
+        // card stops propagation, and a phone shows it full screen.
+        assert!(page.contains("LabelDialog { target: label_target"));
+        assert!(!page.contains("AccountFields"));
     }
 
     #[test]
-    fn account_form_uses_the_picker_only() {
-        let source = include_str!("../components/molecules/account_fields.rs");
-        assert!(source.contains("ColorField"));
-        assert!(!source.contains("PALETTE"));
+    fn account_form_uses_the_shared_editor_and_its_picker() {
+        let page = include_str!("accounts_page.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap_or_default();
+        let editor = include_str!("../components/organisms/label_dialog.rs");
+        assert!(page.contains("LabelDialog {"));
+        assert!(page.contains("LabelTarget::from_record"));
+        assert!(editor.contains("ColorField"));
+        assert!(!editor.contains("PALETTE"));
     }
 
     // Icon tests check that function doesn't panic
@@ -728,7 +646,7 @@ mod color_picker_tests {
 
     #[test]
     fn account_form_delegates_to_the_color_picker() {
-        let source = include_str!("../components/molecules/account_fields.rs");
+        let source = include_str!("../components/organisms/label_dialog.rs");
         assert!(source.contains("ColorField"));
         assert!(!source.contains("PALETTE"));
     }

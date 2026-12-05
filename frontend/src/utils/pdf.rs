@@ -62,8 +62,9 @@ pub fn build_report_pdf(
     );
     let summary = &report.monthly_summary;
     let footer_right = format!(
-        "{} active subscriptions · {} one-off payments",
-        summary.subscriptions_count, summary.transactions_count
+        "{} · {}",
+        crate::utils::format::count_label(summary.subscriptions_count, "active subscription"),
+        crate::utils::format::count_label(summary.transactions_count, "one-off payment")
     );
     let mut pdf = Pdf::new(period, footer_right);
     pdf.summary(report, currency);
@@ -415,8 +416,8 @@ impl Pdf {
                 false,
                 MUTED,
                 &format!(
-                    "{} items · {:.1}% of spending",
-                    category.count,
+                    "{} · {:.1}% of spending",
+                    crate::utils::format::count_label(category.count, "item"),
                     category.percentage.clamp(0.0, 100.0)
                 ),
             );
@@ -466,8 +467,8 @@ impl Pdf {
                 false,
                 MUTED,
                 &format!(
-                    "{} charges · {:.1}% of spending",
-                    account.count,
+                    "{} · {:.1}% of spending",
+                    crate::utils::format::count_label(account.count, "charge"),
                     account.percentage.clamp(0.0, 100.0)
                 ),
             );
@@ -510,8 +511,8 @@ impl Pdf {
                 false,
                 MUTED,
                 &format!(
-                    "{} charges · {:.1}% of spending",
-                    kind.count,
+                    "{} · {:.1}% of spending",
+                    crate::utils::format::count_label(kind.count, "charge"),
                     kind.percentage.clamp(0.0, 100.0)
                 ),
             );
