@@ -204,6 +204,9 @@ pub struct UpdateSubscriptionRequest {
     pub recurrence: Option<Recurrence>,
     #[serde(alias = "start_date")]
     pub payment_anchor: Option<NaiveDate>,
+    /// Switching between a subscription and a budget is an update of the same row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     #[serde(default)]
     pub first_payment: Option<NaiveDate>,
     #[serde(default)]
@@ -388,6 +391,7 @@ mod tests {
     #[test]
     fn update_request_partial_fields() {
         let req = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             name: Some("New Name".into()),
             amount: Some(dec!(20)),
@@ -450,8 +454,22 @@ mod tests {
     }
 
     #[test]
+    fn update_request_serializes_a_kind_change() {
+        let req = UpdateSubscriptionRequest {
+            kind: Some("budget".to_string()),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&req).unwrap();
+        assert_eq!(json["kind"], "budget");
+        let untouched = UpdateSubscriptionRequest::default();
+        let json = serde_json::to_value(&untouched).unwrap();
+        assert!(json.get("kind").is_none(), "no kind, no field");
+    }
+
+    #[test]
     fn update_request_is_active_toggle() {
         let req = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             is_active: Some(false),
             ..Default::default()
@@ -466,6 +484,7 @@ mod tests {
     #[test]
     fn update_request_with_notes() {
         let req = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             notes: Some("Updated notes".into()),
             ..Default::default()
@@ -623,6 +642,7 @@ mod subscription_tests {
     #[test]
     fn update_request_partial() {
         let req: UpdateSubscriptionRequest = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             name: Some("Updated Name".into()),
             amount: None,
@@ -858,6 +878,7 @@ mod subscription_tests {
     #[test]
     fn update_request_all_fields() {
         let req = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             name: Some("Updated".into()),
             amount: Some(dec!(20)),

@@ -137,6 +137,7 @@ mod tests {
     #[test]
     fn update_subscription_request_partial() {
         let req = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             name: Some("Netflix Premium".into()),
             amount: Some(dec!(19.99)),
@@ -338,6 +339,7 @@ mod tests {
     #[test]
     fn update_request_serialization_partial() {
         let req = UpdateSubscriptionRequest {
+            kind: None,
             account_id: None,
             name: Some("Updated Name".into()),
             amount: Some(dec!(20.00)),
@@ -439,6 +441,7 @@ mod tests {
             update(
                 &sub.id,
                 &UpdateSubscriptionRequest {
+                    kind: None,
                     name: Some("Renamed".into()),
                     ..Default::default()
                 },

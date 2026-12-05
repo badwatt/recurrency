@@ -744,6 +744,13 @@ new instruction here.
 - **Add/Edit title** uses the primary text token for the money type and the
   chevron at rest, next to the neutral verb. Hover underlines the type instead
   of being required to reveal its accent color.
+- **The kind in the title is editable, including while editing.** A subscription
+  and a budget are the same table row, so switching between them saves in place
+  and only the `kind` changes. Saving as a one-off payment or a debt writes the
+  new record first and then deletes the old one; a debt becomes the charge its
+  monthly payment describes, and its recorded payments are left with the deleted
+  debt. Switching keeps everything already typed in the form; before, changing
+  the kind refilled the fields from the record it opened with.
 - **One editor**: Calendar opens the same `EntityDialog` as Money, including the
   shared billing schedule, and refreshes its month after save. Account and
   Category in that editor are the searchable comboboxes with icon, colour dot and
@@ -913,6 +920,9 @@ new instruction here.
 - **The primary action sits on top on a phone**, where the thumb lands, with the
   neutral one under it; on a wide screen they are side by side, right-aligned.
   Cancel and Close are neutral, accepting is primary, deleting is destructive.
+  The `Dialog` footer itself lays the actions out (`dialog-actions
+  flex-col-reverse … sm:flex-row`): dialogs pass Cancel first and a primary
+  second, and none wraps them in its own flex row.
 - **An open dialog keeps its scroll position** through any re-render (a select
   closing, a picker opening). The remembered offset is cleared when a dialog
   opens, never when it redraws.

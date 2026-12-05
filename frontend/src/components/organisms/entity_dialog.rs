@@ -85,6 +85,191 @@ fn name_placeholder(kind: EditKind) -> &'static str {
     }
 }
 
+/// Subscriptions and budgets share one table; every other kind has its own.
+fn family(kind: EditKind) -> u8 {
+    match kind {
+        EditKind::Subscription | EditKind::Budget => 0,
+        EditKind::OneOff => 1,
+        EditKind::Debt => 2,
+    }
+}
+
+fn plan_kind(kind: EditKind) -> String {
+    if kind == EditKind::Budget {
+        "budget".to_string()
+    } else {
+        "subscription".to_string()
+    }
+}
+
+/// The form's values, independent of the kind of money it is editing.
+struct Draft {
+    kind: EditKind,
+    name: String,
+    amount: Decimal,
+    charge: Decimal,
+    currency: String,
+    day: NaiveDate,
+    end_date: Option<NaiveDate>,
+    account_id: Option<Uuid>,
+    category_id: Option<Uuid>,
+    notes: String,
+    logo_url: String,
+    frequency: String,
+    schedule_day: Option<i16>,
+    monthly_payment: Option<Decimal>,
+    debt_type: String,
+    recurrence: crate::models::subscription::Recurrence,
+}
+
+impl Draft {
+    fn plan_request(&self) -> crate::models::subscription::CreateSubscriptionRequest {
+        crate::models::subscription::CreateSubscriptionRequest {
+            kind: plan_kind(self.kind),
+            name: self.name.clone(),
+            amount: self.charge,
+            currency: self.currency.clone(),
+            frequency: if self.frequency.is_empty() {
+                "monthly".to_string()
+            } else {
+                self.frequency.clone()
+            },
+            schedule_day: self.schedule_day,
+            schedule_month: None,
+            is_active: Some(true),
+            recurrence: Some(self.recurrence.clone()),
+            payment_anchor: self.day,
+            first_payment: None,
+            end_date: self.end_date,
+            account_id: self.account_id.unwrap_or(Uuid::nil()),
+            category_id: self.category_id,
+            notes: Some(self.notes.clone()),
+            logo_url: Some(self.logo_url.clone()),
+        }
+    }
+
+    fn one_off_request(&self) -> crate::models::transaction::CreateTransactionRequest {
+        crate::models::transaction::CreateTransactionRequest {
+            name: self.name.clone(),
+            amount: self.charge,
+            currency: self.currency.clone(),
+            date: self.day,
+            account_id: self.account_id.unwrap_or(Uuid::nil()),
+            category_id: self.category_id,
+            notes: Some(self.notes.clone()),
+            logo_url: Some(self.logo_url.clone()),
+        }
+    }
+
+    fn debt_request(&self) -> crate::models::debt::CreateDebtRequest {
+        crate::models::debt::CreateDebtRequest {
+            name: self.name.clone(),
+            total_amount: self.amount,
+            currency: self.currency.clone(),
+            account_id: self.account_id.unwrap_or(Uuid::nil()),
+            category_id: self.category_id,
+            debt_type: if self.debt_type.is_empty() {
+                "manual".to_string()
+            } else {
+                self.debt_type.clone()
+            },
+            monthly_payment: self.monthly_payment,
+            payment_days: self.recurrence.days.clone(),
+            first_payment: Some(self.day),
+            clear_first_payment: false,
+            notes: Some(self.notes.clone()),
+            logo_url: Some(self.logo_url.clone()),
+        }
+    }
+
+    async fn create(&self) -> Result<(), crate::api::client::ApiError> {
+        match self.kind {
+            EditKind::Subscription | EditKind::Budget => {
+                Storage::create_subscription(&self.plan_request())
+                    .await
+                    .map(|_| ())
+            }
+            EditKind::OneOff => Storage::create_transaction(&self.one_off_request())
+                .await
+                .map(|_| ()),
+            EditKind::Debt => Storage::create_debt(&self.debt_request()).await.map(|_| ()),
+        }
+    }
+
+    async fn update(&self, id: Uuid) -> Result<(), crate::api::client::ApiError> {
+        match self.kind {
+            EditKind::Subscription | EditKind::Budget => {
+                let request = crate::models::subscription::UpdateSubscriptionRequest {
+                    kind: Some(plan_kind(self.kind)),
+                    account_id: self.account_id,
+                    category_id: self.category_id,
+                    name: Some(self.name.clone()),
+                    amount: Some(self.charge),
+                    currency: Some(self.currency.clone()),
+                    frequency: Some(if self.frequency.is_empty() {
+                        "monthly".to_string()
+                    } else {
+                        self.frequency.clone()
+                    }),
+                    payment_anchor: Some(self.day),
+                    recurrence: Some(self.recurrence.clone()),
+                    schedule_day: self.schedule_day,
+                    end_date: self.end_date,
+                    clear_end_date: self.end_date.is_none(),
+                    notes: Some(self.notes.clone()),
+                    logo_url: Some(self.logo_url.clone()),
+                    ..Default::default()
+                };
+                Storage::update_subscription(&id, &request)
+                    .await
+                    .map(|_| ())
+            }
+            EditKind::OneOff => {
+                let request = crate::models::transaction::UpdateTransactionRequest {
+                    debt_payment_id: None,
+                    debt_id: None,
+                    is_paused: None,
+                    name: Some(self.name.clone()),
+                    amount: Some(self.charge),
+                    currency: Some(self.currency.clone()),
+                    date: Some(self.day),
+                    account_id: self.account_id,
+                    category_id: self.category_id,
+                    notes: Some(self.notes.clone()),
+                    logo_url: Some(self.logo_url.clone()),
+                };
+                Storage::update_transaction(&id, &request).await.map(|_| ())
+            }
+            EditKind::Debt => {
+                let request = crate::models::debt::UpdateDebtRequest {
+                    name: Some(self.name.clone()),
+                    total_amount: Some(self.amount),
+                    currency: Some(self.currency.clone()),
+                    account_id: self.account_id,
+                    category_id: self.category_id,
+                    debt_type: Some(self.debt_type.clone()),
+                    monthly_payment: self.monthly_payment,
+                    payment_days: Some(self.recurrence.days.clone()),
+                    first_payment: Some(self.day),
+                    notes: Some(self.notes.clone()),
+                    logo_url: Some(self.logo_url.clone()),
+                    ..Default::default()
+                };
+                Storage::update_debt(&id, &request).await.map(|_| ())
+            }
+        }
+    }
+}
+
+/// The record leaves its table when the editor saves it as another kind.
+async fn delete_converted(kind: EditKind, id: Uuid) -> Result<(), crate::api::client::ApiError> {
+    match kind {
+        EditKind::Subscription | EditKind::Budget => Storage::delete_subscription(&id).await,
+        EditKind::OneOff => Storage::delete_transaction(&id).await,
+        EditKind::Debt => Storage::delete_debt(&id).await,
+    }
+}
+
 /// Everything the editor needs to open on an existing record.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EditTarget {
@@ -126,6 +311,10 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let mut schedule_day = use_signal(String::new);
     let mut debt_type = use_signal(String::new);
     let mut recurrence = use_signal(crate::models::subscription::Recurrence::default);
+    // What the record was when the editor opened: saving it as another family
+    // moves it to that table instead of updating the old one.
+    let mut origin_kind = use_signal(|| Option::<EditKind>::None);
+    let mut origin_loaded = use_signal(|| false);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
@@ -150,8 +339,13 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let opening = target();
     use_effect(use_reactive!(|(opening,)| {
         let Some(record) = opening else {
+            origin_loaded.set(false);
             return;
         };
+        if !origin_loaded() {
+            origin_kind.set(Some(record.kind));
+            origin_loaded.set(true);
+        }
         name.set(record.name.clone());
         amount.set(record.amount.clone());
         date.set(if record.has_date {
@@ -223,148 +417,43 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                 recurrence(),
             )
         });
-        let account_id = Uuid::parse_str(&account()).ok();
-        let category_id = Uuid::parse_str(&category()).ok();
-        let end = end_date().parse::<NaiveDate>().ok();
-        let kind = kind;
+        let draft = Draft {
+            kind,
+            name: name(),
+            amount: value,
+            // A debt converts into the charge a plan or one-off would carry.
+            charge: if origin_kind() == Some(EditKind::Debt) && kind != EditKind::Debt {
+                monthly().trim().parse::<Decimal>().unwrap_or(value)
+            } else {
+                value
+            },
+            currency: currency(),
+            day,
+            end_date: end_date().parse::<NaiveDate>().ok(),
+            account_id: Uuid::parse_str(&account()).ok(),
+            category_id: Uuid::parse_str(&category()).ok(),
+            notes: notes(),
+            logo_url: logo(),
+            frequency: frequency(),
+            schedule_day: schedule_day().trim().parse::<i16>().ok(),
+            monthly_payment: monthly().trim().parse::<Decimal>().ok(),
+            debt_type: debt_type(),
+            recurrence: recurrence(),
+        };
+        let origin = origin_kind();
         let id = id;
-        let name = name();
-        let currency = currency();
-        let notes = notes();
-        let frequency = frequency();
-        let monthly_value = monthly().trim().parse::<Decimal>().ok();
-        let logo_value = logo();
-        let day_of_month = schedule_day().trim().parse::<i16>().ok();
-        let debt_type_value = debt_type();
         saving.set(true);
 
         spawn(async move {
-            let saved = match (kind, id) {
-                (EditKind::Subscription | EditKind::Budget, None) => {
-                    let request = crate::models::subscription::CreateSubscriptionRequest {
-                        kind: if kind == EditKind::Budget {
-                            "budget".to_string()
-                        } else {
-                            "subscription".to_string()
-                        },
-                        name: name.clone(),
-                        amount: value,
-                        currency: currency.clone(),
-                        frequency: if frequency.is_empty() {
-                            "monthly".to_string()
-                        } else {
-                            frequency.clone()
-                        },
-                        schedule_day: day_of_month,
-                        schedule_month: None,
-                        is_active: Some(true),
-                        recurrence: Some(recurrence()),
-                        payment_anchor: day,
-                        first_payment: None,
-                        end_date: end,
-                        account_id: account_id.unwrap_or(Uuid::nil()),
-                        category_id,
-                        notes: Some(notes.clone()),
-                        logo_url: Some(logo_value.clone()),
-                    };
-                    Storage::create_subscription(&request).await.map(|_| ())
+            let saved = match (origin, id) {
+                (Some(from), Some(id)) if family(from) != family(draft.kind) => {
+                    match draft.create().await {
+                        Ok(()) => delete_converted(from, id).await,
+                        Err(failure) => Err(failure),
+                    }
                 }
-                (EditKind::OneOff, None) => {
-                    let request = crate::models::transaction::CreateTransactionRequest {
-                        name: name.clone(),
-                        amount: value,
-                        currency: currency.clone(),
-                        date: day,
-                        account_id: account_id.unwrap_or(Uuid::nil()),
-                        category_id,
-                        notes: Some(notes.clone()),
-                        logo_url: Some(logo_value.clone()),
-                    };
-                    Storage::create_transaction(&request).await.map(|_| ())
-                }
-                (EditKind::Debt, None) => {
-                    let request = crate::models::debt::CreateDebtRequest {
-                        name: name.clone(),
-                        total_amount: value,
-                        currency: currency.clone(),
-                        account_id: account_id.unwrap_or(Uuid::nil()),
-                        category_id,
-                        debt_type: if debt_type_value.is_empty() {
-                            "manual".to_string()
-                        } else {
-                            debt_type_value.clone()
-                        },
-                        monthly_payment: monthly_value,
-                        payment_days: recurrence().days.clone(),
-                        first_payment: Some(day),
-                        clear_first_payment: false,
-                        notes: Some(notes.clone()),
-                        logo_url: Some(logo_value.clone()),
-                    };
-                    Storage::create_debt(&request).await.map(|_| ())
-                }
-                (EditKind::Subscription | EditKind::Budget, _) => {
-                    let request = crate::models::subscription::UpdateSubscriptionRequest {
-                        account_id,
-                        category_id,
-                        name: Some(name),
-                        amount: Some(value),
-                        currency: Some(currency),
-                        frequency: Some(if frequency.is_empty() {
-                            "monthly".to_string()
-                        } else {
-                            frequency
-                        }),
-                        payment_anchor: Some(day),
-                        recurrence: Some(recurrence()),
-                        schedule_day: day_of_month,
-                        end_date: end,
-                        clear_end_date: end.is_none(),
-                        notes: Some(notes),
-                        logo_url: Some(logo_value.clone()),
-                        ..Default::default()
-                    };
-                    Storage::update_subscription(&id.unwrap_or_default(), &request)
-                        .await
-                        .map(|_| ())
-                }
-                (EditKind::OneOff, id) => {
-                    let request = crate::models::transaction::UpdateTransactionRequest {
-                        debt_payment_id: None,
-                        debt_id: None,
-                        is_paused: None,
-                        name: Some(name),
-                        amount: Some(value),
-                        currency: Some(currency),
-                        date: Some(day),
-                        account_id,
-                        category_id,
-                        notes: Some(notes),
-                        logo_url: Some(logo_value.clone()),
-                    };
-                    Storage::update_transaction(&id.unwrap_or_default(), &request)
-                        .await
-                        .map(|_| ())
-                }
-                (EditKind::Debt, id) => {
-                    let request = crate::models::debt::UpdateDebtRequest {
-                        name: Some(name),
-                        total_amount: Some(value),
-                        currency: Some(currency),
-                        account_id,
-                        category_id,
-                        debt_type: Some(debt_type_value.clone()),
-                        monthly_payment: monthly_value,
-                        payment_days: Some(recurrence().days.clone()),
-                        first_payment: Some(day),
-                        notes: Some(notes),
-                        logo_url: Some(logo_value.clone()),
-                        ..Default::default()
-                    };
-                    Storage::update_debt(&id.unwrap_or_default(), &request)
-                        .await
-                        .map(|_| ())
-                }
+                (_, Some(id)) => draft.update(id).await,
+                (_, None) => draft.create().await,
             };
 
             match saved {
@@ -379,22 +468,20 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     };
 
     let footer = Some(rsx! {
-        div { class: "flex justify-end gap-2",
-            Button {
-                variant: ButtonVariant::Outline,
-                size: ButtonSize::Sm,
-                aria_label: Some("Cancel editing".to_string()),
-                onclick: move |_| target.set(None),
-                "Cancel"
-            }
-            Button {
-                variant: ButtonVariant::Primary,
-                size: ButtonSize::Sm,
-                disabled: saving_value,
-                aria_label: Some("Save item".to_string()),
-                onclick: save,
-                if saving_value { "Saving…" } else { "Save" }
-            }
+        Button {
+            variant: ButtonVariant::Outline,
+            size: ButtonSize::Sm,
+            aria_label: Some("Cancel editing".to_string()),
+            onclick: move |_| target.set(None),
+            "Cancel"
+        }
+        Button {
+            variant: ButtonVariant::Primary,
+            size: ButtonSize::Sm,
+            disabled: saving_value,
+            aria_label: Some("Save item".to_string()),
+            onclick: save,
+            if saving_value { "Saving…" } else { "Save" }
         }
     });
 
@@ -403,8 +490,30 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             verb: (if id.is_some() { "Edit" } else { "Add" }).to_string(),
             kind: title_kind(kind),
             on_change: move |next: MoneyTitleKind| {
+                // Carry what is already typed: switching kind must not wipe the form.
                 let mut record = record.clone();
                 record.kind = edit_kind(next);
+                record.name = name();
+                record.amount = amount();
+                record.currency = currency();
+                record.notes = notes();
+                record.frequency = frequency();
+                record.monthly_payment = monthly();
+                record.debt_type = debt_type();
+                record.logo_url = logo();
+                record.schedule_day = schedule_day();
+                record.recurrence = recurrence();
+                record.end_date = end_date().parse::<NaiveDate>().ok();
+                if let Ok(written) = date().parse::<NaiveDate>() {
+                    record.date = written;
+                    record.has_date = true;
+                }
+                if let Ok(account) = Uuid::parse_str(&account()) {
+                    record.account_id = account;
+                }
+                if let Ok(category) = Uuid::parse_str(&category()) {
+                    record.category_id = category;
+                }
                 target.set(Some(record));
             },
         }

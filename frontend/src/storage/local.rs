@@ -351,6 +351,9 @@ pub async fn update_subscription(
     if let Some(logo_url) = &req.logo_url {
         sub.logo_url = Some(logo_url.clone());
     }
+    if let Some(kind) = &req.kind {
+        sub.kind = kind.clone();
+    }
     sub.updated_at = Utc::now();
     let updated = sub.clone();
     save_collection("subscriptions", list)?;
@@ -2139,6 +2142,22 @@ mod tests {
             assert_eq!(updated.recurrence.dates[0].day, 10);
             assert!(updated.notes.is_none());
             assert!(updated.is_active);
+
+            let switched = update_subscription(
+                &subscription.id,
+                &UpdateSubscriptionRequest {
+                    kind: Some("budget".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+            assert_eq!(switched.kind, "budget");
+            assert_eq!(
+                list_subscriptions().await.unwrap()[0].kind,
+                "budget",
+                "the switch is stored, not only returned"
+            );
 
             let june = calendar_month(2024, 6).await.unwrap();
             assert_eq!(june.len(), 1);
