@@ -626,6 +626,10 @@ html:not(.recurrency-settled) *::after {
 .money-card {
   height: 18rem;
 }
+.privacy-mode :is(.money-card__amount, .money-card__amount-note) {
+  /* Let the blur extend past the text line instead of clipping it at the line box. */
+  overflow: visible;
+}
 .money-card__body {
   display: grid;
   height: 100%;

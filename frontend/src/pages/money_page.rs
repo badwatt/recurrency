@@ -1347,7 +1347,7 @@ pub fn MoneyPage() -> Element {
                                                         }
                                                         span { class: "truncate text-xs", {payment.name.clone()} }
                                                     }
-                                                    span { class: "shrink-0 text-xs font-semibold tabular-nums",
+                                                    span { class: "amount-sensitive shrink-0 text-xs font-semibold tabular-nums",
                                                         {format_currency(payment.amount, &payment.currency)}
                                                     }
                                                 }
@@ -1488,7 +1488,7 @@ pub fn MoneyPage() -> Element {
                                         key: "{payment_id}",
                                         class: "flex items-center justify-between gap-2 rounded-lg border border-border/40 px-3 py-2",
                                         div { class: "min-w-0",
-                                            p { class: "text-sm font-semibold", {amount} }
+                                            p { class: "amount-sensitive text-sm font-semibold", {amount} }
                                             p { class: "text-xs text-muted-foreground", {day} }
                                         }
                                         IconButton {

@@ -176,7 +176,7 @@ pub fn MoneyCard(
                         ConvertedAmount { amount, currency: currency.clone() }
                     }
                     if let Some(note) = amount_note {
-                        p { class: "amount-sensitive mt-0.5 truncate text-xs text-muted-foreground", "{note}" }
+                        p { class: "money-card__amount-note amount-sensitive mt-0.5 truncate text-xs text-muted-foreground", "{note}" }
                     }
                 }
 

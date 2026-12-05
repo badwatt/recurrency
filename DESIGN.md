@@ -420,7 +420,12 @@ The loader is part of the product surface. Web, Android, desktop and
 - **Category colour/icon:** user-defined, reused consistently across views.
 - **Privacy mode:** `.amount-sensitive` applies a 12px blur, disables pointer
   events on the amount and transitions over 120ms. Every rendered amount must
-  carry this class or it will leak through privacy mode.
+  carry this class or it will leak through privacy mode. This includes Reports'
+  account/type totals, individual charges, and the Spending Trends' numeric axis;
+  the axis keeps its labels and blurs them rather than substituting bullets.
+  Dates, counts and percentages stay legible. Money still truncates long amounts
+  when visible, but releases that text clip while blurred so the 12 px blur can
+  fade past the text bounds, rather than forming a hard-edged rectangle.
 
 ---
 

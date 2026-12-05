@@ -694,7 +694,7 @@ pub fn ReportsPage() -> Element {
                                                         span { class: "truncate text-sm font-medium", {row.account_name.clone()} }
                                                         span { class: "shrink-0 text-xs text-muted-foreground", "{row.count} charges" }
                                                     }
-                                                    span { class: "shrink-0 text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
+                                                    span { class: "amount-sensitive shrink-0 text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
                                                 }
                                                 div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
                                                     div { class: "h-full rounded-full bg-primary", style: "width: {row.percentage:.0}%;" }
@@ -719,7 +719,7 @@ pub fn ReportsPage() -> Element {
                                                     }
                                                     div { class: "flex shrink-0 items-center gap-2",
                                                         span { class: "text-xs text-muted-foreground", "{row.percentage:.0}%" }
-                                                        span { class: "text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
+                                                        span { class: "amount-sensitive text-sm font-semibold tabular-nums", {format_currency(row.total, &currency)} }
                                                     }
                                                 }
                                                 div { class: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
@@ -807,7 +807,7 @@ pub fn ReportsPage() -> Element {
                                                     }
                                                     td { class: "py-2 pr-3 text-muted-foreground", {item.account_name.clone()} }
                                                     td { class: "py-2 pr-3 text-muted-foreground", {item.category_name.clone()} }
-                                                    td { class: "py-2 text-right font-semibold tabular-nums", {format_currency(item.total, &currency)} }
+                                                    td { class: "amount-sensitive py-2 text-right font-semibold tabular-nums", {format_currency(item.total, &currency)} }
                                                 }
                                             }
                                         }

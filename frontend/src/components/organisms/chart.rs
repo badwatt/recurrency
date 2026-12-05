@@ -1,8 +1,6 @@
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::state::privacy::PRIVACY;
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BarData {
     pub label: String,
@@ -105,7 +103,6 @@ pub fn LineChart(
     color: String,
     highlight_index: Option<usize>,
 ) -> Element {
-    let hide_amounts = *PRIVACY.read();
     if data.is_empty() {
         return rsx! {
             div { class: "text-sm text-muted-foreground text-center py-8", "No data" }
@@ -211,9 +208,9 @@ pub fn LineChart(
                             x: "{padding_left - 6.0}",
                             y: "{y + 4.0}",
                             fill: "currentColor",
-                            class: "text-xs fill-muted-foreground",
+                            class: "amount-sensitive text-xs fill-muted-foreground",
                             text_anchor: "end",
-                            {if hide_amounts { "••••".to_string() } else { format!("{:.0}", val) }}
+                            "{val:.0}"
                         }
                     }
                 }).collect::<Vec<_>>();
@@ -963,10 +960,23 @@ mod tests {
 
 #[cfg(test)]
 mod privacy_axis_tests {
+    use super::*;
+
     #[test]
-    fn y_axis_values_are_hidden_when_privacy_is_on() {
-        let source = include_str!("chart.rs");
-        assert!(source.contains("let hide_amounts"));
-        assert!(source.contains("••••"));
+    fn marks_all_spending_trend_axis_amounts_for_privacy_blur() {
+        let html = crate::tests::unit::handler_harness::rendered(
+            LineChart,
+            LineChartProps {
+                data: vec![LineData {
+                    label: "12/26".to_string(),
+                    value: 500.0,
+                }],
+                height: "220".to_string(),
+                color: "currentColor".to_string(),
+                highlight_index: None,
+            },
+        );
+
+        assert_eq!(html.matches("amount-sensitive").count(), 5);
     }
 }
