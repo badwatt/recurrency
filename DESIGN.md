@@ -862,12 +862,13 @@ new instruction here.
   month, next, one rounded border. Its dropdown is the same width and hangs
   directly from the control, so the panel reads as an extension of it. On a
   phone it still takes the full width, and no arrows sit beside it.
-- **On a phone the month navigation takes the full width** inside the page
-  gutters, in both Calendar and Reports. The arrows stay on either side while
-  the middle month button grows to fill all remaining space. This replaces
-  the fixed-width month button and right-aligned mobile Calendar row.
-- **The month picker opens centred on a phone** and hangs from the pill's left
-  edge on a wide screen, always clamped inside the surface: 268 × 300 px.
+- **Calendar month navigation**: below 768 px the 40 px pill fills the page
+  gutters directly, with no second card, border, or 8 px padding around it.
+  At 768 px and wider the pill is 256 px wide, right-aligned in the calendar
+  header with 16 px gutters. Previously it was nested in a card on mobile and
+  stretched across the desktop header. Reports keeps its own layout unchanged.
+- **The Calendar month picker** remains as wide as its pill and opens directly
+  below it with a 6 px gap. Arrows, focus behavior and motion are unchanged.
 - **A day cell clips the name with an ellipsis** and keeps its amount from
   shrinking.
 

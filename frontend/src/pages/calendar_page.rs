@@ -38,16 +38,13 @@ fn CalendarNavigation(
     on_pick: EventHandler<(i32, u32)>,
 ) -> Element {
     rsx! {
-        // One control on the right: the month with its arrows inside.
-        div { class: "w-full sm:w-auto",
-            MonthPicker {
-                year: year,
-                month: month,
-                on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
-                class: "min-w-0 w-full".to_string(),
-                on_prev: move |event| on_prev.call(event),
-                on_next: move |event| on_next.call(event),
-            }
+        MonthPicker {
+            year: year,
+            month: month,
+            on_change: move |(year, month): (i32, u32)| on_pick.call((year, month)),
+            class: "min-w-0 w-full md:w-64".to_string(),
+            on_prev: move |event| on_prev.call(event),
+            on_next: move |event| on_next.call(event),
         }
     }
 }
@@ -383,14 +380,12 @@ pub fn CalendarPage() -> Element {
 
             // Mobile: month navigation + upcoming/past lists
             div { class: "md:hidden space-y-4",
-                div { class: "rounded-xl border border-border/60 bg-card p-2",
-                    CalendarNavigation {
-                        year: current_year(),
-                        month: current_month(),
-                        on_prev: go_prev_mobile,
-                        on_next: go_next_mobile,
-                        on_pick: pick_month_mobile,
-                    }
+                CalendarNavigation {
+                    year: current_year(),
+                    month: current_month(),
+                    on_prev: go_prev_mobile,
+                    on_next: go_next_mobile,
+                    on_pick: pick_month_mobile,
                 }
                 div { class: "flex items-center justify-between",
                     h2 { class: "flex items-center gap-2 text-lg font-semibold",
@@ -484,7 +479,7 @@ pub fn CalendarPage() -> Element {
             // Desktop: Full calendar
             div { class: "hidden md:block rounded-xl bg-card/80 border border-border/40",
                 // Navigation header
-                div { class: "border-b border-border p-4",
+                div { class: "flex justify-end border-b border-border p-4",
                     CalendarNavigation {
                         year: current_year(),
                         month: current_month(),
