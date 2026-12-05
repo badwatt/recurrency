@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 26.12.18
 
 - Clicking outside a select closes the list and leaves the editor open, the
   value unchanged; it works the same on every select, every account/category
