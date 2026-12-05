@@ -205,7 +205,7 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<Str
         let input = input.trim();
         let amount = if input.is_empty() {
             None
-        } else if let Some(amount) = crate::utils::format::parse_amount(&input)
+        } else if let Some(amount) = crate::utils::format::parse_amount(input)
             && amount >= Decimal::ZERO
         {
             Some(amount)

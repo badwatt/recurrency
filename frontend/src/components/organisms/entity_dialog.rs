@@ -26,6 +26,7 @@ pub enum EditKind {
     Budget,
     OneOff,
     Debt,
+    Amortization,
 }
 
 impl EditKind {
@@ -35,6 +36,7 @@ impl EditKind {
             Self::Budget => "Budget",
             Self::OneOff => "One-off payment",
             Self::Debt => "Debt",
+            Self::Amortization => "Amortization",
         }
     }
 }
@@ -50,6 +52,7 @@ fn title_kind(kind: EditKind) -> MoneyTitleKind {
         EditKind::Budget => MoneyTitleKind::Budget,
         EditKind::OneOff => MoneyTitleKind::OneOff,
         EditKind::Debt => MoneyTitleKind::Debt,
+        EditKind::Amortization => MoneyTitleKind::Amortization,
     }
 }
 
@@ -59,6 +62,7 @@ fn edit_kind(kind: MoneyTitleKind) -> EditKind {
         MoneyTitleKind::Budget => EditKind::Budget,
         MoneyTitleKind::OneOff => EditKind::OneOff,
         MoneyTitleKind::Debt => EditKind::Debt,
+        MoneyTitleKind::Amortization => EditKind::Amortization,
     }
 }
 
@@ -72,6 +76,7 @@ fn subtitle_for(kind: EditKind, editing: bool) -> &'static str {
         }
         (EditKind::OneOff, true) => "Update the one-off payment.",
         (EditKind::OneOff, false) => "Add a one-off payment.",
+        (EditKind::Amortization, _) => "Apply a payment to the selected debt.",
         (EditKind::Debt, true) => "Update the debt and its payment plan.",
         (EditKind::Debt, false) => "Add a manual debt or a month-by-month plan.",
     }
@@ -80,6 +85,7 @@ fn subtitle_for(kind: EditKind, editing: bool) -> &'static str {
 fn name_placeholder(kind: EditKind) -> &'static str {
     match kind {
         EditKind::Subscription | EditKind::Budget => "Netflix, Spotify, etc.",
+        EditKind::Amortization => "",
         EditKind::Debt => "Mortgage, car loan…",
         EditKind::OneOff => "Coffee, taxi, etc.",
     }
@@ -91,6 +97,7 @@ fn family(kind: EditKind) -> u8 {
         EditKind::Subscription | EditKind::Budget => 0,
         EditKind::OneOff => 1,
         EditKind::Debt => 2,
+        EditKind::Amortization => 3,
     }
 }
 
@@ -104,6 +111,8 @@ fn plan_kind(kind: EditKind) -> String {
 
 /// The form's values, independent of the kind of money it is editing.
 struct Draft {
+    debt_id: Option<Uuid>,
+    source: Option<crate::models::debt::PaymentSource>,
     kind: EditKind,
     name: String,
     amount: Decimal,
@@ -123,6 +132,23 @@ struct Draft {
 }
 
 impl Draft {
+    async fn save_payment(&self) -> Result<(), crate::api::client::ApiError> {
+        let debt = self
+            .debt_id
+            .ok_or_else(|| crate::api::client::ApiError::Http(400, "Choose a debt".into()))?;
+        Storage::record_debt_payment(
+            &debt,
+            &crate::models::debt::RecordDebtPaymentRequest {
+                source: self.source,
+                amount: self.amount,
+                paid_on: self.day,
+                note: Some(self.notes.clone()),
+            },
+        )
+        .await
+        .map(|_| ())
+    }
+
     fn plan_request(&self) -> crate::models::subscription::CreateSubscriptionRequest {
         crate::models::subscription::CreateSubscriptionRequest {
             kind: plan_kind(self.kind),
@@ -192,6 +218,7 @@ impl Draft {
             EditKind::OneOff => Storage::create_transaction(&self.one_off_request())
                 .await
                 .map(|_| ()),
+            EditKind::Amortization => self.save_payment().await,
             EditKind::Debt => Storage::create_debt(&self.debt_request()).await.map(|_| ()),
         }
     }
@@ -240,6 +267,7 @@ impl Draft {
                 };
                 Storage::update_transaction(&id, &request).await.map(|_| ())
             }
+            EditKind::Amortization => self.save_payment().await,
             EditKind::Debt => {
                 let request = crate::models::debt::UpdateDebtRequest {
                     name: Some(self.name.clone()),
@@ -265,7 +293,7 @@ impl Draft {
 async fn delete_converted(kind: EditKind, id: Uuid) -> Result<(), crate::api::client::ApiError> {
     match kind {
         EditKind::Subscription | EditKind::Budget => Storage::delete_subscription(&id).await,
-        EditKind::OneOff => Storage::delete_transaction(&id).await,
+        EditKind::Amortization | EditKind::OneOff => Storage::delete_transaction(&id).await,
         EditKind::Debt => Storage::delete_debt(&id).await,
     }
 }
@@ -273,6 +301,8 @@ async fn delete_converted(kind: EditKind, id: Uuid) -> Result<(), crate::api::cl
 /// Everything the editor needs to open on an existing record.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EditTarget {
+    /// Original or preselected parent of an amortization.
+    pub debt_id: Option<Uuid>,
     pub kind: EditKind,
     /// No id: the dialog is creating rather than editing.
     pub id: Option<Uuid>,
@@ -297,6 +327,7 @@ pub struct EditTarget {
 /// One dialog for every kind of money: the same fields, the same endpoints.
 #[component]
 pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<()>) -> Element {
+    let mut selected_debt = use_signal(String::new);
     let mut name = use_signal(String::new);
     let mut amount = use_signal(String::new);
     let mut date = use_signal(String::new);
@@ -321,6 +352,12 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     // Load the lists the pickers read, once.
     use_hook(move || {
         spawn(async move {
+            if crate::state::debts::DEBTS().debts.is_empty() {
+                match Storage::list_debts().await {
+                    Ok(debts) => crate::state::debts::DEBTS.write().set_data(debts),
+                    Err(e) => crate::state::debts::DEBTS.write().set_error(e.to_string()),
+                }
+            }
             if CATEGORIES().categories.is_empty()
                 && let Ok(data) = Storage::list_categories().await
             {
@@ -343,6 +380,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             return;
         };
         if !origin_loaded() {
+            selected_debt.set(record.debt_id.map(|id| id.to_string()).unwrap_or_default());
             origin_kind.set(Some(record.kind));
             origin_loaded.set(true);
         }
@@ -400,13 +438,71 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
     let subtitle = subtitle_for(kind, id.is_some()).to_string();
     let name_placeholder = name_placeholder(kind).to_string();
 
+    use crate::models::debt::PaymentSource;
+    let source = origin_kind().zip(id).map(|(origin, id)| match origin {
+        EditKind::Debt => PaymentSource::Debt(id),
+        EditKind::Amortization => PaymentSource::Amortization(id),
+        EditKind::Budget | EditKind::Subscription => PaymentSource::Plan(id),
+        EditKind::OneOff => PaymentSource::OneOff(id),
+    });
+    let debts = crate::state::debts::DEBTS.read();
+    let chosen = Uuid::parse_str(&selected_debt()).ok();
+    let debt_options: Vec<_> = debts
+        .debts
+        .iter()
+        .filter(|d| {
+            Some(PaymentSource::Debt(d.id)) != source
+                && (d.remaining_amount > Decimal::ZERO || record.debt_id == Some(d.id))
+        })
+        .map(|d| SelectOption::new(d.id.to_string(), &d.name))
+        .collect();
+    let parent = debts.debts.iter().find(|d| Some(d.id) == chosen);
+    let balance = parent.map(|d| {
+        let credit =
+            if record.debt_id == chosen && matches!(source, Some(PaymentSource::Amortization(_))) {
+                crate::state::transactions::TRANSACTIONS
+                    .read()
+                    .transactions
+                    .iter()
+                    .find(|t| Some(t.id) == id)
+                    .map_or(Decimal::ZERO, |t| t.amount)
+            } else {
+                Decimal::ZERO
+            };
+        d.remaining_amount + credit
+    });
+    let preview = parent.zip(balance).map(|(d, available)| {
+        use crate::utils::format::{format_currency, parse_amount};
+        let current = format_currency(d.remaining_amount, &d.currency);
+        match parse_amount(&amount()).filter(|v| *v > Decimal::ZERO && *v <= available) {
+            Some(v) => format!(
+                "Remaining: {current} → {}",
+                format_currency(available - v, &d.currency)
+            ),
+            None => format!("Remaining: {current}"),
+        }
+    });
     let save = move |_| {
         let Some(value) = crate::utils::format::parse_amount(&amount()) else {
             error.set("Write an amount".to_string());
             return;
         };
         let written = date().parse::<NaiveDate>().ok();
-        if kind == EditKind::OneOff && written.is_none() {
+        if kind == EditKind::Amortization {
+            let Some(limit) = balance else {
+                error.set("Choose a debt".into());
+                return;
+            };
+            if value <= Decimal::ZERO {
+                error.set("The amount has to be positive".into());
+                return;
+            }
+            if value > limit {
+                error.set("Payment exceeds the remaining debt".into());
+                return;
+            }
+        }
+        if matches!(kind, EditKind::OneOff | EditKind::Amortization) && written.is_none() {
             error.set("Write a date".to_string());
             return;
         }
@@ -418,6 +514,8 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             )
         });
         let draft = Draft {
+            debt_id: chosen,
+            source,
             kind,
             name: name(),
             amount: value,
@@ -446,7 +544,10 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
 
         spawn(async move {
             let saved = match (origin, id) {
-                (Some(from), Some(id)) if family(from) != family(draft.kind) => {
+                (Some(from), Some(id))
+                    if draft.kind != EditKind::Amortization
+                        && family(from) != family(draft.kind) =>
+                {
                     match draft.create().await {
                         Ok(()) => delete_converted(from, id).await,
                         Err(failure) => Err(failure),
@@ -478,8 +579,8 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
         Button {
             variant: ButtonVariant::Primary,
             size: ButtonSize::Sm,
-            disabled: saving_value,
-            aria_label: Some("Save item".to_string()),
+            disabled: saving_value || (kind == EditKind::Amortization && balance.is_none()),
+            aria_label: Some(if kind == EditKind::Amortization {"Confirm amortization"} else {"Save item"}.to_string()),
             onclick: save,
             if saving_value { "Saving…" } else { "Save" }
         }
@@ -529,6 +630,53 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             wide: true,
             footer: footer,
             div { class: "space-y-3 px-1 sm:px-2",
+                if kind == EditKind::Amortization {
+                    Field { label: "Debt", required: true,
+                        SelectMenu {
+                            value: selected_debt(),
+                            options: debt_options.clone(),
+                            placeholder: "Choose a debt".to_string(),
+                            searchable: true,
+                            class: "w-full",
+                            on_change: move |value: String| selected_debt.set(value),
+                        }
+                    }
+                    if debt_options.is_empty() {
+                        p { class: "text-sm text-muted-foreground",
+                            "No debt still owes something. Add a debt first."
+                        }
+                    }
+                    if matches!(source, Some(PaymentSource::Debt(_))) {
+                        p { class: "text-sm text-muted-foreground",
+                            "This replaces the original debt and stops its schedule. Past payments stay in your spending history."
+                        }
+                    }
+                    Field { label: "Amount", required: true,
+                        Input {
+                            value: amount(),
+                            r#type: "text",
+                            inputmode: "decimal",
+                            placeholder: "0.00".to_string(),
+                            on_input: move |value: String| amount.set(value),
+                        }
+                    }
+                    if let Some(preview) = preview {
+                        p { class: "amount-sensitive -mt-1 text-sm text-muted-foreground", {preview} }
+                    }
+                    Field { label: "Paid on", required: true,
+                        DatePicker {
+                            value: date(),
+                            on_input: move |value: String| date.set(value),
+                        }
+                    }
+                    Field { label: "Notes",
+                        Textarea {
+                            value: notes(),
+                            placeholder: "Additional notes…".to_string(),
+                            on_input: move |value: String| notes.set(value),
+                        }
+                    }
+                } else {
                 Field { label: "Name", required: true,
                     Input {
                         value: name(),
@@ -693,6 +841,7 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
                     }
                 }
 
+                }
                 if !error().is_empty() {
                     p { class: "text-sm text-red-500", {error()} }
                 }

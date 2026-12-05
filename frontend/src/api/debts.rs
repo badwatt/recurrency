@@ -107,6 +107,7 @@ mod tests {
             record_payment(
                 &debt.id,
                 &RecordDebtPaymentRequest {
+                    source: None,
                     amount: dec!(10),
                     paid_on: NaiveDate::from_ymd_opt(2024, 2, 1).unwrap(),
                     note: None,

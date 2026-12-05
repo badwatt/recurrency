@@ -448,7 +448,7 @@ fn a_debt_opens_its_payment_dialog_and_refuses_an_empty_amount() {
     runtime.block_on(async {
         settle(&mut dom).await;
         click(&mut dom, "Amortize").await;
-        assert!(html(&dom).contains("Amortize debt"));
+        assert!(html(&dom).contains("Apply a payment to the selected debt"));
         type_into(&mut dom, "0.00", "0").await;
         click(&mut dom, "Confirm amortization").await;
         assert!(html(&dom).contains("has to be positive"));

@@ -133,3 +133,15 @@ fn editing_an_automatic_debt_repeats_its_saved_values() {
     assert!(html.contains("42"));
     assert!(html.contains("Kept"));
 }
+
+#[test]
+fn new_amortization_asks_for_a_debt_not_a_schedule() {
+    let html = render(EditKind::Amortization, false, false);
+    assert!(html.contains("Choose a debt") && !html.contains("First payment"));
+}
+
+#[test]
+fn an_amortization_editor_asks_only_for_the_payment() {
+    let html = render(EditKind::Amortization, false, false);
+    assert!(!html.contains("Logo") && !html.contains("Currency"));
+}

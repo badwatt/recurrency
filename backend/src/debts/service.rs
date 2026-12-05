@@ -5,11 +5,11 @@ use uuid::Uuid;
 
 use crate::accounts::service::AccountService;
 use crate::categories::service::CategoryService;
+use crate::debts::models::PaymentSource;
 use crate::debts::models::{
     CreateDebtRequest, DEBT_TYPE_AUTOMATIC, Debt, DebtPayment, DebtResponse,
     RecordDebtPaymentRequest, UpdateDebtRequest, validate_debt_type,
 };
-use crate::one_off_payments::models::CreateOneOffPaymentRequest;
 use crate::one_off_payments::service::OneOffPaymentService;
 use crate::shared::error::{AppError, AppResult};
 use crate::subscriptions::models::{
@@ -521,85 +521,52 @@ impl DebtService {
                 "Payment must be greater than zero".to_string(),
             ));
         }
-        let debt = sqlx::query_as::<_, Debt>("SELECT * FROM debts WHERE id = $1 AND user_id = $2")
-            .bind(id)
-            .bind(user_id)
-            .fetch_optional(pool)
-            .await?
-            .ok_or_else(|| AppError::NotFound("Debt not found".to_string()))?;
-        if debt.remaining_amount <= Decimal::ZERO {
-            return Err(AppError::BadRequest("Debt is already paid".to_string()));
-        }
-        if req.amount > debt.remaining_amount {
-            return Err(AppError::BadRequest(
-                "Payment exceeds the remaining debt".to_string(),
-            ));
-        }
-        let remaining = debt.remaining_amount - req.amount;
-        let payment_id = Uuid::new_v4();
         let mut tx = pool.begin().await?;
-        sqlx::query(
-            "INSERT INTO debt_payments (id, debt_id, user_id, amount, paid_on, note) VALUES ($1,$2,$3,$4,$5,$6)",
-        )
-        .bind(payment_id)
-        .bind(id)
-        .bind(user_id)
-        .bind(req.amount)
-        .bind(req.paid_on)
-        .bind(&req.note)
-        .execute(&mut *tx)
-        .await?;
-        sqlx::query(
-            "UPDATE debts SET remaining_amount=$1, is_active=$2, updated_at=NOW() WHERE id=$3 AND user_id=$4",
-        )
-        .bind(remaining)
-        .bind(debt.is_active && remaining > Decimal::ZERO)
-        .bind(id)
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
-        tx.commit().await?;
-
-        // A recorded payment is money that left the account, so it always becomes
-        // a one_off_payment — including an early amortisation of an automatic
-        // debt, whose scheduled instalment is only a plan.
-        {
-            match OneOffPaymentService::create(
-                pool,
-                user_id,
-                CreateOneOffPaymentRequest {
-                    name: format!("Amortization: {}", debt.name),
-                    amount: req.amount,
-                    currency: debt.currency.clone(),
-                    date: req.paid_on,
-                    account_id: debt.account_id,
-                    category_id: Some(debt.category_id),
-                    notes: req.note.clone(),
-                    logo_url: None,
-                },
-            )
-            .await
-            {
-                // The two rows belong together: deleting either removes the
-                // other, so the link is written as soon as it exists.
-                Ok(payment) => {
-                    if let Err(error) = sqlx::query(
-                        "UPDATE debt_payments SET one_off_payment_id = $1 WHERE id = $2",
-                    )
-                    .bind(payment.id)
-                    .bind(payment_id)
-                    .execute(pool)
-                    .await
-                    {
-                        tracing::warn!(%error, "could not link the debt payment to its one-off payment");
-                    }
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "could not record the debt payment as a one-off payment");
+        let missing = || AppError::NotFound("Source record not found".into());
+        let mut expense = None;
+        let mut payment = None;
+        match req.source {
+            None => (),
+            Some(PaymentSource::Debt(source)) => {
+                if source == id { return Err(AppError::BadRequest("Choose a different debt".into())); }
+                // The old schedule stops, but its historical expenses remain in the ledger.
+                let schedule: Option<Uuid> = sqlx::query_scalar("DELETE FROM debts WHERE user_id=$1 AND id=$2 RETURNING subscription_id")
+                    .bind(user_id).bind(source).fetch_optional(&mut *tx).await?.ok_or_else(missing)?;
+                if let Some(schedule) = schedule {
+                    sqlx::query("DELETE FROM subscriptions WHERE user_id=$1 AND id=$2").bind(user_id).bind(schedule).execute(&mut *tx).await?;
                 }
             }
+            Some(PaymentSource::Plan(source)) => {
+                if sqlx::query("DELETE FROM subscriptions WHERE user_id=$1 AND id=$2 AND NOT EXISTS (SELECT 1 FROM debts WHERE subscription_id=$2)").bind(user_id).bind(source).execute(&mut *tx).await?.rows_affected()==0 {return Err(missing());}
+            }
+            Some(PaymentSource::OneOff(source)) => {
+                expense = Some(sqlx::query_scalar("SELECT id FROM one_off_payments WHERE user_id=$1 AND id=$2 AND NOT EXISTS (SELECT 1 FROM debt_payments WHERE one_off_payment_id=$2) FOR UPDATE").bind(user_id).bind(source).fetch_optional(&mut *tx).await?.ok_or_else(missing)?);
+            }
+            Some(PaymentSource::Amortization(source)) => {
+                let (pid, old, amount): (Uuid,Uuid,Decimal) = sqlx::query_as("SELECT id,debt_id,amount FROM debt_payments WHERE user_id=$1 AND one_off_payment_id=$2 FOR UPDATE").bind(user_id).bind(source).fetch_optional(&mut *tx).await?.ok_or_else(missing)?;
+                sqlx::query("UPDATE debts SET remaining_amount=remaining_amount+$3, is_active=is_active OR remaining_amount=0, updated_at=NOW() WHERE user_id=$1 AND id=$2").bind(user_id).bind(old).bind(amount).execute(&mut *tx).await?;
+                expense=Some(source); payment=Some(pid);
+            }
         }
-
+        let debt =
+            sqlx::query_as::<_, Debt>("SELECT * FROM debts WHERE user_id=$1 AND id=$2 FOR UPDATE")
+                .bind(user_id)
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .ok_or_else(|| AppError::NotFound("Debt not found".into()))?;
+        if req.amount > debt.remaining_amount {
+            return Err(AppError::BadRequest(
+                "Payment exceeds the remaining debt".into(),
+            ));
+        }
+        let expense = expense.unwrap_or_else(Uuid::new_v4);
+        sqlx::query("INSERT INTO one_off_payments (id,user_id,account_id,category_id,name,amount,currency,date,notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO UPDATE SET account_id=excluded.account_id,category_id=excluded.category_id,name=excluded.name,amount=excluded.amount,currency=excluded.currency,date=excluded.date,notes=excluded.notes,is_paused=false,updated_at=NOW()")
+            .bind(expense).bind(user_id).bind(debt.account_id).bind(debt.category_id).bind(format!("Amortization: {}",debt.name)).bind(req.amount).bind(&debt.currency).bind(req.paid_on).bind(&req.note).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO debt_payments (id,user_id,debt_id,one_off_payment_id,amount,paid_on,note) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET debt_id=excluded.debt_id,amount=excluded.amount,paid_on=excluded.paid_on,note=excluded.note")
+            .bind(payment.unwrap_or_else(Uuid::new_v4)).bind(user_id).bind(id).bind(expense).bind(req.amount).bind(req.paid_on).bind(&req.note).execute(&mut *tx).await?;
+        sqlx::query("UPDATE debts SET remaining_amount=remaining_amount-$3,is_active=is_active AND remaining_amount>$3,updated_at=NOW() WHERE user_id=$1 AND id=$2").bind(user_id).bind(id).bind(req.amount).execute(&mut *tx).await?;
+        tx.commit().await?;
         Self::get_by_id(pool, user_id, id).await
     }
 

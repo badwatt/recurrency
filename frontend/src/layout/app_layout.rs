@@ -578,9 +578,10 @@ fn MobileCreateFab(open: Signal<bool>) -> Element {
                     id: "mobile-create-actions",
                     class: "absolute bottom-16 right-0 z-40 w-[208px] rounded-xl border border-border bg-card p-1.5 shadow-xl",
                     for (label, intent, icon) in [
+                        ("Amortization", CreateIntent::Amortization, Icon::Transactions),
                         ("Debt", CreateIntent::Debt, Icon::Debts),
-                        ("Budget", CreateIntent::Budget, Icon::Wallet),
                         ("One-off payment", CreateIntent::Transaction, Icon::Transactions),
+                        ("Budget", CreateIntent::Budget, Icon::Wallet),
                         ("Subscription", CreateIntent::Subscription, Icon::Subscriptions),
                     ] {
                         button {

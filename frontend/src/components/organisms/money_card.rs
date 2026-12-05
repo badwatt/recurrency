@@ -10,6 +10,15 @@ use crate::components::logo_image_with_fallback;
 use crate::components::tooltip::Tooltip;
 use crate::utils::icons::icon_display;
 
+/// Type badge shared by Money and Calendar.
+#[component]
+pub fn MoneyTypeBadge(label: String) -> Element {
+    rsx! {span {
+        class: "inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
+        {label}
+    }}
+}
+
 /// The card Money draws for any kind of payment: the same surface, wash, badges
 /// and actions as a subscription's card.
 #[allow(clippy::too_many_arguments)]
@@ -165,10 +174,7 @@ pub fn MoneyCard(
                             }
                         }
                         if let Some(label) = kind_label {
-                            span {
-                                class: "inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
-                                {label}
-                            }
+                            MoneyTypeBadge { label }
                         }
                         span { class: status_class, {status_label} }
                     }

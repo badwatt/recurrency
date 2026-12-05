@@ -1157,15 +1157,97 @@ pub async fn delete_debt(id: &Uuid) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// Stops a debt without taking the expenses its payments produced with it.
+fn forget_debt(id: &Uuid) -> Result<Option<Uuid>, ApiError> {
+    let mut cache = DEBTS.lock().map_err(|e| ApiError::Network(e.to_string()))?;
+    if cache.is_none() {
+        *cache = load_collection("debts");
+    }
+    let list = cache
+        .as_mut()
+        .ok_or_else(|| ApiError::Network("No debts".into()))?;
+    let index = list
+        .iter()
+        .position(|debt| &debt.id == id)
+        .ok_or_else(|| ApiError::Http(404, "Debt not found".into()))?;
+    let removed = list.remove(index);
+    save_collection("debts", list)?;
+    record_tombstone("debt", *id);
+    Ok(removed.subscription_id)
+}
+
 pub async fn record_debt_payment(
     id: &Uuid,
     req: &RecordDebtPaymentRequest,
 ) -> Result<Debt, ApiError> {
+    use crate::models::debt::PaymentSource;
+
     if req.amount <= Decimal::ZERO {
         return Err(ApiError::Http(
             400,
             "Payment must be greater than zero".into(),
         ));
+    }
+    // The editor can turn another record into this payment: its parent debt, a
+    // plan, an expense or an existing amortization. The record it replaces is
+    // rewritten here, never duplicated.
+    let mut rewritten: Option<(Uuid, Uuid)> = None;
+    match req.source {
+        None => {}
+        Some(PaymentSource::Debt(source)) => {
+            if source == *id {
+                return Err(ApiError::Http(400, "Choose a different debt".into()));
+            }
+            if let Some(schedule) = forget_debt(&source)? {
+                delete_subscription(&schedule).await?;
+            }
+        }
+        Some(PaymentSource::Plan(source)) => delete_subscription(&source).await?,
+        Some(PaymentSource::OneOff(source)) => {
+            let linked = TRANSACTIONS
+                .lock()
+                .map_err(|e| ApiError::Network(e.to_string()))?
+                .as_ref()
+                .and_then(|list| list.iter().find(|txn| txn.id == source))
+                .map(|txn| txn.debt_id.is_some())
+                .unwrap_or(false);
+            if linked {
+                return Err(ApiError::Http(
+                    400,
+                    "That payment already belongs to a debt".into(),
+                ));
+            }
+            rewritten = Some((Uuid::new_v4(), source));
+        }
+        Some(PaymentSource::Amortization(source)) => {
+            let old = {
+                let mut cache = DEBT_PAYMENTS
+                    .lock()
+                    .map_err(|e| ApiError::Network(e.to_string()))?;
+                if cache.is_none() {
+                    *cache = load_collection("debt_payments");
+                }
+                let list = cache.get_or_insert_with(Vec::new);
+                let index = list
+                    .iter()
+                    .position(|payment| payment.one_off_payment_id == Some(source))
+                    .ok_or_else(|| ApiError::Http(404, "Amortization not found".into()))?;
+                let removed = list.remove(index);
+                save_collection("debt_payments", list)?;
+                removed
+            };
+            // Correcting a payment owes the old debt its money back first.
+            let mut debts = DEBTS.lock().map_err(|e| ApiError::Network(e.to_string()))?;
+            if let Some(list) = debts.as_mut()
+                && let Some(debt) = list.iter_mut().find(|debt| debt.id == old.debt_id)
+            {
+                debt.remaining_amount += old.amount;
+                debt.paid_amount -= old.amount;
+                debt.is_active |= debt.remaining_amount > Decimal::ZERO;
+                save_collection("debts", list)?;
+            }
+            rewritten = Some((old.id, source));
+        }
     }
     let existing = {
         let mut cache = DEBTS.lock().map_err(|e| ApiError::Network(e.to_string()))?;
@@ -1179,9 +1261,6 @@ pub async fn record_debt_payment(
             .iter_mut()
             .find(|debt| &debt.id == id)
             .ok_or_else(|| ApiError::Http(404, "Debt not found".into()))?;
-        if debt.remaining_amount <= Decimal::ZERO {
-            return Err(ApiError::Http(400, "Debt is already paid".into()));
-        }
         if req.amount > debt.remaining_amount {
             return Err(ApiError::Http(
                 400,
@@ -1196,33 +1275,41 @@ pub async fn record_debt_payment(
         save_collection("debts", list)?;
         clone
     };
-    let payment_id = Uuid::new_v4();
-    let one_off = {
-        create_transaction(&crate::models::transaction::CreateTransactionRequest {
-            name: format!("Amortization: {}", existing.name),
-            amount: req.amount,
-            currency: existing.currency.clone(),
-            date: req.paid_on,
-            account_id: existing.account_id,
-            category_id: Some(existing.category_id),
-            notes: req.note.clone(),
-            logo_url: None,
-        })
-        .await
-        .ok()
+    let payment_id = rewritten
+        .map(|(payment, _)| payment)
+        .unwrap_or_else(Uuid::new_v4);
+    let fields = crate::models::transaction::UpdateTransactionRequest {
+        name: Some(format!("Amortization: {}", existing.name)),
+        amount: Some(req.amount),
+        currency: Some(existing.currency.clone()),
+        date: Some(req.paid_on),
+        account_id: Some(existing.account_id),
+        category_id: Some(existing.category_id),
+        notes: req.note.clone(),
+        is_paused: Some(false),
+        debt_payment_id: Some(payment_id),
+        debt_id: Some(*id),
+        ..Default::default()
     };
-    if let Some(created) = &one_off {
-        update_transaction(
-            &created.id,
-            &crate::models::transaction::UpdateTransactionRequest {
-                debt_payment_id: Some(payment_id),
-                debt_id: Some(*id),
-                ..Default::default()
-            },
-        )
-        .await
-        .ok();
-    }
+    // A converted record keeps its own expense row; a new payment gets one.
+    let expense = match rewritten {
+        Some((_, expense)) => expense,
+        None => {
+            create_transaction(&crate::models::transaction::CreateTransactionRequest {
+                name: format!("Amortization: {}", existing.name),
+                amount: req.amount,
+                currency: existing.currency.clone(),
+                date: req.paid_on,
+                account_id: existing.account_id,
+                category_id: Some(existing.category_id),
+                notes: req.note.clone(),
+                logo_url: None,
+            })
+            .await?
+            .id
+        }
+    };
+    update_transaction(&expense, &fields).await?;
     {
         let mut payments = DEBT_PAYMENTS
             .lock()
@@ -1235,7 +1322,7 @@ pub async fn record_debt_payment(
             amount: req.amount,
             paid_on: req.paid_on,
             note: req.note.clone(),
-            one_off_payment_id: one_off.map(|created| created.id),
+            one_off_payment_id: Some(expense),
             created_at: Utc::now(),
         });
         save_collection("debt_payments", list)?;
@@ -1766,6 +1853,7 @@ pub async fn get_report_summary(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::debt::PaymentSource;
     use chrono::TimeZone;
     use rust_decimal_macros::dec;
     use std::future::Future;
@@ -2241,6 +2329,7 @@ mod tests {
                 record_debt_payment(
                     &Uuid::new_v4(),
                     &RecordDebtPaymentRequest {
+                        source: None,
                         amount: dec!(1),
                         paid_on: today(),
                         note: None,
@@ -2645,6 +2734,7 @@ mod tests {
                 record_debt_payment(
                     &debt.id,
                     &RecordDebtPaymentRequest {
+                        source: None,
                         amount: Decimal::ZERO,
                         paid_on: today(),
                         note: None,
@@ -2657,6 +2747,7 @@ mod tests {
                 record_debt_payment(
                     &debt.id,
                     &RecordDebtPaymentRequest {
+                        source: None,
                         amount: dec!(201),
                         paid_on: today(),
                         note: None,
@@ -2669,6 +2760,7 @@ mod tests {
             let paid = record_debt_payment(
                 &debt.id,
                 &RecordDebtPaymentRequest {
+                    source: None,
                     amount: dec!(50),
                     paid_on: today(),
                     note: Some("first".into()),
@@ -2694,6 +2786,7 @@ mod tests {
                 record_debt_payment(
                     &debt.id,
                     &RecordDebtPaymentRequest {
+                        source: None,
                         amount: dec!(1),
                         paid_on: today(),
                         note: None,
@@ -2705,6 +2798,107 @@ mod tests {
 
             delete_debt(&debt.id).await.unwrap();
             assert!(list_debt_payments(&debt.id).await.unwrap().is_empty());
+        });
+    }
+
+    #[test]
+    fn local_expense_converts_into_an_amortization_without_duplicating_it() {
+        let _test = LocalTest::new();
+        run(async {
+            let debt = create_debt(&debt_request("manual")).await.unwrap();
+            let expense = create_transaction(&transaction_request(today()))
+                .await
+                .unwrap();
+            let paid = record_debt_payment(
+                &debt.id,
+                &RecordDebtPaymentRequest {
+                    source: Some(PaymentSource::OneOff(expense.id)),
+                    amount: dec!(40),
+                    paid_on: today(),
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+
+            let expenses = list_transactions().await.unwrap();
+            assert_eq!(expenses.len(), 1);
+            assert_eq!(paid.remaining_amount, debt.remaining_amount - dec!(40));
+        });
+    }
+
+    #[test]
+    fn local_debt_converts_into_an_amortization_and_keeps_its_payments() {
+        let _test = LocalTest::new();
+        run(async {
+            let old = create_debt(&debt_request("manual")).await.unwrap();
+            record_debt_payment(
+                &old.id,
+                &RecordDebtPaymentRequest {
+                    source: None,
+                    amount: dec!(10),
+                    paid_on: today(),
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+            let target = create_debt(&debt_request("manual")).await.unwrap();
+
+            record_debt_payment(
+                &target.id,
+                &RecordDebtPaymentRequest {
+                    source: Some(PaymentSource::Debt(old.id)),
+                    amount: dec!(25),
+                    paid_on: today(),
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+
+            assert_eq!(list_debts().await.unwrap().len(), 1);
+            assert_eq!(list_debt_payments(&target.id).await.unwrap().len(), 1);
+            assert_eq!(list_transactions().await.unwrap().len(), 2);
+        });
+    }
+
+    #[test]
+    fn local_amortization_correction_moves_only_the_difference() {
+        let _test = LocalTest::new();
+        run(async {
+            let debt = create_debt(&debt_request("manual")).await.unwrap();
+            let first = record_debt_payment(
+                &debt.id,
+                &RecordDebtPaymentRequest {
+                    source: None,
+                    amount: dec!(100),
+                    paid_on: today(),
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+            let links = list_debt_payments(&debt.id).await.unwrap();
+            let expense = links[0].one_off_payment_id.unwrap();
+
+            let corrected = record_debt_payment(
+                &debt.id,
+                &RecordDebtPaymentRequest {
+                    source: Some(PaymentSource::Amortization(expense)),
+                    amount: dec!(60),
+                    paid_on: today(),
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+
+            assert_eq!(
+                corrected.remaining_amount,
+                first.remaining_amount + dec!(40)
+            );
+            assert_eq!(list_transactions().await.unwrap().len(), 1);
         });
     }
 
@@ -2776,6 +2970,7 @@ mod tests {
             record_debt_payment(
                 &debt.id,
                 &RecordDebtPaymentRequest {
+                    source: None,
                     amount: dec!(60),
                     paid_on: today(),
                     note: None,
@@ -2786,6 +2981,7 @@ mod tests {
             let closed = record_debt_payment(
                 &debt.id,
                 &RecordDebtPaymentRequest {
+                    source: None,
                     amount: dec!(60),
                     paid_on: today(),
                     note: None,
@@ -2820,6 +3016,7 @@ mod tests {
             record_debt_payment(
                 &debt.id,
                 &RecordDebtPaymentRequest {
+                    source: None,
                     amount: dec!(10),
                     paid_on: today(),
                     note: Some("backup payment".into()),
@@ -3105,6 +3302,7 @@ mod tests {
             Storage::record_debt_payment(
                 &debt.id,
                 &RecordDebtPaymentRequest {
+                    source: None,
                     amount: dec!(10),
                     paid_on: today(),
                     note: None,

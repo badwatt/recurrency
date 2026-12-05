@@ -11,12 +11,9 @@ use uuid::Uuid;
 use crate::components::ScrollFade;
 use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
 use crate::components::confirm_dialog::ConfirmDialog;
-use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
 use crate::components::entity_dialog::{EditKind, EditTarget, EntityDialog};
-use crate::components::field::Field;
-use crate::components::input::Input;
 use crate::components::money_card::MoneyCard;
 use crate::components::page_layout::PageLayout;
 use crate::state::accounts::ACCOUNTS;
@@ -412,13 +409,14 @@ pub(crate) fn blank_target(kind: EditKind) -> EditTarget {
     let today = chrono::Utc::now().date_naive();
     EditTarget {
         kind,
+        debt_id: None,
         id: None,
         name: String::new(),
         amount: String::new(),
         currency: crate::state::auth::AUTH().currency().to_string(),
         date: today,
         // A first payment is optional; one-off payments need their date.
-        has_date: kind == EditKind::OneOff,
+        has_date: matches!(kind, EditKind::OneOff | EditKind::Amortization),
         end_date: None,
         account_id: ACCOUNTS()
             .accounts
@@ -436,7 +434,7 @@ pub(crate) fn blank_target(kind: EditKind) -> EditTarget {
     }
 }
 
-/// The record the editor opens on.
+/// The record the editor opens on, read from the lists the page already holds.
 pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
     match kind {
         MoneyKind::Subscription | MoneyKind::Budget => {
@@ -445,82 +443,114 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 .subscriptions
                 .iter()
                 .find(|sub| sub.id == id)?;
-            Some(EditTarget {
-                has_date: true,
-                recurrence: sub.recurrence.clone(),
-                kind: if kind == MoneyKind::Budget {
+            Some(target_from_subscription(
+                sub,
+                if kind == MoneyKind::Budget {
                     EditKind::Budget
                 } else {
                     EditKind::Subscription
                 },
-                id: Some(sub.id),
-                name: sub.name.clone(),
-                amount: sub.amount.to_string(),
-                currency: sub.currency.clone(),
-                date: sub.payment_anchor,
-                end_date: sub.end_date,
-                account_id: sub.account_id,
-                category_id: sub.category_id,
-                notes: sub.notes.clone().unwrap_or_default(),
-                frequency: sub.frequency.clone(),
-                monthly_payment: String::new(),
-                debt_type: String::new(),
-                logo_url: sub.logo_url.clone().unwrap_or_default(),
-                schedule_day: sub
-                    .schedule_day
-                    .map(|day| day.to_string())
-                    .unwrap_or_default(),
-            })
+            ))
         }
         MoneyKind::OneOff | MoneyKind::DebtPayment => {
             let transactions = TRANSACTIONS();
             let txn = transactions.transactions.iter().find(|txn| txn.id == id)?;
-            Some(EditTarget {
-                has_date: true,
-                kind: EditKind::OneOff,
-                id: Some(txn.id),
-                name: txn.name.clone(),
-                amount: txn.amount.to_string(),
-                currency: txn.currency.clone(),
-                date: txn.date,
-                end_date: None,
-                account_id: txn.account_id,
-                category_id: txn.category_id,
-                notes: txn.notes.clone().unwrap_or_default(),
-                frequency: String::new(),
-                monthly_payment: String::new(),
-                debt_type: String::new(),
-                logo_url: txn.logo_url.clone().unwrap_or_default(),
-                schedule_day: String::new(),
-                recurrence: crate::models::subscription::Recurrence::default(),
-            })
+            Some(target_from_transaction(txn))
         }
         MoneyKind::Debt | MoneyKind::All => {
             let debts = DEBTS();
             let debt = debts.debts.iter().find(|debt| debt.id == id)?;
-            Some(EditTarget {
-                has_date: true,
-                kind: EditKind::Debt,
-                id: Some(debt.id),
-                name: debt.name.clone(),
-                amount: debt.total_amount.to_string(),
-                currency: debt.currency.clone(),
-                date: debt.first_payment,
-                end_date: None,
-                account_id: debt.account_id,
-                category_id: debt.category_id,
-                notes: debt.notes.clone().unwrap_or_default(),
-                frequency: String::new(),
-                monthly_payment: debt
-                    .monthly_payment
-                    .map(|value| value.to_string())
-                    .unwrap_or_default(),
-                debt_type: debt.debt_type.clone(),
-                logo_url: debt.logo_url.clone().unwrap_or_default(),
-                schedule_day: String::new(),
-                recurrence: crate::models::subscription::Recurrence::default(),
-            })
+            Some(target_from_debt(debt))
         }
+    }
+}
+
+/// The editor's starting values for a plan; any page that loaded it can open it.
+pub(crate) fn target_from_subscription(
+    sub: &crate::models::subscription::Subscription,
+    kind: EditKind,
+) -> EditTarget {
+    EditTarget {
+        has_date: true,
+        recurrence: sub.recurrence.clone(),
+        debt_id: None,
+        kind,
+        id: Some(sub.id),
+        name: sub.name.clone(),
+        amount: sub.amount.to_string(),
+        currency: sub.currency.clone(),
+        date: sub.payment_anchor,
+        end_date: sub.end_date,
+        account_id: sub.account_id,
+        category_id: sub.category_id,
+        notes: sub.notes.clone().unwrap_or_default(),
+        frequency: sub.frequency.clone(),
+        monthly_payment: String::new(),
+        debt_type: String::new(),
+        logo_url: sub.logo_url.clone().unwrap_or_default(),
+        schedule_day: sub
+            .schedule_day
+            .map(|day| day.to_string())
+            .unwrap_or_default(),
+    }
+}
+
+/// An expense that belongs to a debt edits as the amortization it is.
+pub(crate) fn target_from_transaction(txn: &crate::models::transaction::Transaction) -> EditTarget {
+    EditTarget {
+        has_date: true,
+        kind: if txn.debt_id.is_some() {
+            EditKind::Amortization
+        } else {
+            EditKind::OneOff
+        },
+        debt_id: txn.debt_id,
+        id: Some(txn.id),
+        name: txn.name.clone(),
+        amount: txn.amount.to_string(),
+        currency: txn.currency.clone(),
+        date: txn.date,
+        end_date: None,
+        account_id: txn.account_id,
+        category_id: txn.category_id,
+        notes: txn.notes.clone().unwrap_or_default(),
+        frequency: String::new(),
+        monthly_payment: String::new(),
+        debt_type: String::new(),
+        logo_url: txn.logo_url.clone().unwrap_or_default(),
+        schedule_day: String::new(),
+        recurrence: crate::models::subscription::Recurrence::default(),
+    }
+}
+
+/// The debt itself: its plan, not a payment towards it.
+pub(crate) fn target_from_debt(debt: &crate::models::debt::Debt) -> EditTarget {
+    EditTarget {
+        has_date: true,
+        kind: EditKind::Debt,
+        debt_id: None,
+        id: Some(debt.id),
+        name: debt.name.clone(),
+        amount: debt.total_amount.to_string(),
+        currency: debt.currency.clone(),
+        date: debt.first_payment,
+        end_date: None,
+        account_id: debt.account_id,
+        category_id: debt.category_id,
+        notes: debt.notes.clone().unwrap_or_default(),
+        frequency: String::new(),
+        monthly_payment: debt
+            .monthly_payment
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        debt_type: debt.debt_type.clone(),
+        logo_url: debt.logo_url.clone().unwrap_or_default(),
+        schedule_day: String::new(),
+        // The editor seeds a schedule from the payment days it already knows.
+        recurrence: crate::models::subscription::Recurrence {
+            days: debt.payment_days.clone(),
+            ..Default::default()
+        },
     }
 }
 
@@ -794,13 +824,9 @@ pub fn MoneyPage() -> Element {
     // The grid/list choice is a preference: it survives reloads and devices.
     let mut as_list =
         use_signal(|| crate::state::preferences::PREFERENCES().subscriptions_view() == "list");
-    let mut pay_for = use_signal(|| None::<Uuid>);
     let mut edit_target = use_signal(|| None::<crate::components::entity_dialog::EditTarget>);
     let mut history_for = use_signal(|| None::<Uuid>);
     let mut history_rows = use_signal(Vec::<crate::models::debt::DebtPayment>::new);
-    let mut pay_amount = use_signal(String::new);
-    let mut pay_date = use_signal(|| chrono::Local::now().date_naive().to_string());
-    let mut pay_error = use_signal(String::new);
 
     // The create button in the bar asks for a kind and comes here.
     use_effect(move || {
@@ -811,6 +837,7 @@ pub fn MoneyPage() -> Element {
             crate::state::create_intent::CreateIntent::Subscription => EditKind::Subscription,
             crate::state::create_intent::CreateIntent::Budget => EditKind::Budget,
             crate::state::create_intent::CreateIntent::Transaction => EditKind::OneOff,
+            crate::state::create_intent::CreateIntent::Amortization => EditKind::Amortization,
             crate::state::create_intent::CreateIntent::Debt => EditKind::Debt,
         };
         *crate::state::create_intent::CREATE_INTENT.write() = None;
@@ -944,7 +971,7 @@ pub fn MoneyPage() -> Element {
                     if add_open() {
                         div { class: "fixed inset-0 z-20", onclick: move |_| add_open.set(false) }
                         div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
-                            for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt] {
+                            for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt, EditKind::Amortization] {
                                 button {
                                     key: "{kind.label()}",
                                     r#type: "button",
@@ -1320,10 +1347,7 @@ pub fn MoneyPage() -> Element {
                                     on_pay: {
                                         let id = item.id;
                                         move |_| {
-                                            pay_amount.set(String::new());
-                                            pay_date.set(chrono::Local::now().date_naive().to_string());
-                                            pay_error.set(String::new());
-                                            pay_for.set(Some(id));
+ let mut record = blank_target(EditKind::Amortization); record.debt_id=Some(id); edit_target.set(Some(record));
                                         }
                                     },
                                     on_select: move |_| {
@@ -1478,10 +1502,7 @@ pub fn MoneyPage() -> Element {
                         onclick: move |_| {
                             let Some(debt) = history_for() else { return };
                             history_for.set(None);
-                            pay_amount.set(String::new());
-                            pay_date.set(chrono::Local::now().date_naive().to_string());
-                            pay_error.set(String::new());
-                            pay_for.set(Some(debt));
+ let mut record = blank_target(EditKind::Amortization); record.debt_id=Some(debt); edit_target.set(Some(record));
                         },
                         "Add amortization"
                     }
@@ -1544,80 +1565,6 @@ pub fn MoneyPage() -> Element {
                     spawn(async move {
                         reload_money().await;
                     });
-                }
-            }
-
-            Dialog {
-                open: pay_for().is_some(),
-                on_close: move |_| pay_for.set(None),
-                title: "Amortize debt".to_string(),
-                footer: Some(rsx! {
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Sm,
-                            onclick: move |_| pay_for.set(None),
-                            "Cancel"
-                        }
-                        Button {
-                            variant: ButtonVariant::Primary,
-                            size: ButtonSize::Sm,
-                            disabled: busy(),
-                            aria_label: Some("Confirm amortization".to_string()),
-                            onclick: move |_| {
-                                let Some(id) = pay_for() else { return; };
-                                let Some(amount) = crate::utils::format::parse_amount(&pay_amount()) else {
-                                    pay_error.set("Write an amount".to_string());
-                                    return;
-                                };
-                                if amount <= Decimal::ZERO {
-                                    pay_error.set("The amount has to be positive".to_string());
-                                    return;
-                                }
-                                let Ok(paid_on) = pay_date().parse::<NaiveDate>() else {
-                                    pay_error.set("Choose the date of the payment".to_string());
-                                    return;
-                                };
-                                busy.set(true);
-                                spawn(async move {
-                                    let request = crate::models::debt::RecordDebtPaymentRequest {
-                                        amount,
-                                        paid_on,
-                                        note: None,
-                                    };
-                                    match Storage::record_debt_payment(&id, &request).await {
-                                        Ok(_) => {
-                                            reload_money().await;
-                                            pay_for.set(None);
-                                            crate::components::toast::TOAST.write().success(
-                                                "Amortization recorded. It is now a one-off payment in this month."
-                                            );
-                                        }
-                                        Err(error) => pay_error.set(error.to_string()),
-                                    }
-                                    busy.set(false);
-                                });
-                            },
-                            "Amortize"
-                        }
-                }),
-                div { class: "space-y-3",
-                    p { class: "text-sm text-muted-foreground", "How much of the debt are you paying off?" }
-                    Input {
-                        r#type: "text",
-                        inputmode: "decimal",
-                        placeholder: "0.00",
-                        value: pay_amount(),
-                        on_input: move |value: String| pay_amount.set(value),
-                    }
-                    Field { label: "Paid on",
-                        DatePicker {
-                            value: pay_date(),
-                            on_input: move |value: String| pay_date.set(value),
-                        }
-                    }
-                    if !pay_error().is_empty() {
-                        p { class: "text-sm text-red-500", {pay_error()} }
-                    }
                 }
             }
 

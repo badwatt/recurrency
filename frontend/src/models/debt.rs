@@ -103,8 +103,21 @@ pub struct UpdateDebtRequest {
     pub logo_url: Option<String>,
 }
 
+/// Source identity for a conversion or correction in the money editor.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaymentSource {
+    Plan(Uuid),
+    OneOff(Uuid),
+    Debt(Uuid),
+    Amortization(Uuid), // linked expense id
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RecordDebtPaymentRequest {
+    /// Existing editor record replaced by this payment; absent for a new payment.
+    #[serde(default)]
+    pub source: Option<PaymentSource>,
     pub amount: Decimal,
     pub paid_on: NaiveDate,
     pub note: Option<String>,

@@ -1112,7 +1112,7 @@ fn edit_dialog_refreshes_calendar_after_shared_save() {
 fn every_day_row_can_be_edited_and_deleted() {
     let src = include_str!("../calendar_page.rs");
     assert!(src.contains("handle_edit(kind, id)"));
-    assert!(src.contains("edit_target_for(money_kind, id)"));
+    assert!(src.contains("target_from_transaction"));
     assert!(src.contains("CalendarDelete::OneOff"));
     assert!(src.contains("CalendarDelete::Subscription"));
     assert!(

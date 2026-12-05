@@ -24,7 +24,7 @@ use backend::auth::service::{AuthService, AuthServiceTrait, SqlxAuthService};
 use backend::categories::models::CreateCategoryRequest;
 use backend::categories::service::CategoryService;
 use backend::cli::{AdminAction, AdminArgs};
-use backend::debts::models::{CreateDebtRequest, RecordDebtPaymentRequest};
+use backend::debts::models::{CreateDebtRequest, PaymentSource, RecordDebtPaymentRequest};
 use backend::debts::service::DebtService;
 use backend::notifications::channels::{
     MASKED_VALUE, NotificationProvider, UpdateNotificationChannelRequest,
@@ -34,6 +34,7 @@ use backend::notifications::scheduler;
 use backend::notifications::settings::{
     NotificationSettingsServiceTrait, SqlxNotificationSettingsService,
 };
+use backend::one_off_payments::models::CreateOneOffPaymentRequest;
 use backend::one_off_payments::service::OneOffPaymentService;
 use backend::preferences::models::UpdatePreferencesRequest;
 use backend::preferences::service::SqlxPreferencesService;
@@ -711,6 +712,7 @@ async fn backup_export_and_import_keep_kind_and_debt_plan(pool: PgPool) {
         user_id,
         debt.id,
         RecordDebtPaymentRequest {
+            source: None,
             amount: Decimal::from(10),
             paid_on: NaiveDate::from_ymd_opt(2024, 4, 20).unwrap(),
             note: Some("First instalment".to_string()),
@@ -1373,6 +1375,7 @@ async fn debt_manual_payment_and_automatic_payoff(pool: PgPool) {
         user_id,
         manual.id,
         RecordDebtPaymentRequest {
+            source: None,
             amount: Decimal::from(40),
             paid_on: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
             note: None,
@@ -1446,6 +1449,7 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
         user_id,
         debt.id,
         RecordDebtPaymentRequest {
+            source: None,
             amount: Decimal::from(40),
             paid_on: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
             note: None,
@@ -1513,6 +1517,7 @@ async fn deleting_the_debt_removes_the_payments_it_generated(pool: PgPool) {
         user_id,
         debt.id,
         RecordDebtPaymentRequest {
+            source: None,
             amount: Decimal::from(50),
             paid_on: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
             note: None,
@@ -1535,6 +1540,174 @@ async fn deleting_the_debt_removes_the_payments_it_generated(pool: PgPool) {
             .await
             .unwrap()
             .is_empty()
+    );
+}
+
+/// Creates a manual debt with the given total for the conversion tests.
+async fn manual_debt(
+    pool: &PgPool,
+    user_id: Uuid,
+    name: &str,
+    total: i64,
+) -> backend::debts::models::DebtResponse {
+    DebtService::create(
+        pool,
+        user_id,
+        CreateDebtRequest {
+            name: name.into(),
+            total_amount: Decimal::from(total),
+            currency: "EUR".into(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            debt_type: "manual".into(),
+            monthly_payment: None,
+            payment_days: Vec::new(),
+            notes: None,
+            logo_url: None,
+            first_payment: None,
+            recurrence: None,
+        },
+    )
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn converting_a_one_off_into_an_amortization_rewrites_the_expense(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let expense = OneOffPaymentService::create(
+        &pool,
+        user_id,
+        CreateOneOffPaymentRequest {
+            name: "Coffee".into(),
+            amount: Decimal::from(12),
+            currency: "EUR".into(),
+            date: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+            account_id: Uuid::nil(),
+            category_id: None,
+            notes: None,
+            logo_url: None,
+        },
+    )
+    .await
+    .unwrap();
+    let debt = manual_debt(&pool, user_id, "Loan", 500).await;
+
+    DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            source: Some(PaymentSource::OneOff(expense.id)),
+            amount: Decimal::from(12),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    let expenses = OneOffPaymentService::get_all(&pool, user_id).await.unwrap();
+    assert_eq!(expenses.len(), 1);
+    assert_eq!(expenses[0].debt_id, Some(debt.id));
+}
+
+#[sqlx::test]
+async fn converting_a_debt_into_an_amortization_stops_it_and_keeps_its_expenses(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let old = manual_debt(&pool, user_id, "Old", 300).await;
+    DebtService::record_payment(
+        &pool,
+        user_id,
+        old.id,
+        RecordDebtPaymentRequest {
+            source: None,
+            amount: Decimal::from(10),
+            paid_on: NaiveDate::from_ymd_opt(2026, 10, 2).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+    let target = manual_debt(&pool, user_id, "New", 500).await;
+
+    DebtService::record_payment(
+        &pool,
+        user_id,
+        target.id,
+        RecordDebtPaymentRequest {
+            source: Some(PaymentSource::Debt(old.id)),
+            amount: Decimal::from(25),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    assert!(
+        DebtService::get_by_id(&pool, user_id, old.id)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        OneOffPaymentService::get_all(&pool, user_id)
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+    let remaining = DebtService::get_by_id(&pool, user_id, target.id)
+        .await
+        .unwrap()
+        .remaining_amount;
+    assert_eq!(remaining, Decimal::from(475));
+}
+
+#[sqlx::test]
+async fn correcting_an_amortization_moves_only_the_difference(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let debt = manual_debt(&pool, user_id, "Loan", 500).await;
+    let paid = DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            source: None,
+            amount: Decimal::from(100),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+    let expenses = OneOffPaymentService::get_all(&pool, user_id).await.unwrap();
+    let expense = expenses[0].id;
+
+    let corrected = DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            source: Some(PaymentSource::Amortization(expense)),
+            amount: Decimal::from(60),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 3).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        corrected.remaining_amount,
+        paid.remaining_amount + Decimal::from(40)
+    );
+    assert_eq!(
+        OneOffPaymentService::get_all(&pool, user_id)
+            .await
+            .unwrap()
+            .len(),
+        1
     );
 }
 
@@ -1567,6 +1740,7 @@ async fn deleting_the_one_off_payment_clears_the_debt_history(pool: PgPool) {
         user_id,
         debt.id,
         RecordDebtPaymentRequest {
+            source: None,
             amount: Decimal::from(40),
             paid_on: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
             note: None,
@@ -2303,6 +2477,7 @@ async fn debt_handlers_cover_the_full_api(pool: PgPool) {
         axum::extract::Path(created.id),
         headers.clone(),
         Json(RecordDebtPaymentRequest {
+            source: None,
             amount: Decimal::from(10),
             paid_on: NaiveDate::from_ymd_opt(2024, 2, 1).unwrap(),
             note: Some("handler payment".to_string()),
@@ -2981,6 +3156,7 @@ async fn debt_service_rejects_invalid_requests_and_missing_records(pool: PgPool)
             user_id,
             missing,
             RecordDebtPaymentRequest {
+                source: None,
                 amount: Decimal::from(1),
                 paid_on: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
                 note: None,
@@ -2998,6 +3174,7 @@ async fn debt_service_rejects_invalid_requests_and_missing_records(pool: PgPool)
                 user_id,
                 debt.id,
                 RecordDebtPaymentRequest {
+                    source: None,
                     amount,
                     paid_on: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
                     note: None,

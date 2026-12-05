@@ -6,6 +6,7 @@ pub enum CreateIntent {
     Budget,
     Transaction,
     Debt,
+    Amortization,
 }
 
 pub static CREATE_INTENT: GlobalSignal<Option<CreateIntent>> = Signal::global(|| None);

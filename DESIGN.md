@@ -592,8 +592,8 @@ new instruction here.
   the page and at the top. Threshold 24 px, step 6 px.
 - **The create FAB opens a tray above itself**, anchored 8 px over the button
   and flush right, and the same button toggles it closed. Its rows start at the
-  left edge, icon then label 10 px apart, and read Debt, Budget, One-off Payment,
-  Subscription. Inside the same panel, over the +, two round shortcuts sit side
+  left edge, icon then label 10 px apart, and read Amortization, Debt, One-off
+  payment, Budget, Subscription. Inside the same panel, over the +, two round shortcuts sit side
   by side: Search and the assistant.
 - **Every menu uses the app-wide host**, never a component-local popover, so the
   bar and the overlays cannot disagree about order.
@@ -786,9 +786,27 @@ new instruction here.
 - **Debt payments are amortizations.** The Money sub-filter under Debts, the row
   badge, the card action, its dialog and the dashboard all say *Amortization*;
   the recorded expense is named `Amortization: <debt>`.
-- **Calendar rows are all editable.** Each row shows its kind (Subscription,
-  Budget, One-off payment, Amortization) and offers Edit and Delete. Edit opens
-  the shared editor on that record; an amortization opens its debt.
+- **Calendar rows carry the grid card's type badge.** The chip is the same
+  `MoneyTypeBadge` a Money card draws (11 px, `rounded-md`, primary tint), next to
+  the account chip; a plan adds its frequency as plain text (`Subscription
+  Monthly`), an expense shows only the badge (One-off payment, Amortization).
+  Every row offers Edit and Delete, and Edit opens that record: a plan, an
+  expense, or the amortization as itself.
+- **An amortization is a kind of money in the editor.** *Add Amortization*
+  (and the kind menu on any record) shows four fields only: **Debt** (required
+  select of the debts that still owe something, `Choose a debt` until one is
+  picked), **Amount**, **Paid on** and **Notes**. Save stays disabled until a
+  debt is chosen. Below Amount a caption reads the effect before saving —
+  `Remaining: €10,937.50 → €10,930.00` — and refuses an amount over the balance
+  or one that is not positive. Opened from a debt card, that debt is already
+  picked; opened from Calendar it is not.
+- **Editing an amortization edits the payment, not the plan**: changing the
+  amount moves only the difference on the debt, and the expense keeps its row.
+- **Any record can become an amortization**, including a debt. The record it
+  replaces is rewritten rather than duplicated: a plan or an expense disappears,
+  and a converted debt stops being a debt (its schedule goes with it) while the
+  expenses its past payments produced stay in the ledger. The editor says so
+  above the amount.
 - **The month picker's shortcut is Today**, not "This month".
 - **First payment is the first charge, then the schedule takes over.** A new
   record leaves it empty and shows *Add first payment*; saving without one
@@ -798,8 +816,8 @@ new instruction here.
   first payment on the 15th and a day-1 schedule, this month shows only the 15th.
 - **A debt payment is also an expense**, manual or automatic: recording it
   creates a one-off payment for the same amount, keeps the two linked (deleting
-  either removes the other), and that row shows the *Debt payment* badge and
-  opens the debt's history. These rows are their own **Debt payments** type: they
+  either removes the other), and that row shows the *Amortization* badge and
+  opens the amortization editor on itself. These rows are their own **Debt payments** type: they
   never appear among the one-off cards, have no history button, and are only
   Active in their own month. The five primary filters are always available,
   with 8 px gaps. Below 900 px their single scrollable line uses 12 px type and
@@ -815,9 +833,10 @@ new instruction here.
   disclosure button next to its action icons. Both the button and the card
   toggle the deck beneath it; the button exposes its expanded state and uses
   the existing chevron rotation. Previously only the card toggled it. Selecting any filter other than All shows a leading
-  X that returns to All. The pay dialog asks for the amount and the date,
-  today by default, so an earlier payment can be recorded where it belongs; the
-  history's own **Add payment** button reopens it for that debt. An automatic debt also shows two amounts:
+  X that returns to All. **Amortize** on a debt card opens the shared editor as
+  *Add Amortization* with that debt already picked, its date today by default,
+  so an earlier payment can be recorded where it belongs; the deck's own
+  **Add payment** button does the same for that debt. An automatic debt also shows two amounts:
   the monthly instalment large and `Pending €…` small below it, which is what is
   still owed rather than the original total. An early
   amortisation therefore adds its own expense on top of the plan. The Pay and history icons use the same

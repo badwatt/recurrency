@@ -12,7 +12,7 @@ use crate::components::page_layout::PageLayout;
 use crate::components::skeleton::{Skeleton, SkeletonCalendar};
 use crate::models::subscription::CalendarItem;
 use crate::pages::dashboard::{build_month_budgets, total_budget, total_pending};
-use crate::pages::money_page::{MoneyKind, blank_target, edit_target_for, reload_money};
+use crate::pages::money_page::{blank_target, reload_money};
 use crate::state::accounts::ACCOUNTS;
 use crate::state::auth::AUTH;
 use crate::state::categories::CATEGORIES;
@@ -45,7 +45,6 @@ struct DayItem {
     account_color: String,
     edit_kind: EditKind,
     edit_id: Uuid,
-    kind_label: String,
 }
 
 #[component]
@@ -364,8 +363,7 @@ pub fn CalendarPage() -> Element {
                             )
                         }
                         CalendarEntryKind::Transaction => match entry.debt_id {
-                            // An amortization belongs to its debt: edit the plan.
-                            Some(debt_id) => (EditKind::Debt, debt_id),
+                            Some(_) => (EditKind::Amortization, entry.id),
                             None => (EditKind::OneOff, entry.id),
                         },
                     };
@@ -376,19 +374,6 @@ pub fn CalendarPage() -> Element {
                         account_color: entry_account_color(entry),
                         edit_kind,
                         edit_id,
-                        kind_label: match entry.kind {
-                            CalendarEntryKind::Subscription => {
-                                let kind = if edit_kind == EditKind::Budget {
-                                    "Budget"
-                                } else {
-                                    "Subscription"
-                                };
-                                format!("{kind} · {}", format_frequency(&entry.frequency))
-                            }
-                            CalendarEntryKind::Transaction => {
-                                entry_badge(entry).unwrap_or_else(|| "One-off payment".to_string())
-                            }
-                        },
                     }
                 })
                 .collect::<Vec<_>>()
@@ -406,15 +391,35 @@ pub fn CalendarPage() -> Element {
         })
         .unwrap_or_default();
 
-    // Handler: open the editor for any row, with the kind it really is.
-    let mut handle_edit = move |kind: EditKind, id: Uuid| {
-        let money_kind = match kind {
-            EditKind::Budget => MoneyKind::Budget,
-            EditKind::Subscription => MoneyKind::Subscription,
-            EditKind::OneOff => MoneyKind::OneOff,
-            EditKind::Debt => MoneyKind::Debt,
-        };
-        edit_target.set(edit_target_for(money_kind, id));
+    // Handler: open the editor for any row, with the kind it really is. The row
+    // itself is a summary, so the editor reads the whole record first.
+    let handle_edit = move |kind: EditKind, id: Uuid| {
+        spawn(async move {
+            let target = match kind {
+                EditKind::Budget | EditKind::Subscription => {
+                    Storage::list_subscriptions().await.ok().and_then(|list| {
+                        list.iter().find(|sub| sub.id == id).map(|sub| {
+                            crate::pages::money_page::target_from_subscription(sub, kind)
+                        })
+                    })
+                }
+                EditKind::OneOff | EditKind::Amortization => {
+                    Storage::list_transactions().await.ok().and_then(|list| {
+                        list.iter()
+                            .find(|txn| txn.id == id)
+                            .map(crate::pages::money_page::target_from_transaction)
+                    })
+                }
+                EditKind::Debt => Storage::list_debts().await.ok().and_then(|list| {
+                    list.iter()
+                        .find(|debt| debt.id == id)
+                        .map(crate::pages::money_page::target_from_debt)
+                }),
+            };
+            if let Some(target) = target {
+                edit_target.set(Some(target));
+            }
+        });
     };
     let mut open_new = move |day: NaiveDate| {
         let mut target = blank_target(EditKind::Subscription);
@@ -733,9 +738,8 @@ pub fn CalendarPage() -> Element {
                                                         {icon_display(&item.account_icon)}
                                                         {item.account_name.clone()}
                                                     }
-                                                    span { class: "text-xs text-muted-foreground",
-                                                        {item.kind_label.clone()}
-                                                    }
+                                                    crate::components::money_card::MoneyTypeBadge { label:item.edit_kind.label().to_string() }
+                                                    if item.entry.kind == CalendarEntryKind::Subscription { span { class:"text-xs text-muted-foreground", {format_frequency(&item.entry.frequency)} } }
                                                 }
                                             }
                                             p { class: "amount-sensitive text-lg font-bold shrink-0",

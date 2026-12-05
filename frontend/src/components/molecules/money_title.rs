@@ -8,6 +8,7 @@ pub enum MoneyTitleKind {
     Budget,
     OneOff,
     Debt,
+    Amortization,
 }
 
 impl MoneyTitleKind {
@@ -17,6 +18,7 @@ impl MoneyTitleKind {
             Self::Budget => "Budget",
             Self::OneOff => "One-off payment",
             Self::Debt => "Debt",
+            Self::Amortization => "Amortization",
         }
     }
 
@@ -26,10 +28,17 @@ impl MoneyTitleKind {
             Self::Budget => "A recurring plan",
             Self::OneOff => "A single payment",
             Self::Debt => "Money to pay down",
+            Self::Amortization => "A payment towards a debt",
         }
     }
 
-    const ALL: [Self; 4] = [Self::Subscription, Self::Budget, Self::OneOff, Self::Debt];
+    const ALL: [Self; 5] = [
+        Self::Subscription,
+        Self::Budget,
+        Self::OneOff,
+        Self::Debt,
+        Self::Amortization,
+    ];
 }
 
 /// The shell's dialog title: the kind is a word with a chevron, not a select.

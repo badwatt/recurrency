@@ -852,17 +852,21 @@ fn PendingBar(progress: f64, over: bool) -> Element {
 }
 
 /// The kinds of money the one Add button can start, as the editor names them.
-const ADD_KINDS: [(&str, crate::components::entity_dialog::EditKind); 4] = [
+const ADD_KINDS: [(&str, crate::components::entity_dialog::EditKind); 5] = [
     (
-        "Subscription",
-        crate::components::entity_dialog::EditKind::Subscription,
+        "Amortization",
+        crate::components::entity_dialog::EditKind::Amortization,
     ),
-    ("Budget", crate::components::entity_dialog::EditKind::Budget),
+    ("Debt", crate::components::entity_dialog::EditKind::Debt),
     (
         "One-off payment",
         crate::components::entity_dialog::EditKind::OneOff,
     ),
-    ("Debt", crate::components::entity_dialog::EditKind::Debt),
+    ("Budget", crate::components::entity_dialog::EditKind::Budget),
+    (
+        "Subscription",
+        crate::components::entity_dialog::EditKind::Subscription,
+    ),
 ];
 
 #[component]

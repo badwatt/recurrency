@@ -651,6 +651,7 @@ async fn seed_debts(
             user_id,
             loan.id,
             RecordDebtPaymentRequest {
+                source: None,
                 amount: money("350"),
                 paid_on: anchor(months_ago, 5),
                 note: None,

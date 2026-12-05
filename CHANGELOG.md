@@ -2,12 +2,21 @@
 
 ## Unreleased
 
+- Calendar day rows show the grid card's type badge next to the account, with
+  the frequency as text; every row edits and deletes its own record.
+- The create button's menu reads **Amortization**, Debt, One-off payment, Budget,
+  Subscription from the top.
+- **Amortization is a kind of money you can add and edit.** Its editor asks for
+  the debt (a select of the debts that still owe something), the amount, the
+  date and a note, and previews the remaining balance before saving. Editing a
+  payment moves only the difference. Any other record — a plan, a one-off or a
+  debt — can be turned into an amortization without duplicating it.
 - Amount fields read a comma or a dot: `9,99`, `9.99`, `1.234,56` and
   `1,234.56` all work, with or without spaces or a currency symbol, in the
   editor, the debt amortization and the annual billing amount.
 - Debt payments are called **amortizations**: the Money sub-filter, the row
-  badge, the action (`Amortize`), its dialog, the dashboard and the reports use
-  that word.
+  badge, the card action (`Amortize`), the dashboard and the reports use that
+  word.
 - The dashboard's upcoming list says what it shows: the next payments while
   collapsed, and every payment this month once expanded.
 - Money's bulk bar has one **Select all** that turns into **Clear** when
@@ -15,9 +24,7 @@
 - The grid/list choice is a preference again: it survives reloads and reaches
   other devices the way the theme does.
 - The month picker's shortcut reads **Today**.
-- Calendar day rows are all editable and deletable, with their real kind:
-  Subscription, Budget, One-off payment or Amortization. Editing an
-  amortization opens its debt.
+- Calendar day rows are all editable and deletable, with their real kind.
 
 ## 26.12.17
 
