@@ -311,8 +311,9 @@ DATABASE_URL="postgres://recurrency:recurrency_test_password@localhost:5433/recu
 docker compose -f docker/docker-compose.test.yml down -v
 ```
 
-CI enforces **85% backend** and **76% frontend** line coverage, and runs the
-frontend lint with the nightly toolchain pinned in `frontend/rust-toolchain.toml`.
+CI enforces **85% backend** and **76% frontend** line coverage. Both jobs use the
+Rust channel pinned in `rust-toolchain.toml` — the same one the dev shell reads —
+so a lint that appears locally appears in CI too.
 
 ### macOS and Gatekeeper
 

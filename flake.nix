@@ -31,14 +31,9 @@
               })
             ];
           };
-        # The version, the components and the targets live in the toolchain
-        # files; this reads them instead of repeating them.
-        androidToolchain =
-          (builtins.fromTOML (builtins.readFile ./rust-toolchain-android.toml)).toolchain;
+        # The channel, the components and the targets live in the toolchain
+        # file; this reads them instead of repeating them.
         rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-        rustAndroid = pkgs.rust-bin.stable.${androidToolchain.channel}.default.override {
-          targets = androidToolchain.targets;
-        };
       in
       {
         devShells.default = pkgs.mkShell {

@@ -41,9 +41,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
+        # `rust-toolchain.toml` is the single source of the channel; it is a flat
+        # table of literals, so reading it here cannot drift.
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --component clippy --component rustfmt
 
       - name: Install system deps
         run: |
@@ -87,13 +89,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          targets: wasm32-unknown-unknown
-          components: clippy, rustfmt
-
-      - name: Install nightly clippy
-        run: rustup component add clippy --toolchain nightly-x86_64-unknown-linux-gnu
+        # Same channel as the dev shell, read from `rust-toolchain.toml`.
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --component clippy --component rustfmt --target wasm32-unknown-unknown
 
       - name: Install system deps
         run: |
