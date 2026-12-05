@@ -4,6 +4,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::shared::date_utils::days_in_month;
+use crate::subscriptions::models::{AnnualDate, Recurrence};
 
 pub struct DemoService;
 
@@ -63,78 +64,15 @@ impl DemoService {
         Ok(())
     }
 
+    /// A complete demo: four accounts, every kind of money and charges spread
+    /// across the month, each with its own logo and colour.
     pub async fn reset_demo_data(pool: &PgPool, user_id: Uuid) -> Result<(), String> {
-        // Clear existing data (delete subs and txns first due to FK constraints)
-        sqlx::query("DELETE FROM subscriptions WHERE user_id = $1")
-            .bind(user_id)
-            .execute(pool)
-            .await
-            .map_err(|e| e.to_string())?;
-
-        sqlx::query("DELETE FROM one_off_payments WHERE user_id = $1")
-            .bind(user_id)
-            .execute(pool)
-            .await
-            .map_err(|e| e.to_string())?;
-
-        // Delete all accounts for the user
-        sqlx::query("DELETE FROM accounts WHERE user_id = $1")
-            .bind(user_id)
-            .execute(pool)
-            .await
-            .map_err(|e| e.to_string())?;
-
-        // Delete all categories for the user
-        sqlx::query("DELETE FROM categories WHERE user_id = $1")
-            .bind(user_id)
-            .execute(pool)
-            .await
-            .map_err(|e| e.to_string())?;
-
-        // Create default account and category
-        sqlx::query(
-            "INSERT INTO accounts (id, user_id, name, icon, color, is_default, created_at, updated_at)
-             VALUES ($1, $2, 'General', 'Wallet', '#6b7280', true, NOW(), NOW())"
-        )
-        .bind(Uuid::new_v4())
-        .bind(user_id)
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-
-        // Create default "Uncategorized" category
-        sqlx::query(
-            "INSERT INTO categories (id, user_id, name, is_system, is_default, created_at, updated_at)
-             VALUES ($1, $2, 'Uncategorized', true, true, NOW(), NOW())"
-        )
-        .bind(Uuid::new_v4())
-        .bind(user_id)
-        .execute(pool)
-        .await
-        .map_err(|e| e.to_string())?;
-
-        // Get the default category for the user
-        let default_category: (Uuid,) =
-            sqlx::query_as("SELECT id FROM categories WHERE user_id = $1 AND is_default = true")
-                .bind(user_id)
-                .fetch_one(pool)
-                .await
-                .map_err(|e| e.to_string())?;
-        let default_category_id = default_category.0;
-
-        let default_account: (Uuid,) =
-            sqlx::query_as("SELECT id FROM accounts WHERE user_id = $1 AND is_default = true")
-                .bind(user_id)
-                .fetch_one(pool)
-                .await
-                .map_err(|e| e.to_string())?;
-        let default_account_id = default_account.0;
-
-        sqlx::query("DELETE FROM user_preferences WHERE user_id = $1")
-            .bind(user_id)
-            .execute(pool)
-            .await
-            .map_err(|e| e.to_string())?;
+        clear_demo_data(pool, user_id).await?;
+        let accounts = seed_accounts(pool, user_id).await?;
+        let categories = seed_categories(pool, user_id).await?;
+        seed_plans(pool, user_id, &accounts, &categories).await?;
+        seed_one_off_payments(pool, user_id, &accounts, &categories).await?;
+        seed_debts(pool, user_id, &accounts, &categories).await?;
 
         sqlx::query(
             "UPDATE users SET currency = 'EUR', name = 'Demo User', verified = true, updated_at = NOW() WHERE id = $1",
@@ -143,76 +81,646 @@ impl DemoService {
         .execute(pool)
         .await
         .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+}
 
-        let today = chrono::Utc::now().date_naive();
-        let this_month = today.month();
-        let this_year = today.year();
-        let today_day = today.day();
+fn dashboard_icon(name: &str) -> String {
+    format!("https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/{name}.png")
+}
 
-        // next month
-        let (_next_year, _next_month) = if this_month == 12 {
-            (this_year + 1, 1)
-        } else {
-            (this_year, this_month + 1)
-        };
+fn selfhst_icon(name: &str) -> String {
+    format!("https://cdn.jsdelivr.net/gh/selfhst/icons/png/{name}.png")
+}
 
-        // subs: (name, amount, payment_anchor_months_ago, billing_day)
-        let subs = [
-            ("Netflix", "15.99", 3, 15),       // started 3 months ago on the 15th
-            ("Spotify", "9.99", 1, 1),         // started 1 month ago on the 1st
-            ("iCloud", "2.99", 6, 10),         // started 6 months ago on the 10th
-            ("Gym Membership", "49.99", 2, 5), // started 2 months ago on the 5th
-            ("Adobe CC", "54.99", 4, 18),      // started 4 months ago on the 18th
-        ];
+fn money(value: &str) -> Decimal {
+    Decimal::from_str_exact(value).unwrap_or(Decimal::ZERO)
+}
 
-        for (name, amount, months_ago, day) in subs {
-            let payment_anchor = calc_payment_anchor(this_month, this_year, months_ago, day);
-            let next_date = calc_next_date(this_month, this_year, today_day, day);
-
-            sqlx::query(
-                "INSERT INTO subscriptions (id, user_id, account_id, category_id, name, amount, currency, frequency, payment_anchor, next_billing_date, is_active)
-                 VALUES ($1, $2, $3, $4, $5, $6, 'EUR', 'monthly', $7, $8, true)"
-            )
-                .bind(Uuid::new_v4())
-                .bind(user_id)
-                .bind(default_account_id)
-                .bind(default_category_id)
-                .bind(name)
-                .bind(Decimal::from_str_exact(amount).unwrap_or(Decimal::ZERO))
-                .bind(payment_anchor)
-                .bind(next_date)
-                .execute(pool)
-                .await
-                .map_err(|e| e.to_string())?;
-        }
-
-        // one_off_payments spread over last week
-        let txns = [
-            ("Coffee", "4.50", 0),
-            ("Groceries", "85.00", 2),
-            ("Gas", "45.00", 4),
-            ("Restaurant", "35.00", 6),
-        ];
-        for (name, amount, ago) in txns {
-            let date = today - chrono::Duration::days(ago);
-            sqlx::query(
-                "INSERT INTO one_off_payments (id, user_id, account_id, category_id, name, amount, currency, date)
-                 VALUES ($1, $2, $3, $4, $5, $6, 'EUR', $7)",
-            )
-            .bind(Uuid::new_v4())
+async fn clear_demo_data(pool: &PgPool, user_id: Uuid) -> Result<(), String> {
+    // Children first: payments before debts, plans before accounts.
+    for statement in [
+        "DELETE FROM one_off_payments WHERE user_id = $1",
+        "DELETE FROM debts WHERE user_id = $1",
+        "DELETE FROM subscriptions WHERE user_id = $1",
+        "DELETE FROM accounts WHERE user_id = $1",
+        "DELETE FROM categories WHERE user_id = $1",
+        "DELETE FROM user_preferences WHERE user_id = $1",
+    ] {
+        sqlx::query(statement)
             .bind(user_id)
-            .bind(default_account_id)
-            .bind(default_category_id)
-            .bind(name)
-            .bind(Decimal::from_str_exact(amount).unwrap_or(Decimal::ZERO))
-            .bind(date)
             .execute(pool)
             .await
             .map_err(|e| e.to_string())?;
-        }
-
-        Ok(())
     }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum AccountSlot {
+    Main,
+    Bank,
+    Cash,
+    Savings,
+}
+
+#[derive(Clone, Copy)]
+enum CategorySlot {
+    Streaming,
+    Music,
+    Software,
+    Health,
+    Home,
+    Food,
+    Transport,
+}
+
+struct DemoAccounts {
+    main: Uuid,
+    bank: Uuid,
+    cash: Uuid,
+    savings: Uuid,
+}
+
+impl DemoAccounts {
+    fn id(&self, slot: AccountSlot) -> Uuid {
+        match slot {
+            AccountSlot::Main => self.main,
+            AccountSlot::Bank => self.bank,
+            AccountSlot::Cash => self.cash,
+            AccountSlot::Savings => self.savings,
+        }
+    }
+}
+
+struct DemoCategories {
+    streaming: Uuid,
+    music: Uuid,
+    software: Uuid,
+    health: Uuid,
+    home: Uuid,
+    food: Uuid,
+    transport: Uuid,
+}
+
+impl DemoCategories {
+    fn id(&self, slot: CategorySlot) -> Uuid {
+        match slot {
+            CategorySlot::Streaming => self.streaming,
+            CategorySlot::Music => self.music,
+            CategorySlot::Software => self.software,
+            CategorySlot::Health => self.health,
+            CategorySlot::Home => self.home,
+            CategorySlot::Food => self.food,
+            CategorySlot::Transport => self.transport,
+        }
+    }
+}
+
+async fn seed_accounts(pool: &PgPool, user_id: Uuid) -> Result<DemoAccounts, String> {
+    use crate::accounts::models::CreateAccountRequest;
+    use crate::accounts::service::AccountService;
+
+    let create = |name: &str, icon: &str, color: &str| {
+        AccountService::create(
+            pool,
+            user_id,
+            CreateAccountRequest {
+                name: name.to_string(),
+                icon: Some(icon.to_string()),
+                color: Some(color.to_string()),
+            },
+        )
+    };
+
+    // The first account becomes the user's default one.
+    let main = create("Main account", "Wallet", "#6366f1")
+        .await
+        .map_err(|e| e.to_string())?;
+    let bank = create("Bank", "Landmark", "#0ea5e9")
+        .await
+        .map_err(|e| e.to_string())?;
+    let cash = create("Cash", "Banknote", "#22c55e")
+        .await
+        .map_err(|e| e.to_string())?;
+    let savings = create("Savings", "PiggyBank", "#f59e0b")
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(DemoAccounts {
+        main: main.id,
+        bank: bank.id,
+        cash: cash.id,
+        savings: savings.id,
+    })
+}
+
+async fn seed_categories(pool: &PgPool, user_id: Uuid) -> Result<DemoCategories, String> {
+    use crate::categories::models::CreateCategoryRequest;
+    use crate::categories::service::CategoryService;
+
+    CategoryService::create_uncategorized(pool, user_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let create = |name: &str, icon: &str, color: &str| {
+        CategoryService::create(
+            pool,
+            user_id,
+            CreateCategoryRequest {
+                name: name.to_string(),
+                icon: Some(icon.to_string()),
+                color: Some(color.to_string()),
+            },
+        )
+    };
+
+    let streaming = create("Streaming", "Tv", "#a855f7")
+        .await
+        .map_err(|e| e.to_string())?;
+    let music = create("Music", "Music", "#ec4899")
+        .await
+        .map_err(|e| e.to_string())?;
+    let software = create("Software", "Laptop", "#3b82f6")
+        .await
+        .map_err(|e| e.to_string())?;
+    let health = create("Health", "HeartPulse", "#f43f5e")
+        .await
+        .map_err(|e| e.to_string())?;
+    let home = create("Home", "House", "#f97316")
+        .await
+        .map_err(|e| e.to_string())?;
+    let food = create("Food", "UtensilsCrossed", "#22c55e")
+        .await
+        .map_err(|e| e.to_string())?;
+    let transport = create("Transport", "Car", "#eab308")
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(DemoCategories {
+        streaming: streaming.id,
+        music: music.id,
+        software: software.id,
+        health: health.id,
+        home: home.id,
+        food: food.id,
+        transport: transport.id,
+    })
+}
+
+/// How often a demo plan charges and on which day.
+#[derive(Clone, Copy)]
+enum Cadence {
+    /// A day of every month.
+    Monthly(u8),
+    /// A month and a day of every year.
+    Yearly(u8, u8),
+    /// An ISO weekday, Monday = 1.
+    Weekly(u8),
+}
+
+impl Cadence {
+    /// The recurrence, its legacy frequency name and the first charge.
+    fn schedule(self, today: chrono::NaiveDate) -> (Recurrence, &'static str, chrono::NaiveDate) {
+        match self {
+            Self::Monthly(day) => (
+                Recurrence {
+                    interval: 1,
+                    unit: "month".into(),
+                    days: vec![day],
+                    ..Default::default()
+                },
+                "monthly",
+                calc_payment_anchor(today.month(), today.year(), 3, u32::from(day)),
+            ),
+            Self::Yearly(month, day) => (
+                Recurrence {
+                    interval: 1,
+                    unit: "year".into(),
+                    dates: vec![AnnualDate {
+                        month,
+                        day,
+                        amount: None,
+                    }],
+                    ..Default::default()
+                },
+                "yearly",
+                calc_payment_anchor(u32::from(month), today.year() - 2, 0, u32::from(day)),
+            ),
+            Self::Weekly(weekday) => (
+                Recurrence {
+                    interval: 1,
+                    unit: "week".into(),
+                    weekdays: vec![weekday],
+                    ..Default::default()
+                },
+                "weekly",
+                today - chrono::Duration::days(21),
+            ),
+        }
+    }
+}
+
+struct PlanSeed {
+    name: &'static str,
+    amount: &'static str,
+    cadence: Cadence,
+    account: AccountSlot,
+    category: CategorySlot,
+    logo: String,
+    notes: &'static str,
+}
+
+async fn seed_plans(
+    pool: &PgPool,
+    user_id: Uuid,
+    accounts: &DemoAccounts,
+    categories: &DemoCategories,
+) -> Result<(), String> {
+    use crate::subscriptions::models::CreateSubscriptionRequest;
+    use crate::subscriptions::service::SubscriptionService;
+
+    let today = chrono::Utc::now().date_naive();
+    let subscriptions = [
+        PlanSeed {
+            name: "Netflix",
+            amount: "15.99",
+            cadence: Cadence::Monthly(15),
+            account: AccountSlot::Bank,
+            category: CategorySlot::Streaming,
+            logo: dashboard_icon("netflix"),
+            notes: "Family plan, four screens",
+        },
+        PlanSeed {
+            name: "Spotify",
+            amount: "9.99",
+            cadence: Cadence::Monthly(1),
+            account: AccountSlot::Main,
+            category: CategorySlot::Music,
+            logo: dashboard_icon("spotify"),
+            notes: "Duo plan",
+        },
+        PlanSeed {
+            name: "iCloud+",
+            amount: "2.99",
+            cadence: Cadence::Monthly(10),
+            account: AccountSlot::Main,
+            category: CategorySlot::Software,
+            logo: dashboard_icon("icloud"),
+            notes: "200 GB shared with the family",
+        },
+        PlanSeed {
+            name: "Adobe Creative Cloud",
+            amount: "54.99",
+            cadence: Cadence::Monthly(18),
+            account: AccountSlot::Bank,
+            category: CategorySlot::Software,
+            logo: selfhst_icon("adobe-creative-cloud"),
+            notes: "Photography plan",
+        },
+        PlanSeed {
+            name: "Gym membership",
+            amount: "39.99",
+            cadence: Cadence::Monthly(5),
+            account: AccountSlot::Bank,
+            category: CategorySlot::Health,
+            logo: selfhst_icon("strava"),
+            notes: "Monthly membership, no contract",
+        },
+        PlanSeed {
+            name: "Plex Pass",
+            amount: "4.99",
+            cadence: Cadence::Monthly(22),
+            account: AccountSlot::Main,
+            category: CategorySlot::Streaming,
+            logo: dashboard_icon("plex"),
+            notes: "Home media server",
+        },
+        PlanSeed {
+            name: "Bakery box",
+            amount: "12.00",
+            cadence: Cadence::Weekly(6),
+            account: AccountSlot::Cash,
+            category: CategorySlot::Food,
+            logo: dashboard_icon("carrefour"),
+            notes: "Every Saturday morning",
+        },
+        PlanSeed {
+            name: "Steam",
+            amount: "59.99",
+            cadence: Cadence::Yearly(today.month() as u8, 8),
+            account: AccountSlot::Main,
+            category: CategorySlot::Streaming,
+            logo: dashboard_icon("steam"),
+            notes: "Game budget, once a year",
+        },
+        PlanSeed {
+            name: "Home insurance",
+            amount: "420.00",
+            cadence: Cadence::Yearly(today.month() as u8, 20),
+            account: AccountSlot::Savings,
+            category: CategorySlot::Home,
+            logo: selfhst_icon("progressive"),
+            notes: "Buildings and contents, paid yearly",
+        },
+    ];
+
+    for plan in subscriptions {
+        let (recurrence, frequency, anchor) = plan.cadence.schedule(today);
+        SubscriptionService::create(
+            pool,
+            user_id,
+            CreateSubscriptionRequest {
+                name: plan.name.to_string(),
+                amount: money(plan.amount),
+                currency: "EUR".into(),
+                frequency: frequency.into(),
+                schedule_day: None,
+                schedule_month: None,
+                recurrence: Some(recurrence),
+                is_active: Some(true),
+                payment_anchor: anchor,
+                kind: "subscription".into(),
+                first_payment: None,
+                end_date: None,
+                account_id: accounts.id(plan.account),
+                category_id: Some(categories.id(plan.category)),
+                notes: Some(plan.notes.to_string()),
+                logo_url: Some(plan.logo),
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+
+    let budgets = [
+        PlanSeed {
+            name: "Groceries",
+            amount: "400.00",
+            cadence: Cadence::Monthly(3),
+            account: AccountSlot::Main,
+            category: CategorySlot::Food,
+            logo: dashboard_icon("lidl"),
+            notes: "Monthly food budget",
+        },
+        PlanSeed {
+            name: "Eating out",
+            amount: "120.00",
+            cadence: Cadence::Monthly(7),
+            account: AccountSlot::Cash,
+            category: CategorySlot::Food,
+            logo: dashboard_icon("carrefour"),
+            notes: "Dinners and takeaway",
+        },
+    ];
+
+    for budget in budgets {
+        let (recurrence, frequency, anchor) = budget.cadence.schedule(today);
+        SubscriptionService::create(
+            pool,
+            user_id,
+            CreateSubscriptionRequest {
+                name: budget.name.to_string(),
+                amount: money(budget.amount),
+                currency: "EUR".into(),
+                frequency: frequency.into(),
+                schedule_day: None,
+                schedule_month: None,
+                recurrence: Some(recurrence),
+                is_active: Some(true),
+                payment_anchor: anchor,
+                kind: "budget".into(),
+                first_payment: None,
+                end_date: None,
+                account_id: accounts.id(budget.account),
+                category_id: Some(categories.id(budget.category)),
+                notes: Some(budget.notes.to_string()),
+                logo_url: Some(budget.logo),
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+async fn seed_one_off_payments(
+    pool: &PgPool,
+    user_id: Uuid,
+    accounts: &DemoAccounts,
+    categories: &DemoCategories,
+) -> Result<(), String> {
+    use crate::one_off_payments::models::CreateOneOffPaymentRequest;
+    use crate::one_off_payments::service::OneOffPaymentService;
+
+    let today = chrono::Utc::now().date_naive();
+    let this_month = |days_ago: u32| {
+        let day = today.day().saturating_sub(days_ago).max(1);
+        chrono::NaiveDate::from_ymd_opt(today.year(), today.month(), day).unwrap_or(today)
+    };
+    let last_month = if today.month() == 1 {
+        (today.year() - 1, 12)
+    } else {
+        (today.year(), today.month() - 1)
+    };
+    let previous = |day: u32| {
+        let day = day.min(days_in_month(last_month.0, last_month.1));
+        chrono::NaiveDate::from_ymd_opt(last_month.0, last_month.1, day).unwrap_or(today)
+    };
+
+    let charges = [
+        (
+            "Groceries",
+            "84.20",
+            this_month(2),
+            AccountSlot::Cash,
+            CategorySlot::Food,
+            dashboard_icon("lidl"),
+            "Weekly shop",
+        ),
+        (
+            "Fuel",
+            "45.00",
+            this_month(4),
+            AccountSlot::Bank,
+            CategorySlot::Transport,
+            dashboard_icon("shell"),
+            "Half a tank",
+        ),
+        (
+            "Ride home",
+            "12.80",
+            this_month(1),
+            AccountSlot::Main,
+            CategorySlot::Transport,
+            selfhst_icon("uber"),
+            "Late taxi",
+        ),
+        (
+            "Amazon order",
+            "32.40",
+            this_month(6),
+            AccountSlot::Bank,
+            CategorySlot::Home,
+            dashboard_icon("amazon"),
+            "Desk lamp",
+        ),
+        (
+            "Streaming bundle",
+            "26.99",
+            previous(18),
+            AccountSlot::Main,
+            CategorySlot::Streaming,
+            dashboard_icon("disney-plus"),
+            "Moved from cable",
+        ),
+        (
+            "Coffee beans",
+            "18.90",
+            previous(27),
+            AccountSlot::Cash,
+            CategorySlot::Food,
+            dashboard_icon("carrefour"),
+            "Local roaster",
+        ),
+    ];
+
+    for (name, amount, date, account, category, logo, notes) in charges {
+        OneOffPaymentService::create(
+            pool,
+            user_id,
+            CreateOneOffPaymentRequest {
+                name: name.to_string(),
+                amount: money(amount),
+                currency: "EUR".into(),
+                date,
+                account_id: accounts.id(account),
+                category_id: Some(categories.id(category)),
+                notes: Some(notes.to_string()),
+                logo_url: Some(logo),
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+async fn seed_debts(
+    pool: &PgPool,
+    user_id: Uuid,
+    accounts: &DemoAccounts,
+    categories: &DemoCategories,
+) -> Result<(), String> {
+    use crate::debts::models::{CreateDebtRequest, RecordDebtPaymentRequest};
+    use crate::debts::service::DebtService;
+
+    let today = chrono::Utc::now().date_naive();
+    let anchor = |months_ago: u32, day: u32| {
+        calc_payment_anchor(today.month(), today.year(), months_ago, day)
+    };
+
+    let loan = DebtService::create(
+        pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Car loan".into(),
+            total_amount: money("12000"),
+            currency: "EUR".into(),
+            account_id: accounts.bank,
+            category_id: Some(categories.transport),
+            debt_type: "manual".into(),
+            monthly_payment: None,
+            payment_days: Vec::new(),
+            recurrence: None,
+            first_payment: Some(anchor(6, 5)),
+            notes: Some("Toyota Corolla, 48 months".into()),
+            logo_url: Some(selfhst_icon("toyota")),
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    for months_ago in [3, 2, 1] {
+        DebtService::record_payment(
+            pool,
+            user_id,
+            loan.id,
+            RecordDebtPaymentRequest {
+                amount: money("350"),
+                paid_on: anchor(months_ago, 5),
+                note: None,
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+
+    DebtService::create(
+        pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Mortgage".into(),
+            total_amount: money("180000"),
+            currency: "EUR".into(),
+            account_id: accounts.bank,
+            category_id: Some(categories.home),
+            debt_type: "automatic".into(),
+            monthly_payment: Some(money("820")),
+            payment_days: vec![1],
+            recurrence: None,
+            first_payment: Some(next_day_of_month(today, 1)),
+            notes: Some("Fixed rate until 2031".into()),
+            logo_url: Some(selfhst_icon("chase")),
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    DebtService::create(
+        pool,
+        user_id,
+        CreateDebtRequest {
+            name: "Phone financing".into(),
+            total_amount: money("900"),
+            currency: "EUR".into(),
+            account_id: accounts.main,
+            category_id: Some(categories.software),
+            debt_type: "automatic".into(),
+            monthly_payment: Some(money("35")),
+            payment_days: vec![12],
+            recurrence: None,
+            first_payment: Some(next_day_of_month(today, 12)),
+            notes: Some("24 months, interest free".into()),
+            logo_url: Some(dashboard_icon("apple")),
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+/// The next charge on `day` of the month, today included.
+fn next_day_of_month(today: chrono::NaiveDate, day: u32) -> chrono::NaiveDate {
+    let this_month = chrono::NaiveDate::from_ymd_opt(
+        today.year(),
+        today.month(),
+        day.min(days_in_month(today.year(), today.month())),
+    )
+    .unwrap_or(today);
+    if this_month >= today {
+        return this_month;
+    }
+    let (year, month) = if today.month() == 12 {
+        (today.year() + 1, 1)
+    } else {
+        (today.year(), today.month() + 1)
+    };
+    chrono::NaiveDate::from_ymd_opt(year, month, day.min(days_in_month(year, month)))
+        .unwrap_or(today)
 }
 
 /// Calculate the first payment given current month/year and months ago.
@@ -230,7 +738,9 @@ pub(crate) fn calc_payment_anchor(
     chrono::NaiveDate::from_ymd_opt(new_year, new_month, new_day).unwrap_or_default()
 }
 
-/// Calculate next billing date from current date and billing day.
+/// Calculate next billing date from current date and billing day. Only the
+/// demo's own tests need it now: the services compute the real next charge.
+#[cfg(test)]
 pub(crate) fn calc_next_date(
     month: u32,
     year: i32,
@@ -257,7 +767,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn days_in_month_january() {
+    fn demo_monthly_plans_charge_on_their_own_day() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        let (recurrence, frequency, anchor) = Cadence::Monthly(15).schedule(today);
+
+        assert_eq!(frequency, "monthly");
+        assert_eq!(recurrence.days, vec![15]);
+        assert_eq!((anchor.year(), anchor.month(), anchor.day()), (2026, 9, 15));
+    }
+
+    #[test]
+    fn demo_yearly_plans_keep_their_month_and_day() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        let (recurrence, frequency, anchor) = Cadence::Yearly(5, 20).schedule(today);
+
+        assert_eq!(frequency, "yearly");
+        assert_eq!(
+            (recurrence.dates[0].month, recurrence.dates[0].day),
+            (5, 20)
+        );
+        assert_eq!((anchor.year(), anchor.month(), anchor.day()), (2024, 5, 20));
+    }
+
+    #[test]
+    fn demo_weekly_plans_name_their_weekday() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        let (recurrence, frequency, anchor) = Cadence::Weekly(6).schedule(today);
+
+        assert_eq!(frequency, "weekly");
+        assert_eq!(recurrence.weekdays, vec![6]);
+        assert_eq!(anchor, today - chrono::Duration::days(21));
+    }
+
+    #[test]
+    fn demo_next_charge_is_never_in_the_past() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let expected = chrono::NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        assert_eq!(next_day_of_month(today, 5), expected);
+        assert_eq!(next_day_of_month(today, 20), today);
+    }
+
+    #[test]
+    fn demo_days_in_month_january() {
         assert_eq!(days_in_month(2024, 1), 31);
     }
     #[test]

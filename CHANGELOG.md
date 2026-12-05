@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A complete demo: four accounts and eight categories, each with its own colour
+  and icon; subscriptions on monthly, weekly and yearly schedules with charges
+  spread across the month; two budgets, six one-off payments, a manual loan with
+  recorded payments and two automatic debts. Every plan and payment carries a
+  real logo, and logging into the demo reseeds all of it.
 - Remove the Native Shell port: its `nsh/` crate, the `nsh-android` dev shell and
   its Linux dependencies, the migration notes and the reference captures are
   gone. The workspace is backend, frontend and tools again, and the docs describe

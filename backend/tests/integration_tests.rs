@@ -2717,10 +2717,46 @@ async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(subscriptions, 5);
-    assert!(one_off_payments > 0);
-    assert_eq!(accounts, 1);
-    assert_eq!(categories, 1);
+    assert_eq!(subscriptions, 13);
+    assert!(one_off_payments >= 6);
+    assert_eq!(accounts, 4);
+    assert_eq!(categories, 8);
+
+    let billing_days: Vec<i32> = sqlx::query_scalar(
+        "SELECT DISTINCT COALESCE(schedule_day, (recurrence->'days'->>0)::int)
+         FROM subscriptions
+         WHERE user_id = $1 AND recurrence->>'unit' = 'month'
+         ORDER BY 1",
+    )
+    .bind(demo_id)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let logos: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM subscriptions WHERE user_id = $1 AND logo_url IS NOT NULL",
+    )
+    .bind(demo_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let debts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM debts WHERE user_id = $1")
+        .bind(demo_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let account_colors: i64 =
+        sqlx::query_scalar("SELECT COUNT(DISTINCT color) FROM accounts WHERE user_id = $1")
+            .bind(demo_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(
+        billing_days.len() > 1,
+        "charges must fall on different days"
+    );
+    assert_eq!(logos, 13, "every plan carries a logo");
+    assert_eq!(debts, 3);
+    assert_eq!(account_colors, 4);
 
     DemoService::reset_demo_data(&pool, demo_id).await.unwrap();
     let subscriptions: i64 =
@@ -2729,7 +2765,7 @@ async fn demo_service_creates_and_resets_a_populated_user(pool: PgPool) {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(subscriptions, 5);
+    assert_eq!(subscriptions, 13);
 }
 
 #[sqlx::test]
