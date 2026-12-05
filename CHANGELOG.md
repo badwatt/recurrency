@@ -1,5 +1,29 @@
 # Changelog
 
+## 26.12.16
+
+- Android Back asks the native WebView itself: Android 13+ registers the
+  callback the manifest now enables, overlays close first, Settings returns to
+  the screen it came from, and leaving asks for a second press within three
+  seconds. A page that cannot answer no longer traps the press.
+- Money shows the next charge when it differs from the usual amount, keeps the
+  recurring `Payment 1/3` counter, and uses the first scheduled date from today
+  when no first payment is set. Annual dates accept an optional amount again.
+- Every Money card is 288 px tall; the list draws borderless 84 px rows with the
+  debt progress inside them. Phones keep one scrollable filter strip, reveal
+  Payments under Debts by scrolling to the end, and no longer hide the other
+  filters while a debt filter is active.
+- Reports centres Spending Trends on the selected month with four months each
+  side and a vertical marker, reloads when the period changes, keeps the
+  previous report on screen instead of flashing the skeleton, and blurs every
+  amount with Hide amounts. The PDF prints Total Spending, Category Breakdown,
+  By Account and the trend chart on its first page, By Type on the next, and All
+  Charges from its own page, never splitting a section.
+- Calendar's month navigation is 256 px and right-aligned on wide screens, fills
+  the phone width without an outer frame, and its day dialog adds a payment on
+  that date. Dashboard account and category cards close on an outside click.
+- Opening an account or category editor no longer builds 922 icons inside the
+  click, and the debt payment count unfolds the deck like the card does.
 ## 26.12.15
 
 - Android 13+ registers an `OnBackInvokedCallback`, with `onBackPressed` as the
