@@ -67,8 +67,21 @@ pub fn build_report_pdf(
     );
     let mut pdf = Pdf::new(period, footer_right);
     pdf.summary(report, currency);
+    pdf.keep_together(pdf.categories_height(report));
     pdf.categories(report, currency, categories);
+    pdf.keep_together(pdf.accounts_height(report));
+    pdf.accounts(report, currency);
+    pdf.keep_together(pdf.trends_height());
     pdf.trends(report, currency);
+    pdf.finish_page();
+
+    // Type totals have their own page; charges begin on a separate page.
+    pdf.start_page();
+    pdf.keep_together(pdf.types_height(report));
+    pdf.types(report, currency);
+    pdf.finish_page();
+    pdf.start_page();
+    pdf.charges(report, currency);
     pdf.finish_page();
     pdf.into_bytes()
 }
@@ -298,42 +311,63 @@ impl Pdf {
 
     fn summary(&mut self, report: &ReportResponse, currency: &str) {
         let summary = &report.monthly_summary;
-        let cards = [
-            (
-                "Total spending",
-                format_currency(summary.overall_total, currency),
-            ),
-            (
-                "Subscriptions",
-                format_currency(summary.subscriptions_total, currency),
-            ),
-            (
-                "One-time",
-                format_currency(summary.transactions_total, currency),
-            ),
-        ];
-        let card_width = (PAGE_WIDTH - 2.0 * MARGIN - 2.0 * GAP) / 3.0;
+        let card_width = PAGE_WIDTH - 2.0 * MARGIN;
         let card_height = 54.0;
-        for (index, (label, value)) in cards.iter().enumerate() {
-            let x = MARGIN + index as f32 * (card_width + GAP);
-            let background = if index == 0 { ACCENT_SOFT } else { CARD };
-            let border = if index == 0 { ACCENT_BORDER } else { RULE };
-            self.rounded_rect_at(
-                PdfRect::new(x, self.y, card_width, card_height, 9.0),
-                Some(background),
-                Some((border, 0.8)),
-            );
-            self.text_at(
-                x + 12.0,
-                self.y + 12.0,
-                7.5,
-                true,
-                MUTED,
-                &label.to_uppercase(),
-            );
-            self.text_at(x + 12.0, self.y + 30.0, 16.5, true, INK, value);
-        }
+        self.rounded_rect_at(
+            PdfRect::new(MARGIN, self.y, card_width, card_height, 9.0),
+            Some(ACCENT_SOFT),
+            Some((ACCENT_BORDER, 0.8)),
+        );
+        self.text_at(
+            MARGIN + 12.0,
+            self.y + 12.0,
+            7.5,
+            true,
+            MUTED,
+            "TOTAL SPENDING",
+        );
+        let total = format_currency(summary.overall_total, currency);
+        self.text_at(MARGIN + 12.0, self.y + 30.0, 16.5, true, INK, &total);
         self.y += card_height + 21.0;
+    }
+
+    /// Height a whole section needs, so it is never split between pages.
+    fn categories_height(&self, report: &ReportResponse) -> f32 {
+        26.0 + if report.category_breakdown.is_empty() {
+            24.0
+        } else {
+            report.category_breakdown.len() as f32 * 42.25
+        }
+    }
+
+    fn accounts_height(&self, report: &ReportResponse) -> f32 {
+        26.0 + if report.account_breakdown.is_empty() {
+            24.0
+        } else {
+            report.account_breakdown.len() as f32 * 42.25
+        }
+    }
+
+    fn types_height(&self, report: &ReportResponse) -> f32 {
+        26.0 + if report.type_breakdown.is_empty() {
+            24.0
+        } else {
+            report.type_breakdown.len() as f32 * 42.25
+        }
+    }
+
+    fn trends_height(&self) -> f32 {
+        26.0 + 172.0
+    }
+
+    /// Starts a page when the section would not fit whole; sections taller than
+    /// a page still paginate row by row instead of overflowing.
+    fn keep_together(&mut self, needed: f32) {
+        let usable = PAGE_HEIGHT - BOTTOM_LIMIT - CONTENT_START;
+        if needed <= usable && self.y + needed > PAGE_HEIGHT - BOTTOM_LIMIT {
+            self.finish_page();
+            self.start_page();
+        }
     }
 
     fn categories(&mut self, report: &ReportResponse, currency: &str, categories: &[Category]) {
@@ -390,6 +424,188 @@ impl Pdf {
         }
     }
 
+    fn accounts(&mut self, report: &ReportResponse, currency: &str) {
+        self.heading("By account");
+        if report.account_breakdown.is_empty() {
+            self.text_at(
+                MARGIN,
+                self.y,
+                9.5,
+                false,
+                MUTED,
+                "No account spending for this period.",
+            );
+            self.y += 24.0;
+            return;
+        }
+        for account in &report.account_breakdown {
+            let amount = format_currency(account.total, currency);
+            let label_width = PAGE_WIDTH - 2.0 * MARGIN - estimate_text_width(&amount, 9.75) - 12.0;
+            let label = truncate_to_width(&account.account_name, label_width, 9.75);
+            self.text_at(MARGIN, self.y, 9.75, false, INK, &label);
+            self.right_text_at(&amount, self.y, 9.75, true, INK);
+            self.y += 15.0;
+            self.rounded_rect_at(
+                PdfRect::new(MARGIN, self.y, TRACK_WIDTH, 5.25, 2.6),
+                Some(TRACK),
+                None,
+            );
+            let width = bar_width(account.percentage, TRACK_WIDTH);
+            if width > 0.0 {
+                self.rounded_rect_at(
+                    PdfRect::new(MARGIN, self.y, width, 5.25, 2.6),
+                    Some(ACCENT),
+                    None,
+                );
+            }
+            self.y += 8.25;
+            self.text_at(
+                MARGIN,
+                self.y,
+                8.25,
+                false,
+                MUTED,
+                &format!(
+                    "{} charges · {:.1}% of spending",
+                    account.count,
+                    account.percentage.clamp(0.0, 100.0)
+                ),
+            );
+            self.y += 19.0;
+        }
+    }
+
+    fn types(&mut self, report: &ReportResponse, currency: &str) {
+        self.heading("By type");
+        if report.type_breakdown.is_empty() {
+            self.text_at(MARGIN, self.y, 9.5, false, MUTED, "No charges this period.");
+            self.y += 24.0;
+            return;
+        }
+        for kind in &report.type_breakdown {
+            let amount = format_currency(kind.total, currency);
+            let label_width = PAGE_WIDTH - 2.0 * MARGIN - estimate_text_width(&amount, 9.75) - 12.0;
+            let label = truncate_to_width(&kind.label, label_width, 9.75);
+            self.text_at(MARGIN, self.y, 9.75, false, INK, &label);
+            self.right_text_at(&amount, self.y, 9.75, true, INK);
+            self.y += 15.0;
+            self.rounded_rect_at(
+                PdfRect::new(MARGIN, self.y, TRACK_WIDTH, 5.25, 2.6),
+                Some(TRACK),
+                None,
+            );
+            let width = bar_width(kind.percentage, TRACK_WIDTH);
+            if width > 0.0 {
+                self.rounded_rect_at(
+                    PdfRect::new(MARGIN, self.y, width, 5.25, 2.6),
+                    Some(ACCENT),
+                    None,
+                );
+            }
+            self.y += 8.25;
+            self.text_at(
+                MARGIN,
+                self.y,
+                8.25,
+                false,
+                MUTED,
+                &format!(
+                    "{} charges · {:.1}% of spending",
+                    kind.count,
+                    kind.percentage.clamp(0.0, 100.0)
+                ),
+            );
+            self.y += 19.0;
+        }
+    }
+
+    /// The full charge list, one row per charge; it may span several pages.
+    fn charges(&mut self, report: &ReportResponse, currency: &str) {
+        self.heading("All charges");
+        if report.items.is_empty() {
+            self.text_at(MARGIN, self.y, 9.5, false, MUTED, "No charges this period.");
+            self.y += 24.0;
+            return;
+        }
+        let amount_x = PAGE_WIDTH - MARGIN;
+        let date_width = 52.0;
+        let amount_width = 64.0;
+        let type_width = 62.0;
+        let account_width = 88.0;
+        let charge_width = PAGE_WIDTH
+            - 2.0 * MARGIN
+            - date_width
+            - type_width
+            - account_width
+            - amount_width
+            - 24.0;
+        self.text_at(MARGIN, self.y, 7.5, true, MUTED, "DATE");
+        self.text_at(MARGIN + date_width, self.y, 7.5, true, MUTED, "CHARGE");
+        self.text_at(
+            MARGIN + date_width + charge_width + 8.0,
+            self.y,
+            7.5,
+            true,
+            MUTED,
+            "TYPE",
+        );
+        self.text_at(
+            MARGIN + date_width + charge_width + type_width + 16.0,
+            self.y,
+            7.5,
+            true,
+            MUTED,
+            "ACCOUNT",
+        );
+        self.right_text_at("AMOUNT", self.y, 7.5, true, MUTED);
+        self.y += 14.0;
+        self.line_at(MARGIN, self.y, PAGE_WIDTH - MARGIN, self.y, RULE);
+        for item in &report.items {
+            self.ensure_space(24.0);
+            let row = self.y + 5.0;
+            self.text_at(
+                MARGIN,
+                row,
+                8.25,
+                false,
+                MUTED,
+                &item.date.format("%d %b").to_string(),
+            );
+            let charge = truncate_to_width(&item.name, charge_width - 8.0, 8.25);
+            self.text_at(MARGIN + date_width, row, 8.25, false, INK, &charge);
+            let label = truncate_to_width(&item.label, type_width - 8.0, 7.5);
+            self.text_at(
+                MARGIN + date_width + charge_width + 8.0,
+                row,
+                7.5,
+                false,
+                MUTED,
+                &label,
+            );
+            let account = truncate_to_width(&item.account_name, account_width - 8.0, 7.5);
+            self.text_at(
+                MARGIN + date_width + charge_width + type_width + 16.0,
+                row,
+                7.5,
+                false,
+                MUTED,
+                &account,
+            );
+            let total = format_currency(item.total, currency);
+            self.text_at(
+                amount_x - estimate_text_width(&total, 8.25),
+                row,
+                8.25,
+                false,
+                INK,
+                &total,
+            );
+            self.y += 20.0;
+            self.line_at(MARGIN, self.y, PAGE_WIDTH - MARGIN, self.y, RULE);
+        }
+        self.y += 8.0;
+    }
+
     fn trends(&mut self, report: &ReportResponse, currency: &str) {
         self.heading("Spending trends");
         if report.recent_trends.is_empty() {
@@ -404,19 +620,65 @@ impl Pdf {
             self.y += 24.0;
             return;
         }
-        self.text_at(MARGIN, self.y, 7.5, true, MUTED, "PERIOD");
-        self.right_text_at("TOTAL", self.y, 7.5, true, MUTED);
-        self.y += 14.0;
-        self.line_at(MARGIN, self.y, PAGE_WIDTH - MARGIN, self.y, RULE);
-        for trend in &report.recent_trends {
-            self.ensure_space(24.0);
-            self.text_at(MARGIN, self.y + 6.0, 9.75, false, INK, &trend.period);
-            let total = format_currency(trend.total, currency);
-            self.right_text_at(&total, self.y + 6.0, 9.75, false, INK);
-            self.y += 24.0;
-            self.line_at(MARGIN, self.y, PAGE_WIDTH - MARGIN, self.y, RULE);
+        // Always nine months around the report's own month, even if the server
+        // sends a different span.
+        let window = trend_window(report);
+        let trends: Vec<&(String, rust_decimal::Decimal)> = window.iter().collect();
+        let chart_top = self.y + 8.0;
+        let chart_height = 112.0;
+        let baseline = chart_top + chart_height;
+        let max = trends
+            .iter()
+            .map(|(_, total)| *total)
+            .max()
+            .filter(|max| *max > rust_decimal::Decimal::ZERO)
+            .unwrap_or(rust_decimal::Decimal::ONE);
+        let width = TRACK_WIDTH;
+        let step = if trends.len() > 1 {
+            width / (trends.len() - 1) as f32
+        } else {
+            0.0
+        };
+        let points: Vec<(f32, f32)> = trends
+            .iter()
+            .enumerate()
+            .map(|(index, (_, total))| {
+                let ratio = (*total / max).to_string().parse::<f32>().unwrap_or(0.0);
+                (
+                    MARGIN + index as f32 * step,
+                    baseline - ratio.clamp(0.0, 1.0) * chart_height,
+                )
+            })
+            .collect();
+        for window in points.windows(2) {
+            self.line_at(window[0].0, window[0].1, window[1].0, window[1].1, ACCENT);
         }
-        self.y += 8.0;
+        let selected = trends.len() / 2;
+        self.line_at(MARGIN, baseline, PAGE_WIDTH - MARGIN, baseline, RULE);
+        if let Some((x, _)) = points.get(selected) {
+            self.line_at(*x, chart_top, *x, baseline, ACCENT_BORDER);
+        }
+        for (index, ((x, top), (label, total))) in points.iter().zip(trends.iter()).enumerate() {
+            let selected = index == selected;
+            self.circle_at(*x, *top - 2.6, 2.6, if selected { ACCENT } else { MUTED });
+            if selected {
+                let amount = format_currency(*total, currency);
+                let label_x = (x - estimate_text_width(&amount, 7.5) / 2.0).clamp(
+                    MARGIN,
+                    PAGE_WIDTH - MARGIN - estimate_text_width(&amount, 7.5),
+                );
+                self.text_at(label_x, top - 12.0, 7.5, true, ACCENT, &amount);
+            }
+            self.text_at(
+                *x - estimate_text_width(label, 7.0) / 2.0,
+                baseline + 8.0,
+                7.0,
+                selected,
+                if selected { INK } else { MUTED },
+                label,
+            );
+        }
+        self.y = baseline + 26.0;
     }
 
     fn heading(&mut self, text: &str) {
@@ -626,6 +888,55 @@ impl Pdf {
     }
 }
 
+/// The trend point for the report's own month, or the middle where the period
+/// text does not match.
+pub fn selected_trend_index(
+    trends: &[&crate::models::report::SpendingTrend],
+    year: i32,
+    month: u32,
+) -> usize {
+    trends
+        .iter()
+        .position(|trend| {
+            let period = trend.period.replace('-', "/");
+            period.starts_with(&format!("{month}/"))
+                && (period.ends_with(&year.to_string())
+                    || period.ends_with(&format!("{}", year % 100)))
+        })
+        .unwrap_or(trends.len() / 2)
+}
+
+/// Nine months around the report's own month: four before, the month itself,
+/// four after. Missing months are zero rather than shifting the selected month
+/// away from the centre.
+pub fn trend_window(report: &ReportResponse) -> Vec<(String, rust_decimal::Decimal)> {
+    let summary = &report.monthly_summary;
+    (-4..=4)
+        .map(|offset| {
+            let (year, month) = shift_month(summary.year, summary.month, offset);
+            let label = format!("{month}/{:02}", year % 100);
+            let total = report
+                .recent_trends
+                .iter()
+                .find(|trend| {
+                    let period = trend.period.replace('-', "/");
+                    period == label
+                        || period == format!("{month}/{year}")
+                        || period == format!("{year}-{month:02}")
+                        || trend.period == format!("{year}-{month}")
+                })
+                .map(|trend| trend.total)
+                .unwrap_or_default();
+            (label, total)
+        })
+        .collect()
+}
+
+fn shift_month(year: i32, month: u32, offset: i32) -> (i32, u32) {
+    let index = year * 12 + month as i32 - 1 + offset;
+    (index.div_euclid(12), (index.rem_euclid(12) + 1) as u32)
+}
+
 fn category_color(categories: &[Category], name: &str) -> (u8, u8, u8) {
     categories
         .iter()
@@ -752,13 +1063,38 @@ mod tests {
             .unwrap()
     }
 
+    /// Text drawn on one page, in stream order.
+    fn page_text(pdf: &[u8], index: usize) -> String {
+        // A content stream opens after its dictionary; matching "stream\n" alone
+        // would also match the end of "endstream\n".
+        let marker = b">>\nstream\n";
+        let start = pdf
+            .windows(marker.len())
+            .enumerate()
+            .filter(|(_, window)| *window == marker)
+            .nth(index)
+            .map(|(position, _)| position + marker.len())
+            .expect("page content stream");
+        let end = pdf[start..]
+            .windows(9)
+            .position(|window| window == b"endstream")
+            .expect("stream end")
+            + start;
+        let raw = String::from_utf8_lossy(&pdf[start..end]).into_owned();
+        // Only the drawn strings, so a page is described by its text.
+        raw.split("Tj")
+            .filter_map(|piece| piece.rsplit_once('(').map(|(_, text)| text.to_string()))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
     #[test]
     fn report_pdf_has_header_trailer_and_pages() {
         let pdf = build_report_pdf(&report(3), "EUR", &[category("Food", "#22c55e")]);
         assert!(pdf.starts_with(b"%PDF-1.4"));
         assert!(pdf.ends_with(b"%%EOF\n"));
-        assert_eq!(page_count(&pdf), 1);
-        assert!(pdf.windows(7).any(|window| window == b"/F1 5 0"));
+        assert_eq!(page_count(&pdf), 3);
+        assert!(pdf.windows(4).any(|window| window == b"/F1 "));
     }
 
     #[test]
@@ -802,8 +1138,118 @@ mod tests {
         report.recent_trends.clear();
         let pdf = build_report_pdf(&report, "EUR", &[]);
         assert!(pdf.starts_with(b"%PDF-1.4"));
-        assert_eq!(page_count(&pdf), 1);
+        assert_eq!(page_count(&pdf), 3);
         assert!(String::from_utf8_lossy(&pdf).contains("No spending trends"));
+    }
+
+    fn with_charges(mut report: ReportResponse) -> ReportResponse {
+        report
+            .account_breakdown
+            .push(crate::models::report::AccountBreakdown {
+                account_id: None,
+                account_name: "General".to_string(),
+                total: dec!(9.99),
+                count: 1,
+                percentage: 100.0,
+            });
+        report
+            .type_breakdown
+            .push(crate::models::report::TypeBreakdown {
+                kind: "subscription".to_string(),
+                label: "Subscription".to_string(),
+                total: dec!(9.99),
+                count: 1,
+                percentage: 100.0,
+            });
+        report.items.push(crate::models::report::ReportItem {
+            date: chrono::NaiveDate::from_ymd_opt(2026, 11, 4).expect("fixed charge date"),
+            name: "Streaming".to_string(),
+            kind: "subscription".to_string(),
+            label: "Subscription".to_string(),
+            total: dec!(9.99),
+            account_name: "General".to_string(),
+            category_name: "Food".to_string(),
+        });
+        report
+    }
+
+    #[test]
+    fn first_page_shows_only_the_total_and_the_charges_get_their_own_page() {
+        let pdf = build_report_pdf(
+            &with_charges(report(2)),
+            "EUR",
+            &[category("Food", "#22c55e")],
+        );
+        let pages: Vec<String> = (0..page_count(&pdf))
+            .map(|index| page_text(&pdf, index))
+            .collect();
+        let first = &pages[0];
+        let types_page = pages
+            .iter()
+            .position(|page| page.contains("By type"))
+            .expect("type page");
+        let charges_page = pages
+            .iter()
+            .position(|page| page.contains("All charges"))
+            .expect("charges page");
+
+        assert!(first.contains("TOTAL SPENDING") && !first.contains("SUBSCRIPTIONS"));
+        assert!(!first.contains("ONE-TIME") && !first.contains("By type"));
+        assert!(first.contains("By category") && first.contains("By account"));
+        assert!(first.contains("Spending trends"));
+        assert!(pages[types_page].contains("Subscription"));
+        assert!(!pages[types_page].contains("All charges"));
+        assert!(charges_page > types_page);
+        assert!(pages[charges_page].contains("DATE") && pages[charges_page].contains("Streaming"));
+        assert!(
+            pages[..charges_page]
+                .iter()
+                .all(|page| !page.contains("All charges"))
+        );
+    }
+
+    #[test]
+    fn the_trend_window_keeps_the_selected_month_in_the_middle() {
+        let report = report(2);
+        let window = trend_window(&report);
+
+        assert_eq!(window.len(), 9);
+        assert_eq!(window[4], ("11/26".to_string(), dec!(150.50)));
+        assert_eq!(window[0].0, "7/26");
+        assert_eq!(window[8].0, "3/27");
+        assert_eq!(window[3], ("10/26".to_string(), dec!(140)));
+        assert_eq!(window[5].1, rust_decimal::Decimal::ZERO);
+    }
+
+    #[test]
+    fn the_window_recentres_when_another_month_is_reported() {
+        let mut report = report(2);
+        report.monthly_summary.month = 3;
+        report.monthly_summary.year = 2027;
+        report.recent_trends = vec![crate::models::report::SpendingTrend {
+            period: "3/27".to_string(),
+            total: dec!(75),
+        }];
+
+        let window = trend_window(&report);
+
+        assert_eq!(window[4], ("3/27".to_string(), dec!(75)));
+        assert_eq!(window[0].0, "11/26");
+        assert_eq!(window[8].0, "7/27");
+    }
+
+    #[test]
+    fn a_category_section_is_never_split_between_pages() {
+        let pdf = build_report_pdf(&report(14), "EUR", &[category("Food", "#22c55e")]);
+        let categories = (0..page_count(&pdf))
+            .map(|index| page_text(&pdf, index))
+            .find(|text| text.contains("By category"))
+            .expect("category page");
+
+        assert!(
+            categories.contains("Category 13"),
+            "the last category must stay on the same page as its heading"
+        );
     }
 
     #[test]

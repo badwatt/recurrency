@@ -210,12 +210,93 @@ pub fn build_export_html(
         ));
     }
 
-    let mut trend_rows = String::new();
-    for trend in &report.recent_trends {
-        trend_rows.push_str(&format!(
-            "<tr><td>{}</td><td>{}</td></tr>",
-            html_escape(&trend.period),
-            format_currency(trend.total, currency)
+    let trend_chart = {
+        let window = crate::utils::pdf::trend_window(report);
+        let max = window
+            .iter()
+            .map(|(_, total)| *total)
+            .max()
+            .filter(|max| *max > rust_decimal::Decimal::ZERO)
+            .unwrap_or(rust_decimal::Decimal::ONE);
+        let step = 460.0 / (window.len().max(2) - 1) as f64;
+        let mut line = String::new();
+        let mut dots = String::new();
+        let mut labels = String::new();
+        for (index, (label, total)) in window.iter().enumerate() {
+            let x = 20.0 + index as f64 * step;
+            let ratio = (total / max)
+                .to_string()
+                .parse::<f64>()
+                .unwrap_or(0.0)
+                .clamp(0.0, 1.0);
+            let y = 150.0 - ratio * 130.0;
+            line.push_str(&format!(
+                "{}{x:.1},{y:.1}",
+                if index == 0 { "M" } else { " L" }
+            ));
+            dots.push_str(&format!(
+                r#"<circle cx="{x:.1}" cy="{y:.1}" r="3.5" fill="{}"></circle>"#,
+                if index == window.len() / 2 {
+                    "#6366f1"
+                } else {
+                    "#8a93a6"
+                }
+            ));
+            labels.push_str(&format!(
+                r#"<text x="{x:.1}" y="172" text-anchor="middle" font-size="11" fill="{}">{}</text>"#,
+                if index == window.len() / 2 {
+                    "#192033"
+                } else {
+                    "#697386"
+                },
+                html_escape(label)
+            ));
+        }
+        let mid_x = 20.0 + (window.len() / 2) as f64 * step;
+        let last_x = 20.0 + (window.len().max(1) - 1) as f64 * step;
+        let selected_total = window
+            .get(window.len() / 2)
+            .map(|(_, total)| format_currency(*total, currency))
+            .unwrap_or_default();
+        format!(
+            r##"<svg viewBox="0 0 500 190" width="100%" height="190" role="img" aria-label="Spending trends"><line x1="20" y1="150" x2="480" y2="150" stroke="#e8eaf2"></line><line x1="{mid_x:.1}" y1="14" x2="{mid_x:.1}" y2="150" stroke="#c7cbf5" stroke-dasharray="4 4"></line><path d="{line} L{last_x:.1},150 L20,150 Z" fill="#eef0ff" opacity="0.55"></path><path d="{line}" fill="none" stroke="#6366f1" stroke-width="2.5"></path>{dots}<text x="{mid_x:.1}" y="8" text-anchor="middle" font-size="11" font-weight="700" fill="#6366f1">{selected_total}</text>{labels}</svg>"##
+        )
+    };
+
+    let mut account_rows = String::new();
+    for account in &report.account_breakdown {
+        account_rows.push_str(&format!(
+            r#"<div class="category"><div class="category-head"><span>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:#6366f1"></div></div><small>{} charges · {:.1}% of spending</small></div>"#,
+            html_escape(&account.account_name),
+            format_currency(account.total, currency),
+            account.percentage.clamp(0.0, 100.0),
+            account.count,
+            account.percentage,
+        ));
+    }
+
+    let mut type_rows = String::new();
+    for kind in &report.type_breakdown {
+        type_rows.push_str(&format!(
+            r#"<div class="category"><div class="category-head"><span>{}</span><strong>{}</strong></div><div class="track"><div class="bar" style="width:{:.1}%;background:#6366f1"></div></div><small>{} charges · {:.1}% of spending</small></div>"#,
+            html_escape(&kind.label),
+            format_currency(kind.total, currency),
+            kind.percentage.clamp(0.0, 100.0),
+            kind.count,
+            kind.percentage,
+        ));
+    }
+
+    let mut charge_rows = String::new();
+    for item in &report.items {
+        charge_rows.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            item.date.format("%d %b"),
+            html_escape(&item.name),
+            html_escape(&item.label),
+            html_escape(&item.account_name),
+            html_escape(&item.category_name),
+            format_currency(item.total, currency),
         ));
     }
 
@@ -233,12 +314,15 @@ h1 {{ font-size:28px; margin:0; letter-spacing:-.04em; }}
 .sub {{ margin:5px 0 0; color:#697386; font-size:13px; }}
 .period {{ text-align:right; color:#697386; font-size:13px; }}
 .period strong {{ display:block; color:#192033; font-size:18px; margin-top:3px; }}
-.summary {{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:24px 0; }}
+.summary {{ display:grid; grid-template-columns:1fr; gap:12px; margin:24px 0; }}
 .card {{ padding:16px; border:1px solid #e8eaf2; border-radius:12px; background:#fbfcff; }}
 .card small {{ color:#697386; text-transform:uppercase; letter-spacing:.08em; font-size:10px; font-weight:700; }}
 .card strong {{ display:block; margin-top:8px; font-size:22px; letter-spacing:-.03em; }}
 .card.accent {{ background:#eef0ff; border-color:#dfe3ff; }}
 h2 {{ font-size:17px; margin:28px 0 12px; letter-spacing:-.02em; }}
+.section {{ break-inside: avoid; page-break-inside: avoid; }}
+.charges {{ break-before: page; page-break-before: always; }}
+.trend {{ margin-top:8px; }}
 .category {{ margin:12px 0; }}
 .category-head {{ display:flex; justify-content:space-between; gap:16px; font-size:13px; }}
 .category-head span {{ display:flex; align-items:center; gap:8px; }}
@@ -258,21 +342,36 @@ footer {{ margin-top:28px; padding-top:12px; border-top:1px solid #e8eaf2; color
 <header><div class="brand"><div class="mark">R</div><div><h1>Recurrency</h1><p class="sub">Monthly spending report</p></div></div><div class="period">Report period<strong>{period}</strong></div></header>
 <div class="summary">
 <div class="card accent"><small>Total spending</small><strong>{total}</strong></div>
-<div class="card"><small>Subscriptions</small><strong>{subscriptions}</strong></div>
-<div class="card"><small>One-time</small><strong>{transactions}</strong></div>
 </div>
+<section class="section">
 <h2>By category</h2>
 {category_rows}
+</section>
+<section class="section">
+<h2>By account</h2>
+{account_rows}
+</section>
+<section class="section">
+<h2>By type</h2>
+{type_rows}
+</section>
+<section class="section">
 <h2>Spending trends</h2>
-<table><thead><tr><th>Period</th><th>Total</th></tr></thead><tbody>{trend_rows}</tbody></table>
+<div class="trend">{trend_chart}</div>
+</section>
+<section class="charges">
+<h2>All charges</h2>
+<table><thead><tr><th>Date</th><th>Charge</th><th>Type</th><th>Account</th><th>Category</th><th>Amount</th></tr></thead><tbody>{charge_rows}</tbody></table>
+</section>
 <footer><span>Generated by Recurrency {version}</span><span>{subscription_count} active subscriptions · {transaction_count} one-off payments</span></footer>
 </body></html>"#,
         period = period,
         total = format_currency(report.monthly_summary.overall_total, currency),
-        subscriptions = format_currency(report.monthly_summary.subscriptions_total, currency),
-        transactions = format_currency(report.monthly_summary.transactions_total, currency),
         category_rows = category_rows,
-        trend_rows = trend_rows,
+        account_rows = account_rows,
+        type_rows = type_rows,
+        trend_chart = trend_chart,
+        charge_rows = charge_rows,
         version = env!("CARGO_PKG_VERSION"),
         subscription_count = report.monthly_summary.subscriptions_count,
         transaction_count = report.monthly_summary.transactions_count,
@@ -594,21 +693,17 @@ pub fn ReportsPage() -> Element {
                                     p { class: "text-muted-foreground text-center py-8", "No trend data available" }
                                 } else {
                                     {
-                                        // Trends come newest-first from API, reverse for chronological
-                                        let mut trends = r.recent_trends.clone();
-                                        trends.reverse();
-                                        let selected_month_num = selected_month().parse().unwrap_or(now.month());
-                                        let selected_year_num = selected_year().parse().unwrap_or(now.year());
-                                        let current_label = format!("{}/{:02}", selected_month_num, selected_year_num % 100);
-                                        let highlight_index = trends
+                                        // Nine months around the selected one: four before,
+                                        // the selection in the middle, four after.
+                                        let window = crate::utils::pdf::trend_window(&r);
+                                        let highlight_index = Some(window.len() / 2);
+                                        let line_data: Vec<LineData> = window
                                             .iter()
-                                            .position(|t| t.period == current_label);
-                                        let line_data: Vec<LineData> = trends.iter().map(|t| {
-                                            LineData {
-                                                label: t.period.clone(),
-                                                value: t.total.to_string().parse::<f64>().unwrap_or(0.0),
-                                            }
-                                        }).collect();
+                                            .map(|(label, total)| LineData {
+                                                label: label.clone(),
+                                                value: total.to_string().parse::<f64>().unwrap_or(0.0),
+                                            })
+                                            .collect();
                                         rsx! {
                                             LineChart {
                                                 data: line_data,
@@ -1672,11 +1767,36 @@ mod export_tests {
     #[test]
     fn print_export_is_styled_and_contains_report() {
         let html = build_export_html(&report(), "EUR", &[]);
-        assert!(html.contains("By category"));
+        for section in [
+            "By category",
+            "By account",
+            "By type",
+            "Spending trends",
+            "All charges",
+        ] {
+            assert!(html.contains(section), "missing {section}");
+        }
         assert!(html.contains("Monthly spending report"));
         assert!(html.contains("Streaming"));
         assert!(html.contains("Recurrency"));
         assert!(html.contains("25.00"));
+        assert!(
+            html.contains("class=\"charges\""),
+            "charges start on their own page"
+        );
+        assert!(
+            html.contains("break-inside: avoid"),
+            "sections are never split"
+        );
+        assert_eq!(
+            html.matches("stroke-dasharray").count(),
+            1,
+            "one centre marker"
+        );
+        assert!(
+            !html.contains("Subscriptions</small>"),
+            "the outdated cards are gone"
+        );
     }
 }
 

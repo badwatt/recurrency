@@ -14,9 +14,9 @@ use crate::shared::date_utils::days_in_month;
 use crate::shared::error::AppResult;
 use crate::subscriptions::models::Recurrence;
 
-/// Trend chart shows six previous months, the current month and three future months.
-pub const TREND_PAST_MONTHS: i32 = 6;
-pub const TREND_FUTURE_MONTHS: i32 = 3;
+/// Trend chart shows four previous months, the selected month and four after it.
+pub const TREND_PAST_MONTHS: i32 = 4;
+pub const TREND_FUTURE_MONTHS: i32 = 4;
 
 pub struct ReportService;
 
@@ -1356,4 +1356,15 @@ fn trend_months_centers_current_month() {
     assert_eq!((months[0].0, months[0].1), (2027, 1));
     assert_eq!((months[2].0, months[2].1), (2026, 11));
     assert_eq!((months[4].0, months[4].1), (2026, 9));
+}
+
+#[test]
+fn the_spending_trend_covers_four_months_each_side_of_the_selected_one() {
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 12).unwrap();
+    let months = trend_months(today, TREND_PAST_MONTHS, TREND_FUTURE_MONTHS);
+
+    assert_eq!(months.len(), 9);
+    assert_eq!((months[4].0, months[4].1), (2026, 11));
+    assert_eq!((months[0].0, months[0].1), (2027, 3));
+    assert_eq!((months[8].0, months[8].1), (2026, 7));
 }

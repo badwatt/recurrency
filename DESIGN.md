@@ -891,9 +891,14 @@ new instruction here.
   month. Every category the user has appears, including those with no charges
   yet (0%), so the set is complete rather than only what happened to be used;
   items on the system category honestly show *Uncategorized*.
-- **The PDF is one designed page**: a header band, the total, three figure
-  cards, the category bars and the trend columns in a bold sans face, named
-  `recurrency-report-YYYY-MM.pdf`.
+- **The PDF is a paginated report**, not a dashboard screenshot: page one carries
+  Total Spending, the complete Category Breakdown, By Account and a nine-month
+  Spending Trends chart with the selected month centered and marked. Subscriptions
+  and One-time summary cards are intentionally omitted. By Type starts the next
+  page; All Charges starts on its own following page and may continue there. Each
+  category section stays together on a page rather than splitting its rows, with
+  compact in-page spacing when needed. The on-screen chart uses the same nine
+  months and center mark. Changing the selected period recenters both.
 
 ### 15.6 Dialogs, forms and pickers
 

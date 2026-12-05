@@ -217,6 +217,23 @@ pub fn LineChart(
                 grid_lines.into_iter()
             }
 
+            // The selected month, marked down the chart so it always reads as
+            // the centre of the comparison.
+            if let Some(index) = highlight_index
+                && let Some((x, _)) = points.get(index)
+            {
+                line {
+                    x1: x.to_string(),
+                    y1: padding_top.to_string(),
+                    x2: x.to_string(),
+                    y2: (padding_top + chart_h).to_string(),
+                    stroke: "currentColor",
+                    stroke_opacity: "0.35",
+                    stroke_width: "1",
+                    stroke_dasharray: "4,4",
+                }
+            }
+
             // Area fill
             path {
                 d: area_path,
