@@ -5,7 +5,7 @@ use dioxus_icons::lucide::{ChevronLeft, ChevronRight};
 /// fade and an arrow appear on each side that can still scroll. The arrows are
 /// driven from JavaScript so scrolling never re-renders the strip.
 #[component]
-pub fn ScrollFade(children: Element) -> Element {
+pub fn ScrollFade(#[props(default)] class: String, children: Element) -> Element {
     let id = use_hook(|| format!("scroll-fade-{}", uuid::Uuid::new_v4()));
 
     use_effect({
@@ -36,7 +36,7 @@ pub fn ScrollFade(children: Element) -> Element {
     });
 
     rsx! {
-        div { class: "relative min-w-0",
+        div { class: "relative min-w-0 {class}",
             div {
                 id: id.clone(),
                 class: "flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",

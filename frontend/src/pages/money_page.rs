@@ -8,6 +8,7 @@ use rust_decimal::Decimal;
 use std::collections::HashSet;
 use uuid::Uuid;
 
+use crate::components::ScrollFade;
 use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
 use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;
@@ -936,7 +937,8 @@ pub fn MoneyPage() -> Element {
             },
 
             div { class: "flex flex-wrap items-start gap-2 min-[900px]:flex-nowrap",
-                div { class: "flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2 min-[900px]:basis-0", role: "group", aria_label: "Payment types",
+                ScrollFade { class: "min-w-0 flex-1 min-[900px]:basis-0".to_string(),
+                    div { class: "flex min-w-0 items-center gap-2 min-[900px]:flex-wrap", role: "group", aria_label: "Payment types",
                         // Any active filter can be cleared back to All.
                         if filter() != MoneyKind::All {
                             button {
@@ -957,6 +959,7 @@ pub fn MoneyPage() -> Element {
                                 MoneyFilter { key: "{option:?}", option, count, filter }
                             }
                         }
+                    }
                 }
                 button {
                     r#type: "button",

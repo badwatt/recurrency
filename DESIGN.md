@@ -636,11 +636,10 @@ new instruction here.
   without the previous middle dot. Every count follows the view: the eyes show
   Active or Inactive numbers, never both. All totals every payment type in view.
   A non-empty search looks through both views, so an inactive item is still found
-  without toggling the eye. They
-  they share one control row with what acts on the list: the selection toggle,
-  the sort and (at 900 px and wider) the view switch sit at the right of the same line, on the same
-  gutters as the chips. A phone wraps the controls onto their own line, still
-  flush right, and the chips wrap so no type hides behind a drag.
+  without toggling the eye. The status, selection and sort controls stay on
+  the right of the same line, with the view switch from 900 px. Below 900 px,
+  the pills stay in one horizontally scrollable strip to their left instead of
+  wrapping. At desktop widths the previous wrapping behavior is retained.
 - **Grid/List are two 36 px square buttons** with 8 px corners, a 4 px gap and
   16 px icons; the selected view uses the primary fill and the other is outlined.
   These replace the previous shared pill. Grid and List render the same set of
@@ -760,7 +759,11 @@ new instruction here.
 - **Creating an account or category from a picker**: typing a name that matches
   nothing offers `Create "…"`, and Enter on the search field opens a small
   floating card (no backdrop) with the name pre-filled, a colour field and a
-  searchable grid of 900+ real icons (name filter, 8 columns, 32 px). Saving selects the new record in the form
+  searchable grid of 900+ real icons (name filter, 8 columns, 32 px). Both inline
+  creation and Dashboard editing paint the card first and then render 48 icons at
+  a time as the user approaches the end of the grid; search still matches the full
+  catalogue. Previously all 922 icons were constructed inside the opening click,
+  which could stall it for over a second. Saving selects the new record in the form
   that opened it. The card cannot close the editor behind it; the form fields
   are also filled only when the editor's target changes, so refreshing the
   account list cannot undo that selection. The Dashboard's account/category
@@ -781,10 +784,9 @@ new instruction here.
   either removes the other), and that row shows the *Debt payment* badge and
   opens the debt's history. These rows are their own **Debt payments** type: they
   never appear among the one-off cards, have no history button, and are only
-  Active in their own month. The five primary filters are always visible; they wrap at
-  8 px gaps instead of scrolling or hiding. Below 900 px the labels use 12 px
-  type and 12 px horizontal padding; the status, selection and sort controls
-  get their own right-aligned line. **Payments** is hidden until **Debts** is
+  Active in their own month. The five primary filters are always available,
+  with 8 px gaps. Below 900 px their single scrollable line uses 12 px type and
+  12 px horizontal padding. **Payments** is hidden until **Debts** is
   selected and stays visible while **Payments** is selected. Then they form an
   inseparable 36 px-high pair on one rounded track: the active segment has a
   full pill outline on top of the track, like the Spotify reference, and the

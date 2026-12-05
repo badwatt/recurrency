@@ -353,6 +353,7 @@ fn money_reveals_payments_only_for_debts_without_hiding_main_filters() {
         let debts = html(&dom);
         click(&mut dom, "Payments 0").await;
         let payments = html(&dom);
+        assert!(debts.contains("scroll-fade-") && all.contains("scroll-fade-"));
 
         let labels = [
             "All 2",

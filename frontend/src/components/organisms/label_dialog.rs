@@ -9,6 +9,10 @@ use crate::storage::provider::Storage;
 use crate::utils::icons::ICON_NAMES;
 use dioxus_icons::lucide::X;
 
+/// Icons built at once. The grid grows by this many rows as the reader nears
+/// its end, so opening the card never constructs the whole catalogue.
+const ICON_PAGE: usize = 48;
+
 /// The two things that are only a name, a colour and an icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LabelKind {
@@ -66,6 +70,9 @@ pub fn LabelDialog(
     let mut color = use_signal(String::new);
     let mut icon = use_signal(String::new);
     let mut icon_search = use_signal(String::new);
+    let mut icon_limit = use_signal(|| ICON_PAGE);
+    // The grid arrives a frame after the card so opening it stays instant.
+    let mut icons_ready = use_signal(|| false);
     let mut saving = use_signal(|| false);
     crate::state::back::use_closes_on_back("new label", target().is_some(), move || {
         target.set(None)
@@ -79,8 +86,24 @@ pub fn LabelDialog(
         name.set(record.name.clone());
         color.set(record.color.clone());
         icon.set(record.icon.clone());
+        icon_limit.set(ICON_PAGE);
         error.set(String::new());
     });
+
+    use_effect(use_reactive!(|(target,)| {
+        if target().is_none() {
+            icons_ready.set(false);
+            return;
+        }
+        icons_ready.set(false);
+        spawn(async move {
+            let frame = document::eval(
+                "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))))",
+            );
+            let _ = frame.join::<serde_json::Value>().await;
+            icons_ready.set(true);
+        });
+    }));
 
     let Some(record) = target() else {
         return rsx! {};
@@ -212,10 +235,22 @@ pub fn LabelDialog(
                         Input {
                             value: icon_search(),
                             placeholder: "Search icons".to_string(),
-                            on_input: move |value: String| icon_search.set(value),
+                            on_input: move |value: String| {
+                                icon_search.set(value);
+                                icon_limit.set(ICON_PAGE);
+                            },
                         }
-                        div { class: "mt-2 grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
-                            for option in icon_matches(&icon_search()) {
+                        div {
+                            class: "mt-2 grid max-h-36 grid-cols-8 gap-1 overflow-y-auto rounded-md border border-border/60 p-1.5",
+                            onscroll: move |event| {
+                                if event.scroll_top() + f64::from(event.client_height())
+                                    >= f64::from(event.scroll_height()) - 24.0
+                                {
+                                    icon_limit.set(icon_limit() + ICON_PAGE);
+                                }
+                            },
+                            if icons_ready() {
+                                for option in icon_matches(&icon_search()).into_iter().take(icon_limit()) {
                                 button {
                                     key: "{option}",
                                     r#type: "button",
@@ -229,6 +264,7 @@ pub fn LabelDialog(
                                     },
                                     onclick: move |_| icon.set((*option).to_string()),
                                     {crate::utils::icons::icon_display(option)}
+                                }
                                 }
                             }
                         }
@@ -265,4 +301,43 @@ fn icon_matches(search: &str) -> Vec<&'static str> {
         .copied()
         .filter(|name| needle.is_empty() || name.to_lowercase().contains(&needle))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::unit::handler_harness::{html, settle, type_into};
+
+    #[test]
+    fn bounds_the_initial_icon_grid_but_searches_the_whole_catalog() {
+        fn editor() -> Element {
+            let target = use_signal(|| {
+                Some(LabelTarget {
+                    kind: LabelKind::Account,
+                    id: None,
+                    name: "Fixture".into(),
+                    color: String::new(),
+                    icon: String::new(),
+                })
+            });
+            rsx! { LabelDialog { target, on_saved: move |_| {} } }
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let mut dom = VirtualDom::new(editor);
+            dom.rebuild_in_place();
+            settle(&mut dom).await;
+            let initial = html(&dom);
+            type_into(&mut dom, "Search icons", "ZapOff").await;
+            let searched = html(&dom);
+
+            assert!(
+                !initial.contains("aria-label=\"ZapOff\"")
+                    && searched.contains("aria-label=\"ZapOff\"")
+            );
+        });
+    }
 }
