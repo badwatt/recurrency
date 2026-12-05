@@ -26,7 +26,6 @@ pub use molecules::label_combobox::{AccountCombobox, CategoryCombobox};
 pub use molecules::month_picker;
 pub use molecules::popover;
 pub use molecules::privacy_toggle;
-pub use molecules::search_input;
 pub use molecules::select_menu;
 pub use molecules::timezone_select;
 pub use organisms::ai_chat;

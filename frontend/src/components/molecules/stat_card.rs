@@ -33,7 +33,7 @@ pub fn StatCard(
                 span { class: "text-sm font-medium text-muted-foreground", {label} }
                 span { class: "text-muted-foreground", {icon} }
             }
-            p { class: "{sensitivity} {value_class}", title: "{value_title}", {value} }
+            p { class: "{sensitivity} {value_class}", title: value_title, {value} }
             p { class: "text-xs text-muted-foreground", {caption} }
         }
     }

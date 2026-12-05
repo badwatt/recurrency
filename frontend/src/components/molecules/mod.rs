@@ -5,7 +5,6 @@ pub mod money_title;
 pub mod month_picker;
 pub mod popover;
 pub mod privacy_toggle;
-pub mod search_input;
 pub mod select_menu;
 pub mod stat_card;
 pub mod timezone_select;

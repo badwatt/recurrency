@@ -10,7 +10,6 @@ use crate::components::field::Field;
 use crate::components::input::{Input, InputSize};
 use crate::components::page_header::PageHeader;
 use crate::components::popover::Popover;
-use crate::components::search_input::SearchInput;
 use crate::components::segmented::{SegmentOption, SegmentVariant, SegmentedControl};
 use crate::components::select_menu::{SelectMenu, SelectOption};
 use crate::components::textarea::Textarea;
@@ -206,14 +205,6 @@ fn navigation_and_feedback_primitives_render() {
                 class: "extra".to_string(),
             }
             EmptyState { title: "Empty".to_string(), description: "Nothing".to_string() }
-            SearchInput {
-                value: "query".to_string(),
-                on_input: move |_| {},
-                placeholder: "Search".to_string(),
-                aria_label: "Search".to_string(),
-                class: "extra".to_string(),
-            }
-            SearchInput { value: String::new(), on_input: move |_| {} }
             SegmentedControl {
                 value: "a".to_string(),
                 options: vec![SegmentOption::new("a", "A"), SegmentOption::new("b", "B")],
