@@ -277,7 +277,8 @@ pub fn AppLayout() -> Element {
     ));
     use_future(move || async move {
         let mut requests = dioxus::document::eval(
-            "window.__recurrencyBackHandler = function () { dioxus.send('back'); };",
+            // Keep the native eval channel open for subsequent button presses.
+            "window.__recurrencyBackHandler = function () { dioxus.send('back'); }; await dioxus.recv();",
         );
         while requests.recv::<String>().await.is_ok() {
             back::handle_back(back::is_settings(&route_now()), nav);

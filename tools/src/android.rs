@@ -228,15 +228,14 @@ pub fn patch_manifest(content: &str) -> String {
             out.insert_str(position, scanner);
         }
     }
-    // Android 13+ hands back to the system unless the app opts out of
-    // predictive back; without this the activity closes before the page can
-    // ask for a second press or close an overlay.
-    if !out.contains("android:enableOnBackInvokedCallback") {
-        out = out.replacen(
-            "<application",
-            "<application android:enableOnBackInvokedCallback=\"false\"",
-            1,
-        );
+    // Opt in: Android ignores our OnBackInvokedCallback if this is false.
+    const BACK_ENABLED: &str = "android:enableOnBackInvokedCallback=\"true\"";
+    out = out.replace(
+        "android:enableOnBackInvokedCallback=\"false\"",
+        BACK_ENABLED,
+    );
+    if !out.contains(BACK_ENABLED) {
+        out = out.replacen("<application", &format!("<application {BACK_ENABLED}"), 1);
     }
     if !out.contains("android.speech.RecognitionService")
         && let Some(pos) = out.find("<application")
@@ -840,19 +839,48 @@ pub fn patch_wry_activity(content: &str) -> String {
 fn release_back_key(content: String) -> String {
     const WRY_HISTORY_BACK: &str = "        if (handleBackNavigation && keyCode == KeyEvent.KEYCODE_BACK && mWebView.canGoBack()) {\n            mWebView.goBack()\n            return true\n        }\n";
     const ASK_BACK: &str = r#"    private fun recurrencyAskBack() {
-        if (!::mWebView.isInitialized) return
-        mWebView.evaluateJavascript("window.__recurrencyBack?.()") { action ->
-            when (action) {
-                "\"exit\"" -> recurrencyLeave()
-                "\"confirm\"" -> android.widget.Toast.makeText(
-                    this, "Press back again to exit", android.widget.Toast.LENGTH_SHORT,
-                ).show()
-                "\"handled\"" -> Unit
-                // The page could not answer: never trap the user here.
-                else -> recurrencyLeave()
+        if (!::mWebView.isInitialized) {
+            recurrencyConfirmBack()
+            return
+        }
+        // The native Dioxus WebView doesn't load frontend/index.html.
+        mWebView.evaluateJavascript("""
+            (() => {
+                const state = window.__recurrencyBackState;
+                const handler = window.__recurrencyBackHandler;
+                if ((state?.overlays > 0 || state?.settings) && typeof handler === 'function') {
+                    handler();
+                    return true;
+                }
+                return false;
+            })()
+        """) { handled ->
+            if (handled == "true") {
+                recurrencyBackAt = null
+            } else {
+                if (handled != "false") android.util.Log.w("RecurrencyBack", "Back query did not return a boolean")
+                recurrencyConfirmBack()
             }
         }
     }
+
+    private var recurrencyBackAt: Long? = null
+
+    private fun recurrencyConfirmBack() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val previous = recurrencyBackAt
+        if (previous != null && now - previous < RECURRENCY_BACK_WINDOW_MS) {
+            recurrencyBackAt = null
+            recurrencyLeave()
+        } else {
+            recurrencyBackAt = now
+            android.widget.Toast.makeText(
+                this, "Press back again to exit", android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    private val RECURRENCY_BACK_WINDOW_MS = 3_000L
 
     private fun recurrencyRegisterBack() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -1706,10 +1734,16 @@ mod tests {
         assert!(patched.contains("android.permission.RECORD_AUDIO"));
         assert!(patched.contains("android.speech.RecognitionService"));
         assert!(patched.contains("android.permission.MODIFY_AUDIO_SETTINGS"));
-        // Without this, Android 13+ finishes the activity before the page can
-        // ask for a second press or close an overlay.
-        assert!(patched.contains("android:enableOnBackInvokedCallback=\"false\""));
+        assert!(patched.contains("android:enableOnBackInvokedCallback=\"true\""));
         assert_eq!(patch_manifest(&patched), patched);
+    }
+
+    #[test]
+    fn patch_manifest_enables_back_callbacks_in_an_already_patched_project() {
+        let manifest = "<manifest><application android:enableOnBackInvokedCallback=\"false\"></application></manifest>";
+        let patched = patch_manifest(manifest);
+
+        assert!(patched.contains("android:enableOnBackInvokedCallback=\"true\""));
     }
 
     #[test]
@@ -1773,15 +1807,17 @@ mod image_picker_tests {
 
     #[test]
     fn patch_wry_activity_installs_native_picker_once() {
-        let source = "package dev.dioxus.main\nimport android.os.Build\nabstract class WryActivity {\n    private lateinit var mWebView: RustWebView\n    companion object {\n        init { }\n    }\n}\n";
+        let source = "package dev.dioxus.main\nimport android.os.Build\nabstract class WryActivity {\n    private lateinit var mWebView: RustWebView\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n    }\n    companion object {\n        init { }\n    }\n}\n";
         let once = patch_wry_activity(source);
         assert!(once.contains("Recurrency image picker"));
         assert!(once.contains("recurrencyImageWebView"));
         assert!(once.contains("RECURRENCY_IMAGE_PICK = 4711"));
         assert!(once.contains("onBackPressed"));
-        assert!(once.contains("window.__recurrencyBack?.()"));
+        assert!(once.contains("const handler = window.__recurrencyBackHandler;"));
         assert!(once.contains("recurrencyLeave()"));
-        assert!(once.contains("recurrencyRegisterBack()"));
+        assert!(
+            once.contains("super.onCreate(savedInstanceState)\n        recurrencyRegisterBack()")
+        );
         assert!(once.contains("onBackInvokedDispatcher.registerOnBackInvokedCallback"));
         assert!(once.contains("private fun recurrencyLeave() {\n        finish()"));
         assert!(!once.contains("super.onBackPressed()"));
@@ -1823,6 +1859,39 @@ mod image_picker_tests {
             );
         }
         assert_eq!(once, twice);
+    }
+
+    #[test]
+    fn android_back_queries_the_renderer_without_the_web_index() {
+        let activity = release_back_key("    companion object {\n    }\n".to_string());
+        let (_, call) = activity
+            .split_once("mWebView.evaluateJavascript(\"\"\"")
+            .expect("generated activity evaluates JavaScript");
+        let (script, _) = call.split_once("\"\"\"").expect("end of WebView script");
+        let run = format!(
+            r#"const window = {{}};
+            const press = () => {script};
+            const withoutPage = press();
+            let handled = 0;
+            window.__recurrencyBackHandler = () => handled += 1;
+            window.__recurrencyBackState = {{ overlays: 1, settings: false }};
+            const overlay = press();
+            window.__recurrencyBackState = {{ overlays: 0, settings: true }};
+            const settings = press();
+            window.__recurrencyBackState = {{ overlays: 0, settings: false }};
+            console.log(JSON.stringify([withoutPage, overlay, settings, press(), handled]));"#
+        );
+        let output = Command::new("node")
+            .args(["-e", &run])
+            .output()
+            .expect("Node runs the generated WebView back query");
+
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "[false,true,true,false,2]",
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     #[test]

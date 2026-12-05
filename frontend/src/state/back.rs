@@ -1,7 +1,6 @@
-//! What the phone's back button does. Android asks the page on every press and
-//! `index.html` answers: an open overlay closes first, Settings returns to the
-//! screen it was opened from, and anywhere else a press only asks to be
-//! repeated before it leaves the app.
+//! What the phone's back button does. Android queries the native WebView:
+//! an open overlay closes first, Settings returns to the screen it was opened
+//! from, and elsewhere Android handles the confirmation before leaving.
 
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
