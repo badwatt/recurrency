@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 26.12.17
 
 - Remove the pages the router redirects away from: the old Subscriptions,
   Transactions and Debts screens and their cards, forms, dialogs, skeletons and
