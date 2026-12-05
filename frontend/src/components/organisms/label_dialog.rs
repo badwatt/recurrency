@@ -191,16 +191,17 @@ pub fn LabelDialog(
     } else {
         format!("New {}", kind.label())
     };
+    let card_class = if dismiss_on_outside {
+        "fixed inset-0 z-[60] flex items-center justify-center p-4"
+    } else {
+        "pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4"
+    };
 
     rsx! {
         // Inline creation keeps its existing pass-through behavior. Dashboard
         // edits intercept the outside click without dimming the page.
         div {
-            class: if dismiss_on_outside {
-                "fixed inset-0 z-[60] flex items-center justify-center p-4"
-            } else {
-                "pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4"
-            },
+            class: card_class,
             onclick: move |_| {
                 if dismiss_on_outside {
                     target.set(None);

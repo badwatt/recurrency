@@ -92,6 +92,9 @@ pub fn MoneyCard(
         ""
     };
     let layout = if list_view { "money-card--list" } else { "" };
+    // The tooltip repeats the label: rsx moves the text into the node first.
+    let name_title = name.clone();
+    let account_title = account_name.clone();
 
     rsx! {
         div {
@@ -135,7 +138,7 @@ pub fn MoneyCard(
                         }
                     }
                     div { class: "money-card__identity order-1 col-span-2 min-w-0",
-                        p { class: "truncate text-sm font-semibold leading-tight", title: "{name}", "{name}" }
+                        p { class: "truncate text-sm font-semibold leading-tight", title: name_title, {name} }
                         p { class: "mt-1 truncate text-xs text-muted-foreground",
                             {next_text}
                             if list_view {
@@ -176,7 +179,7 @@ pub fn MoneyCard(
                         ConvertedAmount { amount, currency: currency.clone() }
                     }
                     if let Some(note) = amount_note {
-                        p { class: "money-card__amount-note amount-sensitive mt-0.5 truncate text-xs text-muted-foreground", "{note}" }
+                        p { class: "money-card__amount-note amount-sensitive mt-0.5 truncate text-xs text-muted-foreground", {note} }
                     }
                 }
 
@@ -185,14 +188,19 @@ pub fn MoneyCard(
                         class: "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium [&>svg]:shrink-0",
                         style: "color: {account_color}; background-color: {account_color}15; border: 1px solid {account_color}25;",
                         {icon_display(&account_icon)}
-                        span { class: "truncate", title: "{account_name}", "{account_name}" }
+                        span { class: "truncate", title: account_title, {account_name} }
                     }
                     if let Some((color, icon, label)) = category {
-                        span {
-                            class: "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium [&>svg]:shrink-0",
-                            style: "color: {color}; background-color: {color}15; border: 1px solid {color}25;",
-                            {icon_display(&icon)}
-                            span { class: "truncate", title: "{label}", "{label}" }
+                        {
+                            let label_title = label.clone();
+                            rsx! {
+                                span {
+                                    class: "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium [&>svg]:shrink-0",
+                                    style: "color: {color}; background-color: {color}15; border: 1px solid {color}25;",
+                                    {icon_display(&icon)}
+                                    span { class: "truncate", title: label_title, {label} }
+                                }
+                            }
                         }
                     }
                     if !selection_mode {
