@@ -5,7 +5,13 @@ use dioxus_icons::lucide::{ChevronLeft, ChevronRight};
 /// fade and an arrow appear on each side that can still scroll. The arrows are
 /// driven from JavaScript so scrolling never re-renders the strip.
 #[component]
-pub fn ScrollFade(#[props(default)] class: String, children: Element) -> Element {
+pub fn ScrollFade(
+    #[props(default)] class: String,
+    /// Reveal a newly added trailing control, without scrolling the page.
+    #[props(default)]
+    reveal_end: bool,
+    children: Element,
+) -> Element {
     let id = use_hook(|| format!("scroll-fade-{}", uuid::Uuid::new_v4()));
 
     use_effect({
@@ -35,10 +41,28 @@ pub fn ScrollFade(#[props(default)] class: String, children: Element) -> Element
         }
     });
 
+    let reveal_id = id.clone();
+    use_effect(use_reactive!(|(reveal_end,)| {
+        if reveal_end {
+            let id = reveal_id.clone();
+            let _ = document::eval(&format!(
+                r#"requestAnimationFrame(() => {{
+                    const strip = document.getElementById('{id}');
+                    if (!strip || strip.dataset.revealEnd !== 'true') return;
+                    strip.scrollTo({{
+                        left: strip.scrollWidth,
+                        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                    }});
+                }});"#
+            ));
+        }
+    }));
+
     rsx! {
         div { class: "relative min-w-0 {class}",
             div {
                 id: id.clone(),
+                "data-reveal-end": reveal_end.to_string(),
                 class: "flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                 {children}
             }

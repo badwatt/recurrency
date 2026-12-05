@@ -787,7 +787,9 @@ new instruction here.
   Active in their own month. The five primary filters are always available,
   with 8 px gaps. Below 900 px their single scrollable line uses 12 px type and
   12 px horizontal padding. **Payments** is hidden until **Debts** is
-  selected and stays visible while **Payments** is selected. Then they form an
+  selected and stays visible while **Payments** is selected. On reveal, the
+  strip scrolls to its right edge without moving the page, smoothly unless
+  reduced motion is enabled. Then they form an
   inseparable 36 px-high pair on one rounded track: the active segment has a
   full pill outline on top of the track, like the Spotify reference, and the
   track uses the existing primary tint when selected. The old strip hid other
@@ -898,7 +900,10 @@ new instruction here.
   page; All Charges starts on its own following page and may continue there. Each
   category section stays together on a page rather than splitting its rows, with
   compact in-page spacing when needed. The on-screen chart uses the same nine
-  months and center mark. Changing the selected period recenters both.
+  months and center mark. Changing the selected period recenters both. Reports
+  shows the skeleton only on the first load. During a period change, the
+  previous report stays visible with its original period until the new data
+  replaces it; exports wait for the selected period.
 
 ### 15.6 Dialogs, forms and pickers
 

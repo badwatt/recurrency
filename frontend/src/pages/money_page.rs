@@ -937,7 +937,9 @@ pub fn MoneyPage() -> Element {
             },
 
             div { class: "flex flex-wrap items-start gap-2 min-[900px]:flex-nowrap",
-                ScrollFade { class: "min-w-0 flex-1 min-[900px]:basis-0".to_string(),
+                ScrollFade {
+                    class: "min-w-0 flex-1 min-[900px]:basis-0".to_string(),
+                    reveal_end: debt_view,
                     div { class: "flex min-w-0 items-center gap-2 min-[900px]:flex-wrap", role: "group", aria_label: "Payment types",
                         // Any active filter can be cleared back to All.
                         if filter() != MoneyKind::All {

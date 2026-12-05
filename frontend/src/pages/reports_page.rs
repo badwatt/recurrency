@@ -597,7 +597,7 @@ pub fn ReportsPage() -> Element {
                     }
                 }
             },
-            {if matches!(report.state()(), UseResourceState::Pending) {
+            {if matches!(report.state()(), UseResourceState::Pending) && report.read().is_none() {
                 rsx! {
                     div { class: "flex flex-col gap-6",
                         // Summary cards — same grid
@@ -613,9 +613,11 @@ pub fn ReportsPage() -> Element {
                         }
                     }
                 }
-            } else if let Some(r) = selected_report() {
+            } else if let Some(r) = report().flatten() {
                 rsx! {
-                    div { class: "flex flex-col gap-6",
+                    div {
+                        class: "flex flex-col gap-6",
+                        aria_busy: matches!(report.state()(), UseResourceState::Pending),
                         // ── Summary Cards ─────────────────────────────
                         div { class: "grid gap-4 md:grid-cols-4",
                             // Total Spending
@@ -628,8 +630,8 @@ pub fn ReportsPage() -> Element {
                                     {format_currency(r.monthly_summary.overall_total, &currency)}
                                 }
                                 p { class: "text-xs text-muted-foreground",
-                                    {MONTH_OPTIONS.iter().find(|(v, _)| *v == selected_month()).map(|(_, l)| *l).unwrap_or("")}
-                                    " {selected_year()}"
+                                    {crate::utils::pdf::month_name(r.monthly_summary.month)}
+                                    " {r.monthly_summary.year}"
                                 }
                             }
                             // Subscriptions
