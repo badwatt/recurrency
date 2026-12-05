@@ -289,9 +289,8 @@ frontend/src/
 └── theme.rs        the theme catalogue and its tokens
 ```
 
-The interface that ships is the Native Shell one in `frontend/`;
-`dioxus/` keeps the previous Dioxus implementation beside it, still built and
-released, until every target is at parity.
+`frontend/` is the single interface that ships: a Dioxus app compiled for web,
+desktop and Android.
 
 ### Tests
 

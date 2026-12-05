@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Remove the Native Shell port: its `nsh/` crate, the `nsh-android` dev shell and
+  its Linux dependencies, the migration notes and the reference captures are
+  gone. The workspace is backend, frontend and tools again, and the docs describe
+  the Dioxus app as the only interface.
+
 ## 26.12.16
 
 - Android Back asks the native WebView itself: Android 13+ registers the

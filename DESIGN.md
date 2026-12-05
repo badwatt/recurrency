@@ -577,8 +577,7 @@ When in doubt, preserve the ledger and remove the decoration.
 
 ## 15. Settled details
 
-Everything the product owner asked for on the Native Shell branch, grouped by
-where it lives. Each one is implemented and must not be re-litigated without a
+Everything the product owner asked for, grouped by where it lives. Each one is implemented and must not be re-litigated without a
 new instruction here.
 
 ### 15.1 Shell, navigation and bar
@@ -615,7 +614,7 @@ new instruction here.
   field did not handle Escape and the compact field originally closed.
   `/` and Ctrl+K can also open it. Previously the compact trigger used an outlined
   button and could target the hidden desktop field; the bare control and focused
-  top row match NSH.
+  top row are the approved treatment.
 - **Android back**: the keyboard first, then whatever overlay is open (dialog,
   picker, search, Add payment menu or the small label card), then Settings
   returns to the screen it was opened from, otherwise the first press asks for a

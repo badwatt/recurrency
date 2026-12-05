@@ -1,4 +1,4 @@
-//! Embedded web build of the Native Shell app for the all-in-one binary.
+//! Embedded web build of the frontend for the all-in-one binary.
 
 use axum::{
     body::Body,

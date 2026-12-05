@@ -23,11 +23,9 @@ COPY Cargo.toml Cargo.lock* ./
 COPY vendor/ ./vendor/
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY frontend/Cargo.toml frontend/Cargo.toml
-COPY nsh/Cargo.toml nsh/Cargo.toml
 COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
 RUN mkdir -p frontend/src && echo 'fn main() {}' > frontend/src/main.rs
-RUN mkdir -p nsh/src && echo '' > nsh/src/lib.rs
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
 RUN --mount=type=cache,target=/build/target cargo build -p recurrency_frontend --features web --release 2>/dev/null || true
 RUN cargo fetch
@@ -55,14 +53,12 @@ COPY Cargo.toml Cargo.lock* ./
 COPY vendor/ ./vendor/
 COPY backend/Cargo.toml backend/Cargo.toml
 COPY frontend/Cargo.toml frontend/Cargo.toml
-COPY nsh/Cargo.toml nsh/Cargo.toml
 COPY tools/Cargo.toml tools/Cargo.toml
 RUN mkdir -p backend/src && echo 'fn main() {}' > backend/src/main.rs
 RUN mkdir -p frontend/src && echo '' > frontend/src/lib.rs
 RUN mkdir -p frontend/dist/public/assets && \
     printf '<!doctype html><html></html>\n' > frontend/dist/public/index.html && \
     printf 'cache\n' > frontend/dist/public/assets/placeholder.js
-RUN mkdir -p nsh/src && echo '' > nsh/src/lib.rs
 RUN mkdir -p tools/src && echo 'fn main() {}' > tools/src/main.rs
 RUN --mount=type=cache,target=/build/target cargo build --release -p backend --features embedded-web -j 4 2>/dev/null || true
 

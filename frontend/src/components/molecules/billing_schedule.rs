@@ -122,7 +122,7 @@ fn first_charge_label(first_payment: &str, recurrence: Recurrence) -> String {
     date.format("%d/%m/%Y").to_string()
 }
 
-/// NSH's billing schedule: a card with the cadence, the first charge, the
+/// The billing schedule: a card with the cadence, the first charge, the
 /// interval and the charges selected inside the unit.
 #[component]
 pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<String>) -> Element {
