@@ -99,8 +99,10 @@ pub fn Dialog(
         div {
             class: "dialog-backdrop fixed inset-0 z-50 bg-black/50 flex items-center justify-center",
             onclick: move |e| {
-                // Close only on backdrop click, not on card click
-                if e.client_coordinates().x > 0.0 {
+                // Close only on backdrop click, not on card click. A select
+                // clipped to the scrollable card can reach this far: then only
+                // the topmost overlay goes, and the dialog stays.
+                if e.client_coordinates().x > 0.0 && !crate::state::back::close_top() {
                     on_close.call(());
                 }
             },

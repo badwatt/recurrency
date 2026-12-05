@@ -967,8 +967,8 @@ new instruction here.
 - **Every select is the same component**, with a search box that focuses itself
   when it has one, and its options open as a panel anchored to the field, flipping
   up when fewer than 240 px remain below. A press outside closes it through the
-  shell — the field closes itself instead of being pressed shut, so the trigger
-  never flashes.
+  shell: the first click or tap outside dismisses only the list, even beyond
+  the editor card. The dialog stays open and the selected value is unchanged.
 - **Dropped:** native date popups — they cannot be styled, so the date picker is
   drawn by the app.
 - **Forms live in the shell's dialog**, so opening one from a menu, a card or the

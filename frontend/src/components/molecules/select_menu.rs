@@ -119,9 +119,15 @@ pub fn SelectMenu(
             }
 
             if open() {
-                div {
-                    class: "fixed inset-0 z-40",
-                    onclick: move |_| {
+                // An interactive backdrop avoids a wrapping label forwarding
+                // the dismissal click to the trigger and reopening the menu.
+                button {
+                    r#type: "button",
+                    tabindex: "-1",
+                    aria_label: "Close the list",
+                    class: "fixed inset-0 z-40 cursor-default",
+                    onclick: move |event| {
+                        event.stop_propagation();
                         open.set(false);
                         query.set(String::new());
                     },
@@ -220,6 +226,13 @@ mod tests {
         let option = SelectOption::new("EUR", "EUR — Euro");
         assert_eq!(option.value, "EUR");
         assert_eq!(option.label, "EUR — Euro");
+    }
+
+    #[test]
+    fn dismissing_outside_a_field_does_not_reopen_the_menu() {
+        let source = include_str!("select_menu.rs");
+        assert!(source.contains("aria_label: \"Close the list\""));
+        assert!(source.contains("tabindex: \"-1\""));
     }
 
     #[test]

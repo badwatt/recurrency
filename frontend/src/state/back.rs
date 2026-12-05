@@ -109,7 +109,7 @@ fn release(key: OverlayKey) {
 }
 
 /// Closes the overlay opened last, and says whether there was one.
-fn close_top() -> bool {
+pub(crate) fn close_top() -> bool {
     let top = OPEN.with(|open| open.borrow_mut().pop());
     top.is_some_and(|(_, mut close)| {
         close();

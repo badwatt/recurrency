@@ -145,11 +145,19 @@ pub fn DatePicker(
             if open() {
                 div {
                     class: "fixed inset-0 z-[80] overflow-y-auto bg-black/40",
-                    onclick: move |_| open.set(false),
+                    // Inside a `Field`'s <label> an uncancelled click re-clicks
+                    // the date input and opens the calendar again.
+                    onclick: move |event| {
+                        event.prevent_default();
+                        open.set(false);
+                    },
                     div { class: "flex min-h-full items-center justify-center p-4",
                         div {
                             class: "w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover p-3 shadow-xl",
-                            onclick: move |event| event.stop_propagation(),
+                            onclick: move |event| {
+                                event.prevent_default();
+                                event.stop_propagation();
+                            },
                         div { class: "mb-3 flex items-center justify-between gap-2",
                             IconButton {
                                 label: (if choosing() { "Previous year" } else { "Previous month" }).to_string(),

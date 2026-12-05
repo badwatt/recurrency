@@ -203,7 +203,7 @@ pub fn LabelCombobox(
             if open() {
                 div {
                     class: if drop_up() {
-                        "absolute left-0 right-0 top-auto bottom-[calc(100%+4px)] z-50 rounded-md border bg-popover shadow-md"
+                        "absolute left-0 right-0 top-auto bottom-[calc(100%+4px)] z-[71] rounded-md border bg-popover shadow-md"
                     } else {
                         "absolute left-0 right-0 top-[calc(100%+4px)] z-[71] rounded-md border bg-popover shadow-md"
                     },

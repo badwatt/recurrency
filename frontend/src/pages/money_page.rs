@@ -962,639 +962,639 @@ pub fn MoneyPage() -> Element {
     };
 
     rsx! {
-        PageLayout {
-            title: "Money".to_string(),
-            subtitle: "Subscriptions, one-off payments and debts in one place.".to_string(),
-            actions: rsx! {
-                div { class: "relative shrink-0",
-                    AddPaymentButton { open: add_open }
-                    if add_open() {
-                        div { class: "fixed inset-0 z-20", onclick: move |_| add_open.set(false) }
-                        div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
-                            for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt, EditKind::Amortization] {
-                                button {
-                                    key: "{kind.label()}",
-                                    r#type: "button",
-                                    aria_label: kind.label().to_string(),
-                                    class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
-                                    onclick: move |_| {
-                                        edit_target.set(Some(blank_target(kind)));
-                                        add_open.set(false);
-                                    },
-                                    {kind.label()}
-                                }
-                            }
-                        }
-                    }
-                }
-            },
+           PageLayout {
+               title: "Money".to_string(),
+               subtitle: "Subscriptions, one-off payments and debts in one place.".to_string(),
+               actions: rsx! {
+                   div { class: "relative shrink-0",
+                       AddPaymentButton { open: add_open }
+                       if add_open() {
+                           div { class: "fixed inset-0 z-20", onclick: move |_| add_open.set(false) }
+                           div { class: "absolute right-0 top-full z-30 mt-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xl",
+                               for kind in [EditKind::Subscription, EditKind::Budget, EditKind::OneOff, EditKind::Debt, EditKind::Amortization] {
+                                   button {
+                                       key: "{kind.label()}",
+                                       r#type: "button",
+                                       aria_label: kind.label().to_string(),
+                                       class: "block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+                                       onclick: move |_| {
+                                           edit_target.set(Some(blank_target(kind)));
+                                           add_open.set(false);
+                                       },
+                                       {kind.label()}
+                                   }
+                               }
+                           }
+                       }
+                   }
+               },
 
-            div { class: "flex flex-wrap items-start gap-2 min-[900px]:flex-nowrap",
-                ScrollFade {
-                    class: "min-w-0 flex-1 min-[900px]:basis-0".to_string(),
-                    reveal_end: debt_view,
-                    div { class: "flex min-w-0 items-center gap-2 min-[900px]:flex-wrap", role: "group", aria_label: "Payment types",
-                        // Any active filter can be cleared back to All.
-                        if filter() != MoneyKind::All {
-                            button {
-                                r#type: "button",
-                                aria_label: "Clear the filter".to_string(),
-                                class: "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground",
-                                onclick: move |_| filter.set(MoneyKind::All),
-                                X { size: 16 }
-                            }
-                        }
-                        for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
-                            if option == MoneyKind::Debt && debt_view {
-                                div { key: "{option:?}", class: "money-debt-filters",
-                                    MoneyFilter { option, count, filter }
-                                    MoneyFilter { option: MoneyKind::DebtPayment, count: debt_payment_count, filter }
-                                }
-                            } else {
-                                MoneyFilter { key: "{option:?}", option, count, filter }
-                            }
-                        }
-                    }
-                }
-                button {
-                    r#type: "button",
-                    aria_label: if inactive_only() { "Show everything" } else { "Show only what has stopped" },
-                    class: if inactive_only() {
-                        "ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-foreground"
-                    } else {
-                        "ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground"
-                    },
-                    onclick: move |_| inactive_only.toggle(),
-                    if inactive_only() {
-                        EyeOff { size: 16 }
-                    } else {
-                        Eye { size: 16 }
-                    }
-                }
-                IconButton {
-                    label: (if selecting() { "Done selecting" } else { "Select" }).to_string(),
-                    variant: if selecting() { ButtonVariant::Primary } else { ButtonVariant::Outline },
-                    size: ButtonSize::Icon,
-                    onclick: move |_| {
-                        selecting.toggle();
-                        if !selecting() {
-                            selected.write().clear();
-                        }
-                    },
-                    if selecting() { SquareCheckBig { size: 16 } } else { SquareCheck { size: 16 } }
-                }
-                div {
-                    class: "relative",
-                    onkeydown: move |event| {
-                        if event.key() == Key::Escape {
-                            sort_open.set(false);
-                        }
-                    },
-                    IconButton {
-                        label: "Sort".to_string(),
-                        variant: ButtonVariant::Outline,
-                        size: ButtonSize::Icon,
-                        onclick: move |_| sort_open.toggle(),
-                        ArrowDownUp { size: 16 }
-                    }
-                    if sort_open() {
-                        div { class: "fixed inset-0 z-40 bg-background/60 min-[900px]:bg-transparent",
-                            onclick: move |_| sort_open.set(false),
-                        }
-                        div {
-                            role: "dialog",
-                            aria_label: "Sort by",
-                            class: "fixed inset-x-0 bottom-0 z-50 flex max-h-dvh flex-col gap-1.5 overflow-y-auto rounded-t-2xl border border-border bg-card px-4 pt-4 pb-[calc(24px+env(safe-area-inset-bottom))] shadow-xl min-[900px]:absolute min-[900px]:inset-x-auto min-[900px]:bottom-auto min-[900px]:right-0 min-[900px]:top-[calc(100%+4px)] min-[900px]:w-[210px] min-[900px]:gap-0.5 min-[900px]:rounded-lg min-[900px]:p-2",
-                            div { class: "flex items-center justify-between pb-1.5 min-[900px]:pb-0",
-                                h2 { class: "text-lg font-bold min-[900px]:text-xs min-[900px]:font-medium min-[900px]:text-muted-foreground", "Sort by" }
-                                button {
-                                    r#type: "button",
-                                    aria_label: "Close sort".to_string(),
-                                    class: "inline-flex h-9 w-9 items-center justify-center rounded-lg bg-muted/40 text-muted-foreground min-[900px]:hidden",
-                                    onclick: move |_| sort_open.set(false),
-                                    X { size: 16 }
-                                }
-                            }
-                            for option in MoneySort::ALL {
-                                button {
-                                    key: "{option.key()}",
-                                    r#type: "button",
-                                    aria_label: option.label().to_string(),
-                                    aria_pressed: sort() == option,
-                                    class: if sort() == option {
-                                        "flex h-12 shrink-0 items-center justify-between rounded-[10px] bg-primary/10 px-3.5 text-[15px] font-medium text-primary min-[900px]:h-[34px] min-[900px]:rounded-md min-[900px]:px-2.5 min-[900px]:text-[13px]"
-                                    } else {
-                                        "flex h-12 shrink-0 items-center justify-between rounded-[10px] bg-muted/25 px-3.5 text-[15px] font-medium text-foreground hover:bg-muted min-[900px]:h-[34px] min-[900px]:rounded-md min-[900px]:bg-transparent min-[900px]:px-2.5 min-[900px]:text-[13px]"
-                                    },
-                                    onclick: move |_| {
-                                        sort.set(option);
-                                        option.save(sort_descending());
-                                    },
-                                    {option.label()}
-                                    if sort() == option { Check { size: 16 } }
-                                }
-                            }
-                            button {
-                                r#type: "button",
-                                aria_label: "Direction".to_string(),
-                                class: "flex h-12 shrink-0 items-center justify-between rounded-[10px] border border-border px-3.5 text-[15px] font-medium min-[900px]:h-8 min-[900px]:rounded-lg min-[900px]:px-3 min-[900px]:text-sm",
-                                onclick: move |_| {
-                                    sort_descending.toggle();
-                                    sort().save(sort_descending());
-                                },
-                                if sort_descending() { "Descending" } else { "Ascending" }
-                                ChevronDown { size: 16, class: if sort_descending() { "" } else { "rotate-180" } }
-                            }
-                            button {
-                                r#type: "button",
-                                class: "mt-1 flex h-12 shrink-0 items-center justify-center rounded-[10px] border border-border text-[15px] font-medium min-[900px]:hidden",
-                                onclick: move |_| sort_open.set(false),
-                                "Close"
-                            }
-                        }
-                    }
-                }
-                // A phone only has the grid, so it never offers the list.
-                div { class: "hidden items-center gap-1 min-[900px]:flex", role: "group", aria_label: "Money layout",
-                    for (list_view, label) in [(false, "Grid view"), (true, "List view")] {
-                        Button {
-                            key: "{label}",
-                            variant: if as_list() == list_view { ButtonVariant::Primary } else { ButtonVariant::Outline },
-                            size: ButtonSize::Icon,
-                            radius: ButtonRadius::Lg,
-                            aria_label: Some(label.to_string()),
-                            aria_pressed: Some((as_list() == list_view).to_string()),
-                            title: Some(label.to_string()),
-                            onclick: move |_| {
-                                as_list.set(list_view);
-                                crate::state::preferences::PREFERENCES.write().set_subscriptions_view(
-                                    if list_view { "list".to_string() } else { "grid".to_string() },
-                                );
-                            },
-                            if list_view { List { size: 16 } } else { LayoutGrid { size: 16 } }
-                        }
-                    }
-                }
+               div { class: "flex flex-wrap items-start gap-2 min-[900px]:flex-nowrap",
+                   ScrollFade {
+                       class: "min-w-0 flex-1 min-[900px]:basis-0".to_string(),
+                       reveal_end: debt_view,
+                       div { class: "flex min-w-0 items-center gap-2 min-[900px]:flex-wrap", role: "group", aria_label: "Payment types",
+                           // Any active filter can be cleared back to All.
+                           if filter() != MoneyKind::All {
+                               button {
+                                   r#type: "button",
+                                   aria_label: "Clear the filter".to_string(),
+                                   class: "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground",
+                                   onclick: move |_| filter.set(MoneyKind::All),
+                                   X { size: 16 }
+                               }
+                           }
+                           for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
+                               if option == MoneyKind::Debt && debt_view {
+                                   div { key: "{option:?}", class: "money-debt-filters",
+                                       MoneyFilter { option, count, filter }
+                                       MoneyFilter { option: MoneyKind::DebtPayment, count: debt_payment_count, filter }
+                                   }
+                               } else {
+                                   MoneyFilter { key: "{option:?}", option, count, filter }
+                               }
+                           }
+                       }
+                   }
+                   button {
+                       r#type: "button",
+                       aria_label: if inactive_only() { "Show everything" } else { "Show only what has stopped" },
+                       class: if inactive_only() {
+                           "ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-foreground"
+                       } else {
+                           "ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground"
+                       },
+                       onclick: move |_| inactive_only.toggle(),
+                       if inactive_only() {
+                           EyeOff { size: 16 }
+                       } else {
+                           Eye { size: 16 }
+                       }
+                   }
+                   IconButton {
+                       label: (if selecting() { "Done selecting" } else { "Select" }).to_string(),
+                       variant: if selecting() { ButtonVariant::Primary } else { ButtonVariant::Outline },
+                       size: ButtonSize::Icon,
+                       onclick: move |_| {
+                           selecting.toggle();
+                           if !selecting() {
+                               selected.write().clear();
+                           }
+                       },
+                       if selecting() { SquareCheckBig { size: 16 } } else { SquareCheck { size: 16 } }
+                   }
+                   div {
+                       class: "relative",
+                       onkeydown: move |event| {
+                           if event.key() == Key::Escape {
+                               sort_open.set(false);
+                           }
+                       },
+                       IconButton {
+                           label: "Sort".to_string(),
+                           variant: ButtonVariant::Outline,
+                           size: ButtonSize::Icon,
+                           onclick: move |_| sort_open.toggle(),
+                           ArrowDownUp { size: 16 }
+                       }
+                       if sort_open() {
+                           div { class: "fixed inset-0 z-40 bg-background/60 min-[900px]:bg-transparent",
+                               onclick: move |_| sort_open.set(false),
+                           }
+                           div {
+                               role: "dialog",
+                               aria_label: "Sort by",
+                               class: "fixed inset-x-0 bottom-0 z-50 flex max-h-dvh flex-col gap-1.5 overflow-y-auto rounded-t-2xl border border-border bg-card px-4 pt-4 pb-[calc(24px+env(safe-area-inset-bottom))] shadow-xl min-[900px]:absolute min-[900px]:inset-x-auto min-[900px]:bottom-auto min-[900px]:right-0 min-[900px]:top-[calc(100%+4px)] min-[900px]:w-[210px] min-[900px]:gap-0.5 min-[900px]:rounded-lg min-[900px]:p-2",
+                               div { class: "flex items-center justify-between pb-1.5 min-[900px]:pb-0",
+                                   h2 { class: "text-lg font-bold min-[900px]:text-xs min-[900px]:font-medium min-[900px]:text-muted-foreground", "Sort by" }
+                                   button {
+                                       r#type: "button",
+                                       aria_label: "Close sort".to_string(),
+                                       class: "inline-flex h-9 w-9 items-center justify-center rounded-lg bg-muted/40 text-muted-foreground min-[900px]:hidden",
+                                       onclick: move |_| sort_open.set(false),
+                                       X { size: 16 }
+                                   }
+                               }
+                               for option in MoneySort::ALL {
+                                   button {
+                                       key: "{option.key()}",
+                                       r#type: "button",
+                                       aria_label: option.label().to_string(),
+                                       aria_pressed: sort() == option,
+                                       class: if sort() == option {
+                                           "flex h-12 shrink-0 items-center justify-between rounded-[10px] bg-primary/10 px-3.5 text-[15px] font-medium text-primary min-[900px]:h-[34px] min-[900px]:rounded-md min-[900px]:px-2.5 min-[900px]:text-[13px]"
+                                       } else {
+                                           "flex h-12 shrink-0 items-center justify-between rounded-[10px] bg-muted/25 px-3.5 text-[15px] font-medium text-foreground hover:bg-muted min-[900px]:h-[34px] min-[900px]:rounded-md min-[900px]:bg-transparent min-[900px]:px-2.5 min-[900px]:text-[13px]"
+                                       },
+                                       onclick: move |_| {
+                                           sort.set(option);
+                                           option.save(sort_descending());
+                                       },
+                                       {option.label()}
+                                       if sort() == option { Check { size: 16 } }
+                                   }
+                               }
+                               button {
+                                   r#type: "button",
+                                   aria_label: "Direction".to_string(),
+                                   class: "flex h-12 shrink-0 items-center justify-between rounded-[10px] border border-border px-3.5 text-[15px] font-medium min-[900px]:h-8 min-[900px]:rounded-lg min-[900px]:px-3 min-[900px]:text-sm",
+                                   onclick: move |_| {
+                                       sort_descending.toggle();
+                                       sort().save(sort_descending());
+                                   },
+                                   if sort_descending() { "Descending" } else { "Ascending" }
+                                   ChevronDown { size: 16, class: if sort_descending() { "" } else { "rotate-180" } }
+                               }
+                               button {
+                                   r#type: "button",
+                                   class: "mt-1 flex h-12 shrink-0 items-center justify-center rounded-[10px] border border-border text-[15px] font-medium min-[900px]:hidden",
+                                   onclick: move |_| sort_open.set(false),
+                                   "Close"
+                               }
+                           }
+                       }
+                   }
+                   // A phone only has the grid, so it never offers the list.
+                   div { class: "hidden items-center gap-1 min-[900px]:flex", role: "group", aria_label: "Money layout",
+                       for (list_view, label) in [(false, "Grid view"), (true, "List view")] {
+                           Button {
+                               key: "{label}",
+                               variant: if as_list() == list_view { ButtonVariant::Primary } else { ButtonVariant::Outline },
+                               size: ButtonSize::Icon,
+                               radius: ButtonRadius::Lg,
+                               aria_label: Some(label.to_string()),
+                               aria_pressed: Some((as_list() == list_view).to_string()),
+                               title: Some(label.to_string()),
+                               onclick: move |_| {
+                                   as_list.set(list_view);
+                                   crate::state::preferences::PREFERENCES.write().set_subscriptions_view(
+                                       if list_view { "list".to_string() } else { "grid".to_string() },
+                                   );
+                               },
+                               if list_view { List { size: 16 } } else { LayoutGrid { size: 16 } }
+                           }
+                       }
+                   }
 
-            }
+               }
 
-            if selecting() {
-                div {
-                    class: "sticky top-[4.25rem] z-30 flex flex-wrap items-center gap-2 rounded-[14px] border border-primary/40 bg-card/95 px-3 py-2 shadow-lg backdrop-blur",
-                    role: "status",
-                    aria_live: "polite",
-                    span { class: "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums",
-                        {selected().len().to_string()}
-                    }
-                    button {
-                        r#type: "button",
-                        disabled: busy(),
-                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
-                        aria_label: "Account".to_string(),
-                        onclick: move |_| bulk_field.set(Some(BulkField::Account)),
-                        Wallet { size: 15 }
-                    }
-                    button {
-                        r#type: "button",
-                        disabled: busy(),
-                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
-                        aria_label: "Category".to_string(),
-                        onclick: move |_| bulk_field.set(Some(BulkField::Category)),
-                        Tag { size: 15 }
-                    }
-                    button {
-                        r#type: "button",
-                        disabled: busy() || !has_pausable_selection,
-                        aria_label: "Pause selected items".to_string(),
-                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
-                        onclick: move |_| {
-                            change_selection_status.call(false);
-                        },
-                        Pause { size: 15 }
-                    }
-                    button {
-                        r#type: "button",
-                        disabled: busy() || !has_pausable_selection,
-                        aria_label: "Reactivate selected items".to_string(),
-                        class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
-                        onclick: move |_| {
-                            change_selection_status.call(true);
-                        },
-                        Play { size: 15 }
-                    }
-                    button {
-                        r#type: "button",
-                        disabled: busy(),
-                        aria_label: "Delete selected items".to_string(),
-                        class: "inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-50",
-                        onclick: move |_| confirm_delete.set(true),
-                        Trash { size: 15 }
-                    }
-                    button {
-                        r#type: "button",
-                        class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-                        aria_label: if all_selected { "Clear selection" } else { "Select all" },
-                        onclick: move |_| {
-                            let mut chosen = selected.write();
-                            if all_selected {
-                                chosen.clear();
-                            } else {
-                                chosen.clear();
-                                chosen.extend(selectable_ids.iter().copied());
-                            }
-                        },
-                        if all_selected { "Clear" } else { "Select all" }
-                    }
-                    IconButton {
-                        label: "Clear selection".to_string(),
-                        variant: ButtonVariant::Ghost,
-                        size: ButtonSize::Icon,
-                        class: "ml-auto text-muted-foreground".to_string(),
-                        onclick: move |_| {
-                            selected.write().clear();
-                            selecting.set(false);
-                        },
-                        X { size: 14 }
-                    }
-                }
-            }
+               if selecting() {
+                   div {
+                       class: "sticky top-[4.25rem] z-30 flex flex-wrap items-center gap-2 rounded-[14px] border border-primary/40 bg-card/95 px-3 py-2 shadow-lg backdrop-blur",
+                       role: "status",
+                       aria_live: "polite",
+                       span { class: "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums",
+                           {selected().len().to_string()}
+                       }
+                       button {
+                           r#type: "button",
+                           disabled: busy(),
+                           class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                           aria_label: "Account".to_string(),
+                           onclick: move |_| bulk_field.set(Some(BulkField::Account)),
+                           Wallet { size: 15 }
+                       }
+                       button {
+                           r#type: "button",
+                           disabled: busy(),
+                           class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                           aria_label: "Category".to_string(),
+                           onclick: move |_| bulk_field.set(Some(BulkField::Category)),
+                           Tag { size: 15 }
+                       }
+                       button {
+                           r#type: "button",
+                           disabled: busy() || !has_pausable_selection,
+                           aria_label: "Pause selected items".to_string(),
+                           class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                           onclick: move |_| {
+                               change_selection_status.call(false);
+                           },
+                           Pause { size: 15 }
+                       }
+                       button {
+                           r#type: "button",
+                           disabled: busy() || !has_pausable_selection,
+                           aria_label: "Reactivate selected items".to_string(),
+                           class: "inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50",
+                           onclick: move |_| {
+                               change_selection_status.call(true);
+                           },
+                           Play { size: 15 }
+                       }
+                       button {
+                           r#type: "button",
+                           disabled: busy(),
+                           aria_label: "Delete selected items".to_string(),
+                           class: "inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-50",
+                           onclick: move |_| confirm_delete.set(true),
+                           Trash { size: 15 }
+                       }
+                       button {
+                           r#type: "button",
+                           class: "rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+                           aria_label: if all_selected { "Clear selection" } else { "Select all" },
+                           onclick: move |_| {
+                               let mut chosen = selected.write();
+                               if all_selected {
+                                   chosen.clear();
+                               } else {
+                                   chosen.clear();
+                                   chosen.extend(selectable_ids.iter().copied());
+                               }
+                           },
+                           if all_selected { "Clear" } else { "Select all" }
+                       }
+                       IconButton {
+                           label: "Clear selection".to_string(),
+                           variant: ButtonVariant::Ghost,
+                           size: ButtonSize::Icon,
+                           class: "ml-auto text-muted-foreground".to_string(),
+                           onclick: move |_| {
+                               selected.write().clear();
+                               selecting.set(false);
+                           },
+                           X { size: 14 }
+                       }
+                   }
+               }
 
-            if first_load() && visible.is_empty() {
-                div { class: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {desktop_list}", aria_busy: "true",
-                    for _ in 0..4 {
-                        if as_list() {
-                            div { class: "hidden min-[900px]:block",
-                                crate::components::skeleton::SubscriptionListSkeleton {}
-                            }
-                        }
-                        div { class: if as_list() { "min-[900px]:hidden" } else { "" },
-                            crate::components::skeleton::SubscriptionCardSkeleton {}
-                        }
-                    }
-                }
-            } else if visible.is_empty() {
-                EmptyState {
-                    title: "Nothing here yet".to_string(),
-                    description: "Add a subscription, a debt or a one-off payment to see it here.".to_string(),
-                }
-            } else {
-                div {
-                    class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {desktop_list}",
-                    for item in visible {
-                        {
-                            let accounts = ACCOUNTS();
-                            let account = accounts.get_by_id(&item.account_id);
-                            let (account_color, account_icon, account_name) = account
-                                .map(|account| {
-                                    (
-                                        account.color.clone().unwrap_or_else(|| "#6b7280".to_string()),
-                                        account.icon.clone().unwrap_or_else(|| "Tag".to_string()),
-                                        account.name.clone(),
-                                    )
-                                })
-                                .unwrap_or_else(|| {
-                                    ("#6b7280".to_string(), "Tag".to_string(), "No account".to_string())
-                                });
-                            let category = CATEGORIES()
-                                .get_by_id(&item.category_id)
-                                .filter(|category| !category.is_system)
-                                .map(|category| {
-                                    (
-                                        category.color.clone().unwrap_or_else(|| "#6b7280".to_string()),
-                                        category.icon.clone().unwrap_or_else(|| "Tag".to_string()),
-                                        category.name.clone(),
-                                    )
-                                });
-                            let id = item.id;
-                            let kind = item.kind;
-                            let name = item.name.clone();
-                            let toggle_active = item.enabled;
-                            let deck: &[DeckPayment] = if kind == MoneyKind::Debt {
-                                payments_by_debt
-                                    .get(&id)
-                                    .map(Vec::as_slice)
-                                    .unwrap_or_default()
-                            } else {
-                                &[]
-                            };
-                            let open = expanded_debts().contains(&id);
-                            let deck_count = deck.len();
-                            rsx! {
-                                div { class: "flex flex-col gap-2",
-                                MoneyCard {
-                                    key: "{item.id}",
-                                    id: item.id.to_string(),
-                                    name: name.clone(),
-                                    surface_class: item.surface_class(today),
-                                    list_view: as_list(),
-                                    logo_url: item.logo_url.clone(),
-                                    kind_label: Some(item.kind_label()),
-                                    status_label: item.status_label().to_string(),
-                                    paid: item.status_label() == "Paid",
-                                    is_active: item.active,
-                                    finalized: item.finished,
-                                    next_text: item.payment_detail(),
-                                    schedule_progress: item.schedule_progress,
-                                    amount: item.primary_amount(),
-                                    amount_note: item.amount_note(),
-                                    currency: item.currency.clone(),
-                                    account_color: account_color,
-                                    account_icon: account_icon,
-                                    account_name: account_name,
-                                    category: category,
-                                    notes: item.notes.clone(),
-                                    selection_mode: selecting(),
-                                    selected: selected().contains(&item.id),
-                                    can_toggle: item.can_toggle(),
-                                    toggle_active,
-                                    progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
-                                    can_pay: debt_progress(kind, &item)
-                                        .map(|(_, _, can_pay)| can_pay)
-                                        .unwrap_or(false),
-                                    can_history: item.can_history(),
-                                    expanded: open,
-                                    payment_count: deck_count,
-                                    on_expand: move |_| {
-                                        let mut open = expanded_debts.write();
-                                        if !open.remove(&id) {
-                                            open.insert(id);
-                                        }
-                                    },
-                                    on_duplicate: move |_| {
-                                        if let Some(record) = edit_target_for(kind, id) {
-                                            let mut copy = record;
-                                            copy.id = None;
-                                            copy.name = format!("{} (copia)", copy.name);
-                                            edit_target.set(Some(copy));
-                                        }
-                                    },
-                                    on_history: {
-                                        let debt = item.history_debt();
-                                        move |_| {
-                                            let mut rows = history_rows;
-                                            let Some(debt) = debt else { return };
-                                            history_for.set(Some(debt));
-                                            rows.set(Vec::new());
-                                            spawn(async move {
-                                                if let Ok(payments) =
-                                                    Storage::list_debt_payments(&debt).await
-                                                {
-                                                    rows.set(payments);
-                                                }
-                                            });
-                                        }
-                                    },
-                                    on_pay: {
-                                        let id = item.id;
-                                        move |_| {
- let mut record = blank_target(EditKind::Amortization); record.debt_id=Some(id); edit_target.set(Some(record));
-                                        }
-                                    },
-                                    on_select: move |_| {
-                                        let mut chosen = selected.write();
-                                        if !chosen.remove(&id) {
-                                            chosen.insert(id);
-                                        }
-                                    },
-                                    on_notes: move |_| {
-                                        if let Some(record) = edit_target_for(kind, id) {
-                                            edit_target.set(Some(record));
-                                        }
-                                    },
-                                    on_toggle: move |_| {
-                                        spawn(async move {
-                                            set_active_for_selection(vec![(id, kind)], !toggle_active).await;
-                                        });
-                                    },
-                                    on_edit: move |_| {
-                                        let record = edit_target_for(kind, id);
-                                        edit_target.set(record);
-                                    },
-                                    on_delete: move |_| {
-                                        delete_one.set(Some((id, kind)));
-                                        confirm_delete.set(true);
-                                    },
-                                }
-                                // The debt's payments sit in a deck under its card.
-                                if kind == MoneyKind::Debt && open && !deck.is_empty() {
-                                    div { class: "rounded-xl border border-border/40 bg-muted/20 p-2",
-                                        div { class: "flex flex-col gap-1",
-                                            for payment in deck {
-                                                div {
-                                                    key: "{payment.id}",
-                                                    class: "flex items-center justify-between gap-2 rounded-lg bg-card/60 px-2.5 py-1.5",
-                                                    div { class: "flex min-w-0 items-center gap-2",
-                                                        span { class: "shrink-0 text-[11px] text-muted-foreground",
-                                                            {format_display_date(&payment.date)}
-                                                        }
-                                                        span { class: "truncate text-xs", {payment.name.as_str()} }
-                                                    }
-                                                    span { class: "amount-sensitive shrink-0 text-xs font-semibold tabular-nums",
-                                                        {format_currency(payment.amount, &payment.currency)}
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+               if first_load() && visible.is_empty() {
+                   div { class: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {desktop_list}", aria_busy: "true",
+                       for _ in 0..4 {
+                           if as_list() {
+                               div { class: "hidden min-[900px]:block",
+                                   crate::components::skeleton::SubscriptionListSkeleton {}
+                               }
+                           }
+                           div { class: if as_list() { "min-[900px]:hidden" } else { "" },
+                               crate::components::skeleton::SubscriptionCardSkeleton {}
+                           }
+                       }
+                   }
+               } else if visible.is_empty() {
+                   EmptyState {
+                       title: "Nothing here yet".to_string(),
+                       description: "Add a subscription, a debt or a one-off payment to see it here.".to_string(),
+                   }
+               } else {
+                   div {
+                       class: "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 {desktop_list}",
+                       for item in visible {
+                           {
+                               let accounts = ACCOUNTS();
+                               let account = accounts.get_by_id(&item.account_id);
+                               let (account_color, account_icon, account_name) = account
+                                   .map(|account| {
+                                       (
+                                           account.color.clone().unwrap_or_else(|| "#6b7280".to_string()),
+                                           account.icon.clone().unwrap_or_else(|| "Tag".to_string()),
+                                           account.name.clone(),
+                                       )
+                                   })
+                                   .unwrap_or_else(|| {
+                                       ("#6b7280".to_string(), "Tag".to_string(), "No account".to_string())
+                                   });
+                               let category = CATEGORIES()
+                                   .get_by_id(&item.category_id)
+                                   .filter(|category| !category.is_system)
+                                   .map(|category| {
+                                       (
+                                           category.color.clone().unwrap_or_else(|| "#6b7280".to_string()),
+                                           category.icon.clone().unwrap_or_else(|| "Tag".to_string()),
+                                           category.name.clone(),
+                                       )
+                                   });
+                               let id = item.id;
+                               let kind = item.kind;
+                               let name = item.name.clone();
+                               let toggle_active = item.enabled;
+                               let deck: &[DeckPayment] = if kind == MoneyKind::Debt {
+                                   payments_by_debt
+                                       .get(&id)
+                                       .map(Vec::as_slice)
+                                       .unwrap_or_default()
+                               } else {
+                                   &[]
+                               };
+                               let open = expanded_debts().contains(&id);
+                               let deck_count = deck.len();
+                               rsx! {
+                                   div { class: "flex flex-col gap-2",
+                                   MoneyCard {
+                                       key: "{item.id}",
+                                       id: item.id.to_string(),
+                                       name: name.clone(),
+                                       surface_class: item.surface_class(today),
+                                       list_view: as_list(),
+                                       logo_url: item.logo_url.clone(),
+                                       kind_label: Some(item.kind_label()),
+                                       status_label: item.status_label().to_string(),
+                                       paid: item.status_label() == "Paid",
+                                       is_active: item.active,
+                                       finalized: item.finished,
+                                       next_text: item.payment_detail(),
+                                       schedule_progress: item.schedule_progress,
+                                       amount: item.primary_amount(),
+                                       amount_note: item.amount_note(),
+                                       currency: item.currency.clone(),
+                                       account_color: account_color,
+                                       account_icon: account_icon,
+                                       account_name: account_name,
+                                       category: category,
+                                       notes: item.notes.clone(),
+                                       selection_mode: selecting(),
+                                       selected: selected().contains(&item.id),
+                                       can_toggle: item.can_toggle(),
+                                       toggle_active,
+                                       progress: debt_progress(kind, &item).map(|(percent, _, _)| percent),
+                                       can_pay: debt_progress(kind, &item)
+                                           .map(|(_, _, can_pay)| can_pay)
+                                           .unwrap_or(false),
+                                       can_history: item.can_history(),
+                                       expanded: open,
+                                       payment_count: deck_count,
+                                       on_expand: move |_| {
+                                           let mut open = expanded_debts.write();
+                                           if !open.remove(&id) {
+                                               open.insert(id);
+                                           }
+                                       },
+                                       on_duplicate: move |_| {
+                                           if let Some(record) = edit_target_for(kind, id) {
+                                               let mut copy = record;
+                                               copy.id = None;
+                                               copy.name = format!("{} (copia)", copy.name);
+                                               edit_target.set(Some(copy));
+                                           }
+                                       },
+                                       on_history: {
+                                           let debt = item.history_debt();
+                                           move |_| {
+                                               let mut rows = history_rows;
+                                               let Some(debt) = debt else { return };
+                                               history_for.set(Some(debt));
+                                               rows.set(Vec::new());
+                                               spawn(async move {
+                                                   if let Ok(payments) =
+                                                       Storage::list_debt_payments(&debt).await
+                                                   {
+                                                       rows.set(payments);
+                                                   }
+                                               });
+                                           }
+                                       },
+                                       on_pay: {
+                                           let id = item.id;
+                                           move |_| {
+    let mut record = blank_target(EditKind::Amortization); record.debt_id=Some(id); edit_target.set(Some(record));
+                                           }
+                                       },
+                                       on_select: move |_| {
+                                           let mut chosen = selected.write();
+                                           if !chosen.remove(&id) {
+                                               chosen.insert(id);
+                                           }
+                                       },
+                                       on_notes: move |_| {
+                                           if let Some(record) = edit_target_for(kind, id) {
+                                               edit_target.set(Some(record));
+                                           }
+                                       },
+                                       on_toggle: move |_| {
+                                           spawn(async move {
+                                               set_active_for_selection(vec![(id, kind)], !toggle_active).await;
+                                           });
+                                       },
+                                       on_edit: move |_| {
+                                           let record = edit_target_for(kind, id);
+                                           edit_target.set(record);
+                                       },
+                                       on_delete: move |_| {
+                                           delete_one.set(Some((id, kind)));
+                                           confirm_delete.set(true);
+                                       },
+                                   }
+                                   // The debt's payments sit in a deck under its card.
+                                   if kind == MoneyKind::Debt && open && !deck.is_empty() {
+                                       div { class: "rounded-xl border border-border/40 bg-muted/20 p-2",
+                                           div { class: "flex flex-col gap-1",
+                                               for payment in deck {
+                                                   div {
+                                                       key: "{payment.id}",
+                                                       class: "flex items-center justify-between gap-2 rounded-lg bg-card/60 px-2.5 py-1.5",
+                                                       div { class: "flex min-w-0 items-center gap-2",
+                                                           span { class: "shrink-0 text-[11px] text-muted-foreground",
+                                                               {format_display_date(&payment.date)}
+                                                           }
+                                                           span { class: "truncate text-xs", {payment.name.as_str()} }
+                                                       }
+                                                       span { class: "amount-sensitive shrink-0 text-xs font-semibold tabular-nums",
+                                                           {format_currency(payment.amount, &payment.currency)}
+                                                       }
+                                                   }
+                                               }
+                                           }
+                                       }
+                                   }
+                                   }
+                               }
+                           }
+                       }
+                   }
+               }
 
-            Dialog {
-                open: bulk_field().is_some(),
-                on_close: move |_| {
-                    bulk_field.set(None);
-                    bulk_value.set(String::new());
-                },
-                title: match bulk_field() {
-                    Some(BulkField::Account) => "Set account",
-                    Some(BulkField::Category) => "Set category",
-                    None => "Choose",
-                }
-                .to_string(),
-                sheet: true,
-                // The sheet lists the choices as rows, the way the design's
-                // pickers do, instead of asking twice through a select.
-                div { class: "max-h-[55vh] space-y-1 overflow-y-auto",
-                    match bulk_field() {
-                        Some(BulkField::Account) => rsx! {
-                            for account in ACCOUNTS().accounts {
-                                button {
-                                    key: "{account.id}",
-                                    r#type: "button",
-                                    aria_label: account.name.clone(),
-                                    class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
-                                    onclick: {
-                                        let id = account.id;
-                                        let needle = needle_sheet_account.clone();
-                                        move |_| {
-                                            let Some(field) = bulk_field() else { return; };
-                                            let chosen = chosen_items(
-                                                &selected(),
-                                                &visible_kinds_for(filter(), &needle, inactive_only()),
-                                            );
-                                            if chosen.is_empty() { return; }
-                                            busy.set(true);
-                                            spawn(async move {
-                                                apply_to_selection(chosen, field, id).await;
-                                                busy.set(false);
-                                                bulk_field.set(None);
-                                                selected.write().clear();
-                                            });
-                                        }
-                                    },
-                                    span { class: "flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground",
-                                                                                {icon_display(&account.icon.clone().unwrap_or_else(|| "Wallet".to_string()))}
-                                    }
-                                    {account.name.clone()}
-                                }
-                            }
-                        },
-                        _ => rsx! {
-                            for category in CATEGORIES().categories.iter().filter(|category| !category.is_system) {
-                                button {
-                                    key: "{category.id}",
-                                    r#type: "button",
-                                    aria_label: category.name.clone(),
-                                    class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
-                                    onclick: {
-                                        let id = category.id;
-                                        let needle = needle_sheet_category.clone();
-                                        move |_| {
-                                            let Some(field) = bulk_field() else { return; };
-                                            let chosen = chosen_items(
-                                                &selected(),
-                                                &visible_kinds_for(filter(), &needle, inactive_only()),
-                                            );
-                                            if chosen.is_empty() { return; }
-                                            busy.set(true);
-                                            spawn(async move {
-                                                apply_to_selection(chosen, field, id).await;
-                                                busy.set(false);
-                                                bulk_field.set(None);
-                                                selected.write().clear();
-                                            });
-                                        }
-                                    },
-                                    span { class: "flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground",
-                                                                                {icon_display(&category.icon.clone().unwrap_or_else(|| "Tag".to_string()))}
-                                    }
-                                    {category.name.clone()}
-                                }
-                            }
-                        },
-                    }
-                }
-            }
+               Dialog {
+                   open: bulk_field().is_some(),
+                   on_close: move |_| {
+                       bulk_field.set(None);
+                       bulk_value.set(String::new());
+                   },
+                   title: match bulk_field() {
+                       Some(BulkField::Account) => "Set account",
+                       Some(BulkField::Category) => "Set category",
+                       None => "Choose",
+                   }
+                   .to_string(),
+                   sheet: true,
+                   // The sheet lists the choices as rows, the way the design's
+                   // pickers do, instead of asking twice through a select.
+                   div { class: "max-h-[55vh] space-y-1 overflow-y-auto",
+                       match bulk_field() {
+                           Some(BulkField::Account) => rsx! {
+                               for account in ACCOUNTS().accounts {
+                                   button {
+                                       key: "{account.id}",
+                                       r#type: "button",
+                                       aria_label: account.name.clone(),
+                                       class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                                       onclick: {
+                                           let id = account.id;
+                                           let needle = needle_sheet_account.clone();
+                                           move |_| {
+                                               let Some(field) = bulk_field() else { return; };
+                                               let chosen = chosen_items(
+                                                   &selected(),
+                                                   &visible_kinds_for(filter(), &needle, inactive_only()),
+                                               );
+                                               if chosen.is_empty() { return; }
+                                               busy.set(true);
+                                               spawn(async move {
+                                                   apply_to_selection(chosen, field, id).await;
+                                                   busy.set(false);
+                                                   bulk_field.set(None);
+                                                   selected.write().clear();
+                                               });
+                                           }
+                                       },
+                                       span { class: "flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+                                                                                   {icon_display(&account.icon.clone().unwrap_or_else(|| "Wallet".to_string()))}
+                                       }
+                                       {account.name.clone()}
+                                   }
+                               }
+                           },
+                           _ => rsx! {
+                               for category in CATEGORIES().categories.iter().filter(|category| !category.is_system) {
+                                   button {
+                                       key: "{category.id}",
+                                       r#type: "button",
+                                       aria_label: category.name.clone(),
+                                       class: "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                                       onclick: {
+                                           let id = category.id;
+                                           let needle = needle_sheet_category.clone();
+                                           move |_| {
+                                               let Some(field) = bulk_field() else { return; };
+                                               let chosen = chosen_items(
+                                                   &selected(),
+                                                   &visible_kinds_for(filter(), &needle, inactive_only()),
+                                               );
+                                               if chosen.is_empty() { return; }
+                                               busy.set(true);
+                                               spawn(async move {
+                                                   apply_to_selection(chosen, field, id).await;
+                                                   busy.set(false);
+                                                   bulk_field.set(None);
+                                                   selected.write().clear();
+                                               });
+                                           }
+                                       },
+                                       span { class: "flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+                                                                                   {icon_display(&category.icon.clone().unwrap_or_else(|| "Tag".to_string()))}
+                                       }
+                                       {category.name.clone()}
+                                   }
+                               }
+                           },
+                       }
+                   }
+               }
 
-            Dialog {
-                open: history_for().is_some(),
-                on_close: move |_| history_for.set(None),
-                title: "Amortizations".to_string(),
-                footer: Some(rsx! {
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        size: ButtonSize::Sm,
-                        onclick: move |_| {
-                            let Some(debt) = history_for() else { return };
-                            history_for.set(None);
- let mut record = blank_target(EditKind::Amortization); record.debt_id=Some(debt); edit_target.set(Some(record));
-                        },
-                        "Add amortization"
-                    }
-                }),
-                div { class: "space-y-2",
-                    if history_rows().is_empty() {
-                        p { class: "text-sm text-muted-foreground", "No amortizations yet." }
-                    } else {
-                        for payment in history_rows() {
-                            {
-                                let currency = DEBTS()
-                                    .debts
-                                    .iter()
-                                    .find(|debt| debt.id == payment.debt_id)
-                                    .map(|debt| debt.currency.clone())
-                                    .unwrap_or_else(|| "EUR".to_string());
-                                let payment_id = payment.id;
-                                let amount = format_currency(payment.amount, &currency);
-                                let day = format_display_date(&payment.paid_on);
-                                rsx! {
-                                    div {
-                                        key: "{payment_id}",
-                                        class: "flex items-center justify-between gap-2 rounded-lg border border-border/40 px-3 py-2",
-                                        div { class: "min-w-0",
-                                            p { class: "amount-sensitive text-sm font-semibold", {amount} }
-                                            p { class: "text-xs text-muted-foreground", {day} }
-                                        }
-                                        IconButton {
-                                            label: "Delete payment".to_string(),
-                                            variant: ButtonVariant::Ghost,
-                                            size: ButtonSize::Icon,
-                                            class: "text-red-500 hover:bg-red-500/10".to_string(),
-                                            onclick: move |_| {
-                                                let Some(debt_id) = history_for() else { return; };
-                                                spawn(async move {
-                                                    if Storage::delete_debt_payment(&debt_id, &payment_id)
-                                                        .await
-                                                        .is_ok()
-                                                        && let Ok(payments) =
-                                                            Storage::list_debt_payments(&debt_id).await
-                                                    {
-                                                        history_rows.set(payments);
-                                                    }
-                                                    reload_money().await;
-                                                });
-                                            },
-                                            Trash { size: 14 }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+               Dialog {
+                   open: history_for().is_some(),
+                   on_close: move |_| history_for.set(None),
+                   title: "Amortizations".to_string(),
+                   footer: Some(rsx! {
+                       Button {
+                           variant: ButtonVariant::Primary,
+                           size: ButtonSize::Sm,
+                           onclick: move |_| {
+                               let Some(debt) = history_for() else { return };
+                               history_for.set(None);
+    let mut record = blank_target(EditKind::Amortization); record.debt_id=Some(debt); edit_target.set(Some(record));
+                           },
+                           "Add amortization"
+                       }
+                   }),
+                   div { class: "space-y-2",
+                       if history_rows().is_empty() {
+                           p { class: "text-sm text-muted-foreground", "No amortizations yet." }
+                       } else {
+                           for payment in history_rows() {
+                               {
+                                   let currency = DEBTS()
+                                       .debts
+                                       .iter()
+                                       .find(|debt| debt.id == payment.debt_id)
+                                       .map(|debt| debt.currency.clone())
+                                       .unwrap_or_else(|| "EUR".to_string());
+                                   let payment_id = payment.id;
+                                   let amount = format_currency(payment.amount, &currency);
+                                   let day = format_display_date(&payment.paid_on);
+                                   rsx! {
+                                       div {
+                                           key: "{payment_id}",
+                                           class: "flex items-center justify-between gap-2 rounded-lg border border-border/40 px-3 py-2",
+                                           div { class: "min-w-0",
+                                               p { class: "amount-sensitive text-sm font-semibold", {amount} }
+                                               p { class: "text-xs text-muted-foreground", {day} }
+                                           }
+                                           IconButton {
+                                               label: "Delete payment".to_string(),
+                                               variant: ButtonVariant::Ghost,
+                                               size: ButtonSize::Icon,
+                                               class: "text-red-500 hover:bg-red-500/10".to_string(),
+                                               onclick: move |_| {
+                                                   let Some(debt_id) = history_for() else { return; };
+                                                   spawn(async move {
+                                                       if Storage::delete_debt_payment(&debt_id, &payment_id)
+                                                           .await
+                                                           .is_ok()
+                                                           && let Ok(payments) =
+                                                               Storage::list_debt_payments(&debt_id).await
+                                                       {
+                                                           history_rows.set(payments);
+                                                       }
+                                                       reload_money().await;
+                                                   });
+                                               },
+                                               Trash { size: 14 }
+                                           }
+                                       }
+                                   }
+                               }
+                           }
+                       }
+                   }
+               }
 
-            EntityDialog {
-                target: edit_target,
-                on_saved: move |_| {
-                    spawn(async move {
-                        reload_money().await;
-                    });
-                }
-            }
+               EntityDialog {
+                   target: edit_target,
+                   on_saved: move |_| {
+                       spawn(async move {
+                           reload_money().await;
+                       });
+                   }
+               }
 
-            ConfirmDialog {
-                open: confirm_delete(),
-                title: "Delete the selection".to_string(),
-                description: "This removes the selected items and cannot be undone.".to_string(),
-                confirm_label: "Delete".to_string(),
-                confirm_aria_label: "Delete the selection".to_string(),
-                busy: busy(),
-                on_cancel: move |_| confirm_delete.set(false),
-                on_confirm: move |_| {
-                    let chosen = chosen_items(
-                        &selected(),
-                        &visible_kinds_for(filter(), &needle_all, inactive_only()),
-                    );
-                    let single = delete_one();
-                    busy.set(true);
-                    confirm_delete.set(false);
-                    spawn(async move {
-                        delete_selection(single.map(|one| vec![one]).unwrap_or(chosen))
-                            .await;
-                        delete_one.set(None);
-                        busy.set(false);
-                        selected.write().clear();
-                    });
-                },
-            }
-        }
-    }
+               ConfirmDialog {
+                   open: confirm_delete(),
+                   title: "Delete the selection".to_string(),
+                   description: "This removes the selected items and cannot be undone.".to_string(),
+                   confirm_label: "Delete".to_string(),
+                   confirm_aria_label: "Delete the selection".to_string(),
+                   busy: busy(),
+                   on_cancel: move |_| confirm_delete.set(false),
+                   on_confirm: move |_| {
+                       let chosen = chosen_items(
+                           &selected(),
+                           &visible_kinds_for(filter(), &needle_all, inactive_only()),
+                       );
+                       let single = delete_one();
+                       busy.set(true);
+                       confirm_delete.set(false);
+                       spawn(async move {
+                           delete_selection(single.map(|one| vec![one]).unwrap_or(chosen))
+                               .await;
+                           delete_one.set(None);
+                           busy.set(false);
+                           selected.write().clear();
+                       });
+                   },
+               }
+           }
+       }
 }
 
 #[cfg(test)]

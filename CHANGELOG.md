@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Clicking outside a select closes the list and leaves the editor open, the
+  value unchanged; it works the same on every select, every account/category
+  picker and the date picker, on a phone and on a desktop. Before, the click
+  reached the field's label, which re-opened the list, and a click past the
+  editor closed the whole dialog instead of the list.
 - Calendar day rows show the grid card's type badge next to the account, with
   the frequency as text; every row edits and deletes its own record.
 - The create button's menu reads **Amortization**, Debt, One-off payment, Budget,
