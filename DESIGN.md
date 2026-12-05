@@ -899,10 +899,18 @@ new instruction here.
   month. Every category the user has appears, including those with no charges
   yet (0%), so the set is complete rather than only what happened to be used;
   items on the system category honestly show *Uncategorized*.
+- **The summary cards are Total Spending, vs Last Month, Per Day and Top
+  Category.** The old Subscriptions, One-time and Avg / Month cards went: the
+  yearly projection said nothing useful for weekly or annual plans, and an
+  average over a window of mostly empty months read as noise. The new three come
+  from data the report already carries: the month before it (with its percentage
+  change), the month's total split over its days, and the category with the
+  largest share. `utils/report_insights.rs` computes them once for the screen,
+  the PDF and the print view.
 - **The PDF is a paginated report**, not a dashboard screenshot: page one carries
-  Total Spending, the complete Category Breakdown, By Account and a nine-month
-  Spending Trends chart with the selected month centered and marked. Subscriptions
-  and One-time summary cards are intentionally omitted. By Type starts the next
+  Total Spending plus the same three insights as a row of smaller tiles, the
+  complete Category Breakdown, By Account and a nine-month Spending Trends chart
+  with the selected month centered and marked. By Type starts the next
   page; All Charges starts on its own following page and may continue there. Each
   category section stays together on a page rather than splitting its rows, with
   compact in-page spacing when needed. The on-screen chart uses the same nine

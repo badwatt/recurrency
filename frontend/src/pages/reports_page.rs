@@ -22,7 +22,7 @@ use crate::utils::pdf::build_report_pdf;
 use chrono::{Datelike, Utc};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ChevronDown, CreditCard, Download, FileSpreadsheet, FileText, Receipt, TrendingUp, Wallet,
+    Calendar, ChevronDown, Download, FileSpreadsheet, FileText, TrendingDown, TrendingUp, Wallet,
 };
 
 const MONTH_OPTIONS: &[(&str, &str)] = &[
@@ -193,6 +193,7 @@ pub fn build_export_html(
         .map(|(_, name)| *name)
         .unwrap_or("Month");
     let period = format!("{month_name} {}", report.monthly_summary.year);
+    let insights = crate::utils::report_insights::ReportInsights::new(report);
     let mut category_rows = String::new();
     for category in &report.category_breakdown {
         let color = categories
@@ -314,10 +315,12 @@ h1 {{ font-size:28px; margin:0; letter-spacing:-.04em; }}
 .sub {{ margin:5px 0 0; color:#697386; font-size:13px; }}
 .period {{ text-align:right; color:#697386; font-size:13px; }}
 .period strong {{ display:block; color:#192033; font-size:18px; margin-top:3px; }}
-.summary {{ display:grid; grid-template-columns:1fr; gap:12px; margin:24px 0; }}
+.summary {{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:24px 0; }}
 .card {{ padding:16px; border:1px solid #e8eaf2; border-radius:12px; background:#fbfcff; }}
 .card small {{ color:#697386; text-transform:uppercase; letter-spacing:.08em; font-size:10px; font-weight:700; }}
 .card strong {{ display:block; margin-top:8px; font-size:22px; letter-spacing:-.03em; }}
+.card .hint {{ display:block; margin-top:6px; color:#697386; font-size:11px; }}
+.card .name {{ font-size:16px; line-height:1.2; }}
 .card.accent {{ background:#eef0ff; border-color:#dfe3ff; }}
 h2 {{ font-size:17px; margin:28px 0 12px; letter-spacing:-.02em; }}
 .section {{ break-inside: avoid; page-break-inside: avoid; }}
@@ -341,7 +344,10 @@ footer {{ margin-top:28px; padding-top:12px; border-top:1px solid #e8eaf2; color
 <body>
 <header><div class="brand"><div class="mark">R</div><div><h1>Recurrency</h1><p class="sub">Monthly spending report</p></div></div><div class="period">Report period<strong>{period}</strong></div></header>
 <div class="summary">
-<div class="card accent"><small>Total spending</small><strong>{total}</strong></div>
+<div class="card accent"><small>Total spending</small><strong>{total}</strong><span class="hint">{period}</span></div>
+<div class="card"><small>vs last month</small><strong>{difference}</strong><span class="hint">{difference_caption}</span></div>
+<div class="card"><small>Per day</small><strong>{per_day}</strong><span class="hint">over {days} days</span></div>
+<div class="card"><small>Top category</small><strong class="name">{top_name}</strong><span class="hint">{top_caption}</span></div>
 </div>
 <section class="section">
 <h2>By category</h2>
@@ -367,6 +373,12 @@ footer {{ margin-top:28px; padding-top:12px; border-top:1px solid #e8eaf2; color
 </body></html>"#,
         period = period,
         total = format_currency(report.monthly_summary.overall_total, currency),
+        difference = insights.difference_label(currency),
+        difference_caption = insights.difference_caption(),
+        per_day = format_currency(insights.per_day, currency),
+        days = insights.days,
+        top_name = html_escape(insights.top_name()),
+        top_caption = html_escape(&insights.top_caption(currency)),
         category_rows = category_rows,
         account_rows = account_rows,
         type_rows = type_rows,
@@ -614,6 +626,15 @@ pub fn ReportsPage() -> Element {
                     }
                 }
             } else if let Some(r) = report().flatten() {
+                let insights = crate::utils::report_insights::ReportInsights::new(&r);
+                let categories = CATEGORIES().categories;
+                let (top_color, top_icon) = category_style_by_name(&categories, insights.top_name());
+                let top_name = insights.top_name().to_string();
+                let top_title = top_name.clone();
+                let top_caption = insights.top_caption(&currency);
+                let difference_label = insights.difference_label(&currency);
+                let difference_caption = insights.difference_caption();
+                let rising = insights.is_rising();
                 rsx! {
                     div {
                         class: "flex flex-col gap-6",
@@ -634,56 +655,44 @@ pub fn ReportsPage() -> Element {
                                     " {r.monthly_summary.year}"
                                 }
                             }
-                            // Subscriptions
+                            // How this month compares with the one before it.
                             Card { radius: CardRadius::Lg, class: "p-6",
                                 div { class: "flex items-center justify-between pb-2",
-                                    span { class: "text-sm font-medium text-muted-foreground", "Subscriptions" }
-                                    span { class: "text-muted-foreground", CreditCard { size: 16 } }
-                                }
-                                p { class: "amount-sensitive text-2xl font-bold",
-                                    {format_currency(r.monthly_summary.subscriptions_total, &currency)}
-                                }
-                                p { class: "text-xs text-muted-foreground",
-                                    "{r.monthly_summary.subscriptions_count} active · "
-                                    span { class: "amount-sensitive", {format_currency(r.monthly_summary.subscriptions_total * rust_decimal::Decimal::from(12), &currency)} }
-                                    " / year"
-                                }
-                            }
-                            // One-time
-                            Card { radius: CardRadius::Lg, class: "p-6",
-                                div { class: "flex items-center justify-between pb-2",
-                                    span { class: "text-sm font-medium text-muted-foreground", "One-time" }
-                                    span { class: "text-muted-foreground", Receipt { size: 16 } }
-                                }
-                                p { class: "amount-sensitive text-2xl font-bold",
-                                    {format_currency(r.monthly_summary.transactions_total, &currency)}
-                                }
-                                p { class: "text-xs text-muted-foreground",
-                                    {crate::utils::format::count_label(r.monthly_summary.transactions_count, "one-off payment")}
-                                }
-                            }
-                            // Avg per month (derived from trends)
-                            {
-                                let avg: rust_decimal::Decimal = if r.recent_trends.is_empty() {
-                                    r.monthly_summary.overall_total
-                                } else {
-                                    let sum: rust_decimal::Decimal = r.recent_trends.iter().map(|t| t.total).sum();
-                                    sum / rust_decimal::Decimal::from(r.recent_trends.len() as i64)
-                                };
-                                rsx! {
-                                    Card { radius: CardRadius::Lg, class: "p-6",
-                                        div { class: "flex items-center justify-between pb-2",
-                                            span { class: "text-sm font-medium text-muted-foreground", "Avg / Month" }
-                                            span { class: "text-muted-foreground", TrendingUp { size: 16 } }
-                                        }
-                                        p { class: "amount-sensitive text-2xl font-bold",
-                                            {format_currency(avg, &currency)}
-                                        }
-                                        p { class: "text-xs text-muted-foreground",
-                                            "over {r.recent_trends.len()} months"
+                                    span { class: "text-sm font-medium text-muted-foreground", "vs Last Month" }
+                                    span { class: "text-muted-foreground",
+                                        if rising {
+                                            TrendingUp { size: 16 }
+                                        } else {
+                                            TrendingDown { size: 16 }
                                         }
                                     }
                                 }
+                                p { class: "amount-sensitive text-2xl font-bold", {difference_label} }
+                                p { class: "text-xs text-muted-foreground", {difference_caption} }
+                            }
+                            // What one day of the month costs on average.
+                            Card { radius: CardRadius::Lg, class: "p-6",
+                                div { class: "flex items-center justify-between pb-2",
+                                    span { class: "text-sm font-medium text-muted-foreground", "Per Day" }
+                                    span { class: "text-muted-foreground", Calendar { size: 16 } }
+                                }
+                                p { class: "amount-sensitive text-2xl font-bold",
+                                    {format_currency(insights.per_day, &currency)}
+                                }
+                                p { class: "text-xs text-muted-foreground", "over {insights.days} days" }
+                            }
+                            // Where most of the month went.
+                            Card { radius: CardRadius::Lg, class: "p-6",
+                                div { class: "flex items-center justify-between pb-2",
+                                    span { class: "text-sm font-medium text-muted-foreground", "Top Category" }
+                                    span { class: "text-muted-foreground",
+                                        span { class: "flex h-4 w-4 items-center justify-center", style: "color: {top_color}",
+                                            {icon_display(top_icon)}
+                                        }
+                                    }
+                                }
+                                p { class: "truncate text-xl font-bold", title: "{top_title}", {top_name} }
+                                p { class: "text-xs text-muted-foreground", {top_caption} }
                             }
                         }
 
@@ -1704,14 +1713,14 @@ mod tests {
     }
 
     #[test]
-    fn credit_card_icon_renders() {
-        let el: Element = rsx! { CreditCard { size: 16 } };
+    fn calendar_icon_renders() {
+        let el: Element = rsx! { Calendar { size: 16 } };
         assert!(el.is_ok());
     }
 
     #[test]
-    fn receipt_icon_renders() {
-        let el: Element = rsx! { Receipt { size: 16 } };
+    fn trending_down_icon_renders() {
+        let el: Element = rsx! { TrendingDown { size: 16 } };
         assert!(el.is_ok());
     }
 
@@ -1780,6 +1789,13 @@ mod export_tests {
             assert!(html.contains(section), "missing {section}");
         }
         assert!(html.contains("Monthly spending report"));
+        for card in ["vs last month", "Per day", "Top category"] {
+            assert!(html.contains(card), "missing {card}");
+        }
+        assert!(
+            html.contains("vs October 2026") || html.contains("No report for the month before"),
+            "the comparison names the month before"
+        );
         assert!(html.contains("Streaming"));
         assert!(html.contains("Recurrency"));
         assert!(html.contains("25.00"));

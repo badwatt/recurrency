@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Reports trades Subscriptions, One-time and Avg / Month for **vs Last Month**,
+  **Per Day** and **Top Category**: the change against the previous month with
+  its percentage, the month's total split over its days, and the category with
+  the largest share. The PDF and the print view carry the same three under Total
+  Spending, and Total Spending is still the number they lead with.
+- The Dashboard's hero says **Total spending**, not *To transfer*, and reads
+  "What this month costs, and what is still left to pay."
 - Dialog actions stack the primary button above Cancel on a phone: the shared
   `Dialog` footer owns the layout, and every caller drops its own row.
 - Editing a money item can change its kind. A subscription becomes a budget in

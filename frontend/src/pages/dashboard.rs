@@ -1021,7 +1021,7 @@ pub fn Dashboard() -> Element {
     rsx! {
         PageLayout {
             title: month_label.clone(),
-            subtitle: "What to transfer into each account, and what is still left to pay.".to_string(),
+            subtitle: "What this month costs, and what is still left to pay.".to_string(),
             actions: rsx! {
                 div { class: "relative hidden min-[900px]:block",
                     AddPaymentButton { open: add_open }
@@ -1090,13 +1090,13 @@ pub fn Dashboard() -> Element {
                 div { class: "grid lg:grid-cols-[1.15fr_0.85fr]",
                     div { class: "p-6 md:p-8",
                         p { class: "text-xs text-muted-foreground uppercase tracking-[0.18em] font-semibold",
-                            "To transfer"
+                            "Total spending"
                         }
                         div { class: "amount-sensitive amount-sensitive-xl text-4xl md:text-6xl font-bold text-foreground tracking-tight font-mono tabular-nums mt-1",
                             "{format_currency(budget_total, &currency)}"
                         }
                         p { class: "text-xs text-muted-foreground mt-2",
-                            "Actual charges this month + manual payments."
+                            "Recurring charges, one-off payments and manual instalments this month."
                         }
                         div { class: "flex flex-wrap items-center gap-x-5 gap-y-2 mt-6 text-xs text-muted-foreground",
                             span { class: "inline-flex items-center gap-1.5",

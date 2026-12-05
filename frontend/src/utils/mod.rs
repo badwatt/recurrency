@@ -9,6 +9,7 @@ pub mod local_speech;
 pub mod pdf;
 pub mod qr;
 pub mod recurrence;
+pub mod report_insights;
 pub mod scroll;
 pub mod speech;
 pub mod timezones;

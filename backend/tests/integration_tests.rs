@@ -758,13 +758,12 @@ async fn backup_export_and_import_keep_kind_and_debt_plan(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(restored, "budget");
-    let restored_payment: (Decimal, Option<Uuid>) = sqlx::query_as(
-        "SELECT amount, one_off_payment_id FROM debt_payments WHERE debt_id = $1",
-    )
-    .bind(debt.id)
-    .fetch_one(&pool)
-    .await
-    .expect("the payment survives the round trip");
+    let restored_payment: (Decimal, Option<Uuid>) =
+        sqlx::query_as("SELECT amount, one_off_payment_id FROM debt_payments WHERE debt_id = $1")
+            .bind(debt.id)
+            .fetch_one(&pool)
+            .await
+            .expect("the payment survives the round trip");
     assert_eq!(restored_payment.0, Decimal::from(10));
 
     let restored_debt = DebtService::get_by_id(&pool, user_id, debt.id)
