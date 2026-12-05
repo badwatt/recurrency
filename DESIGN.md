@@ -682,6 +682,15 @@ new instruction here.
   schedule has a numbered next charge. The unified card previously omitted it.
   The shared editor opens with the saved billing interval and dates (e.g.
   `20 May · 20 November` under the yearly schedule), not the new-item monthly preset.
+- **Annual dates**: the shared schedule editor again offers **Day**, **Month**
+  and **Amount (optional)**, with 8 px gaps. Below 640 px, Day and Month share
+  a row and Amount spans both columns; at 640 px and above all three share a
+  row. The amount uses the item’s currency; **Same amount** means use the base
+  amount. A date chip shows its override as `20 November · 12.50`. Selecting
+  the chip fills the fields; **Update annual date** applies the edit to that
+  date, or clears its override when Amount is empty. Changes to the chips
+  appear immediately; no new animation. The unified editor previously showed
+  only Day and Month.
 - **The card's colour comes from its logo only** — a wash at 0.72 opacity over a
   0.55 veil — and the account colour is a 3 px strip along the top edge. There
   is no stand-in tint when there is no logo and no gradient border; a card

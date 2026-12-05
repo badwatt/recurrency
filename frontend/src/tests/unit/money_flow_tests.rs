@@ -174,6 +174,84 @@ fn editing_an_annual_subscription_shows_both_saved_dates() {
 }
 
 #[test]
+fn saves_an_optional_amount_for_a_new_annual_date() {
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        annual_subscription(&[5, 11]).await;
+        settle(&mut dom).await;
+        click(&mut dom, "Open").await;
+        type_into(&mut dom, "Same amount", "12,50").await;
+        click(&mut dom, "Add annual date").await;
+        click(&mut dom, "Save item").await;
+
+        let saved = Storage::list_subscriptions()
+            .await
+            .expect("list saved subscriptions");
+        let amounts: Vec<_> = saved[0]
+            .recurrence
+            .dates
+            .iter()
+            .map(|date| (date.month, date.day, date.amount))
+            .collect();
+        assert_eq!(
+            amounts,
+            vec![
+                (5, 20, None),
+                (11, 20, None),
+                (1, 1, Some(rust_decimal::Decimal::new(1250, 2)))
+            ]
+        );
+    });
+}
+
+#[test]
+fn clearing_an_existing_annual_amount_restores_the_base_amount() {
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        let subscription = annual_subscription(&[5, 11]).await;
+        let mut recurrence = subscription.recurrence;
+        recurrence.dates[1].amount = Some(rust_decimal::Decimal::new(1250, 2));
+        Storage::update_subscription(
+            &subscription.id,
+            &crate::models::subscription::UpdateSubscriptionRequest {
+                recurrence: Some(recurrence),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("store the amount override");
+        settle(&mut dom).await;
+        click(&mut dom, "Open").await;
+        click(&mut dom, "Edit 20 November · 12.50").await;
+        type_into(&mut dom, "Same amount", "").await;
+        click(&mut dom, "Update annual date").await;
+        click(&mut dom, "Save item").await;
+
+        let saved = Storage::list_subscriptions()
+            .await
+            .expect("list saved subscriptions");
+        assert_eq!(saved[0].recurrence.dates[1].amount, None);
+    });
+}
+
+#[test]
+fn rejects_an_invalid_annual_amount_instead_of_using_the_base_amount() {
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        annual_subscription(&[5, 11]).await;
+        settle(&mut dom).await;
+        click(&mut dom, "Open").await;
+        type_into(&mut dom, "Same amount", "-12").await;
+        click(&mut dom, "Add annual date").await;
+
+        assert!(html(&dom).contains("Enter a non-negative amount or leave it empty."));
+    });
+}
+
+#[test]
 fn money_shows_the_next_annual_payment_number_in_grid_and_list() {
     let fixture = Fixture::new();
     let (runtime, mut dom) = fixture.page();

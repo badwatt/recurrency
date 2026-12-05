@@ -1,6 +1,7 @@
 use chrono::{Datelike, Local, NaiveDate};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{CalendarDays, Clock, Info, X};
+use rust_decimal::Decimal;
 
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::field::Field;
@@ -47,6 +48,12 @@ fn unit_caption(unit: &str, interval: u16) -> String {
     }
 }
 
+fn annual_date_label(date: &AnnualDate) -> String {
+    let month = month_label(2000, u32::from(date.month));
+    let month = month.split_whitespace().next().unwrap_or("");
+    format!("{} {month}", date.day)
+}
+
 fn schedule_value(recurrence: &Recurrence) -> String {
     match recurrence.unit.as_str() {
         "day" => format!(
@@ -79,16 +86,7 @@ fn schedule_value(recurrence: &Recurrence) -> String {
             let labels = recurrence
                 .dates
                 .iter()
-                .map(|date| {
-                    format!(
-                        "{} {}",
-                        date.day,
-                        month_label(2000, u32::from(date.month))
-                            .split_whitespace()
-                            .next()
-                            .unwrap_or("")
-                    )
-                })
+                .map(annual_date_label)
                 .collect::<Vec<_>>();
             if labels.is_empty() {
                 "Once a year".to_string()
@@ -133,6 +131,8 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<Str
     let interval = value.interval.max(1);
     let mut annual_day = use_signal(|| "1".to_string());
     let mut annual_month = use_signal(|| "1".to_string());
+    let mut annual_amount = use_signal(String::new);
+    let mut annual_amount_error = use_signal(String::new);
 
     use_effect(move || {
         let mut current = recurrence();
@@ -191,22 +191,35 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<Str
         current.days.clear();
         recurrence.set(current);
     };
-    let add_date = move |_| {
-        let day: u8 = annual_day().parse().unwrap_or(1);
-        let month: u8 = annual_month().parse().unwrap_or(1);
-        let mut current = recurrence();
-        if !current
-            .dates
-            .iter()
-            .any(|date| date.day == day && date.month == month)
+    let day = annual_day().parse::<u8>().unwrap_or(1);
+    let month = annual_month().parse::<u8>().unwrap_or(1);
+    let matches_date = move |date: &AnnualDate| date.day == day && date.month == month;
+    let date_action = if value.dates.iter().any(matches_date) {
+        "Update annual date"
+    } else {
+        "Add annual date"
+    };
+    let save_date = move |_| {
+        let input = annual_amount();
+        let input = input.trim();
+        let amount = if input.is_empty() {
+            None
+        } else if let Ok(amount) = input.replace(',', ".").parse::<Decimal>()
+            && amount >= Decimal::ZERO
         {
-            current.dates.push(AnnualDate {
-                month,
-                day,
-                amount: None,
-            });
-            recurrence.set(current);
+            Some(amount)
+        } else {
+            annual_amount_error.set("Enter a non-negative amount or leave it empty.".to_string());
+            return;
+        };
+        let mut current = recurrence();
+        if let Some(date) = current.dates.iter_mut().find(|date| matches_date(date)) {
+            date.amount = amount;
+        } else {
+            current.dates.push(AnnualDate { month, day, amount });
         }
+        recurrence.set(current);
+        annual_amount_error.set(String::new());
     };
 
     rsx! {
@@ -360,27 +373,49 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<Str
                     p { class: "text-xs text-muted-foreground", "Each date creates one charge every year." }
                     div { class: "flex flex-wrap gap-1",
                         for date in recurrence().dates {
-                            span {
-                                key: "{date.month}-{date.day}",
-                                class: "inline-flex items-center gap-1 rounded-md bg-muted/40 px-2 py-1 text-xs",
-                                {format!("{} {}", date.day, month_label(2000, u32::from(date.month)).split_whitespace().next().unwrap_or(""))}
-                                button {
-                                    r#type: "button",
-                                    aria_label: "Remove date".to_string(),
-                                    class: "text-muted-foreground hover:text-foreground",
-                                    onclick: move |_| {
-                                        let mut current = recurrence();
-                                        current.dates.retain(|entry| {
-                                            !(entry.day == date.day && entry.month == date.month)
-                                        });
-                                        recurrence.set(current);
-                                    },
-                                    X { size: 12 }
+                            {
+                                let label = annual_date_label(&date);
+                                let chip_label = if let Some(amount) = date.amount {
+                                    format!("{label} · {amount}")
+                                } else {
+                                    label
+                                };
+                                let edit_label = format!("Edit {chip_label}");
+                                rsx! {
+                                    span {
+                                        key: "{date.month}-{date.day}",
+                                        class: "inline-flex items-center gap-1 rounded-md bg-muted/40 px-2 py-1 text-xs",
+                                        button {
+                                            r#type: "button",
+                                            aria_label: edit_label,
+                                            class: "hover:text-primary",
+                                            onclick: move |_| {
+                                                annual_day.set(date.day.to_string());
+                                                annual_month.set(date.month.to_string());
+                                                annual_amount.set(date.amount.map(|amount| amount.to_string()).unwrap_or_default());
+                                                annual_amount_error.set(String::new());
+                                            },
+                                            {chip_label}
+                                        }
+                                        button {
+                                            r#type: "button",
+                                            aria_label: "Remove date".to_string(),
+                                            class: "text-muted-foreground hover:text-foreground",
+                                            onclick: move |_| {
+                                                let mut current = recurrence();
+                                                current.dates.retain(|entry| {
+                                                    !(entry.day == date.day && entry.month == date.month)
+                                                });
+                                                recurrence.set(current);
+                                            },
+                                            X { size: 12 }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    div { class: "flex items-end gap-2",
+                    div { class: "grid grid-cols-2 gap-2 sm:grid-cols-3",
                         Field { label: "Day",
                             Input {
                                 value: annual_day(),
@@ -397,12 +432,29 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<Str
                                 on_input: move |value: String| annual_month.set(value),
                             }
                         }
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Sm,
-                            onclick: add_date,
-                            "Add annual date"
+                        Field {
+                            class: "col-span-2 sm:col-span-1",
+                            label: "Amount (optional)",
+                            hint: "Uses the base amount when empty.",
+                            error: annual_amount_error(),
+                            Input {
+                                value: annual_amount(),
+                                r#type: "text",
+                                inputmode: "decimal",
+                                placeholder: "Same amount",
+                                on_input: move |value: String| {
+                                    annual_amount.set(value);
+                                    annual_amount_error.set(String::new());
+                                },
+                            }
                         }
+                    }
+                    Button {
+                        variant: ButtonVariant::Outline,
+                        size: ButtonSize::Sm,
+                        aria_label: Some(date_action.to_string()),
+                        onclick: save_date,
+                        {date_action}
                     }
                 }
             }
