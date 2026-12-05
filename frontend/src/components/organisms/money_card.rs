@@ -209,7 +209,12 @@ pub fn MoneyCard(
                         class: "money-card__actions flex min-w-0 items-center gap-0.5",
                         onclick: move |e| e.stop_propagation(),
                         if payment_count > 0 {
-                            span { class: "mr-1 inline-flex items-center gap-0.5 text-[11px] text-muted-foreground",
+                            button {
+                                r#type: "button",
+                                class: "inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-lg text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground",
+                                aria_label: format!("{} debt payments ({payment_count})", if expanded { "Hide" } else { "Show" }),
+                                aria_expanded: expanded,
+                                onclick: move |_| on_expand.call(()),
                                 ChevronDown { size: 13, class: if expanded { "rotate-180 transition-transform" } else { "transition-transform" } }
                                 {payment_count.to_string()}
                             }

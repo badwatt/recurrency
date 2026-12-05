@@ -58,6 +58,9 @@ impl LabelTarget {
 pub fn LabelDialog(
     target: Signal<Option<LabelTarget>>,
     on_saved: EventHandler<Option<Uuid>>,
+    /// Whether an outside click closes this card instead of passing through.
+    #[props(default)]
+    dismiss_on_outside: bool,
 ) -> Element {
     let mut name = use_signal(String::new);
     let mut color = use_signal(String::new);
@@ -167,9 +170,19 @@ pub fn LabelDialog(
     };
 
     rsx! {
-        // A small card above the form that opened it: it has no backdrop, so
-        // closing it never closes the editor behind it.
-        div { class: "pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4",
+        // Inline creation keeps its existing pass-through behavior. Dashboard
+        // edits intercept the outside click without dimming the page.
+        div {
+            class: if dismiss_on_outside {
+                "fixed inset-0 z-[60] flex items-center justify-center p-4"
+            } else {
+                "pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4"
+            },
+            onclick: move |_| {
+                if dismiss_on_outside {
+                    target.set(None);
+                }
+            },
             div {
                 class: "pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card shadow-2xl",
                 onclick: move |e| e.stop_propagation(),

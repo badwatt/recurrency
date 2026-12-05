@@ -342,7 +342,7 @@ fn money_filter_all_shows_the_total_without_a_separator() {
 }
 
 #[test]
-fn debt_and_payment_filters_leave_every_money_filter_available() {
+fn money_reveals_payments_only_for_debts_without_hiding_main_filters() {
     let fixture = Fixture::new();
     fixture.seed();
     let (runtime, mut dom) = fixture.page();
@@ -360,12 +360,20 @@ fn debt_and_payment_filters_leave_every_money_filter_available() {
             "Budgets 0",
             "One-off payments 0",
             "Debts 1",
-            "Payments 0",
         ];
-        assert!([all, debts, payments].iter().all(|view| {
+        click(&mut dom, "Subscriptions 1").await;
+        let subscriptions = html(&dom);
+        let states = [
+            (all, false),
+            (debts, true),
+            (payments, true),
+            (subscriptions, false),
+        ];
+        assert!(states.iter().all(|(view, shows_payments)| {
             labels
                 .iter()
                 .all(|label| view.contains(&format!("aria-label=\"{label}\"")))
+                && view.contains("aria-label=\"Payments 0\"") == *shows_payments
         }));
     });
 }
@@ -461,6 +469,25 @@ fn a_debt_payment_is_recorded_and_listed_in_its_history() {
         click(&mut dom, "Payment history").await;
         assert!(html(&dom).contains("25"));
         assert!(!html(&dom).contains("No payments yet"));
+    });
+}
+
+#[test]
+fn the_debt_payment_count_toggles_the_payment_deck() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        click(&mut dom, "Pay").await;
+        type_into(&mut dom, "0.00", "25").await;
+        click(&mut dom, "Confirm payment").await;
+
+        click(&mut dom, "Show debt payments (1)").await;
+        let expanded = html(&dom);
+        click(&mut dom, "Hide debt payments (1)").await;
+        let collapsed = html(&dom);
+        assert!(expanded.contains("€25.00") && !collapsed.contains("€25.00"));
     });
 }
 

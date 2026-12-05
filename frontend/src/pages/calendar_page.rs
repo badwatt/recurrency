@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{Pencil, Receipt, Trash};
+use dioxus_icons::lucide::{Pencil, Plus, Receipt, Trash};
 use uuid::Uuid;
 
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant};
@@ -337,8 +337,27 @@ pub fn CalendarPage() -> Element {
     let mut open_new = move |day: NaiveDate| {
         let mut target = blank_target(EditKind::Subscription);
         target.date = day;
+        target.has_date = true;
+        target.recurrence.days = vec![day.day() as u8];
         edit_target.set(Some(target));
     };
+    let day_action = selected_day()
+        .and_then(|(year, month, day)| NaiveDate::from_ymd_opt(year, month, day))
+        .map(|day| {
+            rsx! {
+                Button {
+                    variant: ButtonVariant::Primary,
+                    size: ButtonSize::Sm,
+                    aria_label: Some("Add payment on this day".to_string()),
+                    onclick: move |_| {
+                        selected_day.set(None);
+                        open_new(day);
+                    },
+                    Plus { size: 14 }
+                    "Add payment"
+                }
+            }
+        });
 
     // Handler: open delete confirmation
     let mut handle_delete_request = move |sub_id: Uuid| {
@@ -612,6 +631,7 @@ pub fn CalendarPage() -> Element {
                 open: selected_day().is_some(),
                 on_close: move |_| selected_day.set(None),
                 title: selected_day_label,
+                header_action: day_action,
                 {rsx! {
                     if selected_day_items.is_empty() {
                         p { class: "text-muted-foreground text-center py-4", "No payments scheduled" }

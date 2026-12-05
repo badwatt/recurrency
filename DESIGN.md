@@ -744,7 +744,11 @@ new instruction here.
 - **One editor**: Calendar opens the same `EntityDialog` as Money, including the
   shared billing schedule, and refreshes its month after save. Account and
   Category in that editor are the searchable comboboxes with icon, colour dot and
-  inline create; they replace the plain `SelectMenu`.
+  inline create; they replace the plain `SelectMenu`. In the Calendar day dialog,
+  a 32 px **Add payment** button with a 14 px plus sits immediately before Close.
+  It replaces the day dialog with the shared editor, prefilled with that date
+  and its day of the month for the default subscription. The empty calendar day
+  and its per-cell plus use the same preset. No extra overlay or animation.
 - **No transitions on the first paint**: `lib.rs` adds `recurrency-settled` to
   `<html>` one frame after reveal. Without it, every card's 1 px border animated
   from preflight's `currentColor` (near-white) to the theme border on reload.
@@ -754,7 +758,10 @@ new instruction here.
   searchable grid of 900+ real icons (name filter, 8 columns, 32 px). Saving selects the new record in the form
   that opened it. The card cannot close the editor behind it; the form fields
   are also filled only when the editor's target changes, so refreshing the
-  account list cannot undo that selection.
+  account list cannot undo that selection. The Dashboard's account/category
+  edit cards also keep their existing undimmed background, but a transparent
+  full-screen click target now dismisses them without also activating the page
+  underneath. Clicks within the card stay inside. Inline creation is unchanged.
 - **The date picker's month heading is a button**: clicking `June 2026` swaps the
   day grid for a year arrow pair and the twelve months, exactly like the month
   control on Calendar and Reports.
@@ -769,17 +776,19 @@ new instruction here.
   either removes the other), and that row shows the *Debt payment* badge and
   opens the debt's history. These rows are their own **Debt payments** type: they
   never appear among the one-off cards, have no history button, and are only
-  Active in their own month. All six filters are always visible: they wrap at
+  Active in their own month. The five primary filters are always visible; they wrap at
   8 px gaps instead of scrolling or hiding. Below 900 px the labels use 12 px
   type and 12 px horizontal padding; the status, selection and sort controls
-  get their own right-aligned line. **Debts** and **Payments** are an
+  get their own right-aligned line. **Payments** is hidden until **Debts** is
+  selected and stays visible while **Payments** is selected. Then they form an
   inseparable 36 px-high pair on one rounded track: the active segment has a
   full pill outline on top of the track, like the Spotify reference, and the
   track uses the existing primary tint when selected. The old strip hid other
   filters and clipped the overlap; there is no slide animation now, only a
-  150 ms color transition. The debt card counts its payments next to its
-  action icons (no extra height, the whole card is a pointer) and unfolds them
-  as a deck beneath itself. Selecting any filter other than All shows a leading
+  150 ms color transition. The debt card counts its payments in a 32 px-high
+  disclosure button next to its action icons. Both the button and the card
+  toggle the deck beneath it; the button exposes its expanded state and uses
+  the existing chevron rotation. Previously only the card toggled it. Selecting any filter other than All shows a leading
   X that returns to All. The pay dialog asks for the amount and the date,
   today by default, so an earlier payment can be recorded where it belongs; the
   history's own **Add payment** button reopens it for that debt. An automatic debt also shows two amounts:

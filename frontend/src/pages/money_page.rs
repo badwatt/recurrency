@@ -948,8 +948,8 @@ pub fn MoneyPage() -> Element {
                             }
                         }
                         for (option, count) in MoneyKind::ALL.into_iter().zip(counts) {
-                            if option == MoneyKind::Debt {
-                                div { key: "{option:?}", class: "money-debt-filters", "data-active": debt_view.to_string(),
+                            if option == MoneyKind::Debt && debt_view {
+                                div { key: "{option:?}", class: "money-debt-filters",
                                     MoneyFilter { option, count, filter }
                                     MoneyFilter { option: MoneyKind::DebtPayment, count: debt_payment_count, filter }
                                 }

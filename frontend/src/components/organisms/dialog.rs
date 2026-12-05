@@ -21,6 +21,9 @@ pub fn Dialog(
     /// A title that is more than words: a picker, for instance.
     #[props(default)]
     title_element: Option<Element>,
+    /// An action for the object named in the header, next to Close.
+    #[props(default)]
+    header_action: Option<Element>,
     /// Anchor to the bottom of a phone instead of filling it: for a choice.
     #[props(default)]
     sheet: bool,
@@ -118,6 +121,9 @@ pub fn Dialog(
                         if !subtitle.is_empty() {
                             p { class: "mt-0.5 text-xs text-muted-foreground", {subtitle} }
                         }
+                    }
+                    if let Some(action) = header_action {
+                        div { class: "ml-auto shrink-0", {action} }
                     }
                     IconButton {
                         label: "Close dialog".to_string(),

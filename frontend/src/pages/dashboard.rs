@@ -1050,6 +1050,7 @@ pub fn Dashboard() -> Element {
             },
             LabelDialog {
                 target: label_target,
+                dismiss_on_outside: true,
                 on_saved: move |_| {
                     spawn(async move {
                         if let Ok(data) = Storage::list_accounts().await {
