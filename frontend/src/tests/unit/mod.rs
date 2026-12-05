@@ -16,6 +16,7 @@ pub mod layout_redesign_tests;
 pub mod money_flow_tests;
 pub mod page_render_tests;
 pub mod privacy_tests;
+pub mod reports_period_tests;
 pub mod shared_page_render_tests;
 pub mod shared_ui_tests;
 #[cfg(test)]

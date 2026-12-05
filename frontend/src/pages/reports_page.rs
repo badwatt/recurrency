@@ -399,8 +399,6 @@ pub fn ReportsPage() -> Element {
     let now = Utc::now();
     let mut selected_year = use_signal(|| now.year().to_string());
     let mut selected_month = use_signal(|| now.month().to_string());
-    let mut report = use_signal(|| None::<ReportResponse>);
-    let mut is_loading = use_signal(|| true);
     let mut hovered_category = use_signal(|| None::<usize>);
     let mut export_open = use_signal(|| false);
 
@@ -430,23 +428,26 @@ pub fn ReportsPage() -> Element {
         }
     });
 
-    // Load report
-    let year_val = selected_year();
-    let month_val = selected_month();
-    use_future(move || {
-        let y = year_val.clone();
-        let m = month_val.clone();
+    // Reload when either part of the period changes, cancelling the previous load.
+    let report = use_resource(move || {
+        let year = selected_year().parse().unwrap_or(now.year());
+        let month = selected_month().parse().unwrap_or(now.month());
         async move {
-            is_loading.set(true);
-            let y: i32 = y.parse().unwrap_or(now.year());
-            let m: u32 = m.parse().unwrap_or(now.month());
-            match Storage::get_report_summary(y, m).await {
-                Ok(data) => report.set(Some(data)),
-                Err(e) => log::error!("Failed to fetch report: {}", e),
+            match Storage::get_report_summary(year, month).await {
+                Ok(data) => Some(data),
+                Err(error) => {
+                    log::error!("Failed to fetch report: {error}");
+                    None
+                }
             }
-            is_loading.set(false);
         }
     });
+    let selected_report = move || {
+        report().flatten().filter(|data| {
+            data.monthly_summary.year.to_string() == selected_year()
+                && data.monthly_summary.month.to_string() == selected_month()
+        })
+    };
 
     let currency = AUTH().currency().to_string();
     let cats = CATEGORIES();
@@ -455,7 +456,7 @@ pub fn ReportsPage() -> Element {
     let csv_currency = currency.clone();
     let export_csv = move |_| {
         export_open.set(false);
-        let Some(report) = report() else {
+        let Some(report) = selected_report() else {
             TOAST.write().error("The report is still loading");
             return;
         };
@@ -492,7 +493,7 @@ pub fn ReportsPage() -> Element {
     let pdf_currency = currency.clone();
     let export_pdf = move |_| {
         export_open.set(false);
-        let Some(report) = report() else {
+        let Some(report) = selected_report() else {
             TOAST.write().error("The report is still loading");
             return;
         };
@@ -596,7 +597,7 @@ pub fn ReportsPage() -> Element {
                     }
                 }
             },
-            {if is_loading() {
+            {if matches!(report.state()(), UseResourceState::Pending) {
                 rsx! {
                     div { class: "flex flex-col gap-6",
                         // Summary cards — same grid
@@ -612,7 +613,7 @@ pub fn ReportsPage() -> Element {
                         }
                     }
                 }
-            } else if let Some(r) = report() {
+            } else if let Some(r) = selected_report() {
                 rsx! {
                     div { class: "flex flex-col gap-6",
                         // ── Summary Cards ─────────────────────────────
