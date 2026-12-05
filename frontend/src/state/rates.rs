@@ -36,13 +36,6 @@ impl RatesState {
         (converted, Some(original))
     }
 
-    pub fn display_amount(&self, amount: Decimal, currency: &str) -> String {
-        match self.display_amount_parts(amount, currency) {
-            (main, Some(original)) => format!("{main} ({original})"),
-            (main, None) => main,
-        }
-    }
-
     pub fn convert(&self, amount: Decimal, from: &str) -> Decimal {
         if self.base.is_empty() || from.eq_ignore_ascii_case(&self.base) {
             return amount;

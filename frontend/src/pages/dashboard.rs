@@ -979,6 +979,23 @@ pub fn Dashboard() -> Element {
     let mut hovered_account = use_signal(|| None::<Uuid>);
     let mut hovered_category = use_signal(|| None::<Uuid>);
     let mut ledger_view = use_signal(|| LedgerView::Accounts);
+    // One lookup for the upcoming rows instead of a full state clone per row.
+    let account_style: std::collections::HashMap<Uuid, (String, String)> = accounts_state
+        .accounts
+        .iter()
+        .map(|account| {
+            (
+                account.id,
+                (
+                    account.name.clone(),
+                    account
+                        .color
+                        .clone()
+                        .unwrap_or_else(|| "#6b7280".to_string()),
+                ),
+            )
+        })
+        .collect();
     let category_plan = category_ledger(
         &categories_state.categories,
         &sub_state.subscriptions,
@@ -1189,13 +1206,10 @@ pub fn Dashboard() -> Element {
                                     {
                                         let account_id = payment.account_id;
                                         let category_id = payment.category_id;
-                                        let account_name = ACCOUNTS().name_for(&account_id);
-                                        let account_color = ACCOUNTS()
-                                            .accounts
-                                            .iter()
-                                            .find(|account| account.id == account_id)
-                                            .and_then(|account| account.color.clone())
-                                            .unwrap_or_else(|| "#6b7280".to_string());
+                                        let (account_name, account_color) = account_style
+                                            .get(&account_id)
+                                            .cloned()
+                                            .unwrap_or_else(|| ("No account".to_string(), "#6b7280".to_string()));
                                         let date_str = format_date_short_fn(payment.date);
                                         let days_label = if is_paid(&payment, today) {
                                             Some("Paid".to_string())
@@ -1293,7 +1307,7 @@ pub fn Dashboard() -> Element {
                     div { class: "p-5 md:p-6 pb-3 flex flex-col gap-2.5",
                         SegmentedControl {
                             value: (if ledger_view() == LedgerView::Accounts { "accounts" } else { "categories" }).to_string(),
-                            aria_label: "Transfer ledger view".to_string(),
+                            aria_label: "Spending ledger view".to_string(),
                             class: "w-full".to_string(),
                             options: vec![
                                 SegmentOption::new("accounts", "Accounts"),

@@ -15,7 +15,6 @@ use dioxus::prelude::*;
 mod api;
 mod auth;
 mod components;
-mod hooks;
 mod layout;
 mod models;
 mod pages;

@@ -1,7 +1,5 @@
 use super::*;
 
-use crate::components::entry_form::{EntityType, EntryForm as EditForm};
-
 use chrono::NaiveDate;
 use rust_decimal_macros::dec;
 
@@ -1063,19 +1061,6 @@ fn handle_edit_submit_has_create_branch() {
     assert!(calendar.contains("EntityDialog"));
     assert!(shared.contains("Storage::create_subscription"));
     assert!(shared.contains("Storage::update_subscription"));
-}
-
-#[test]
-fn edit_form_init_for_create_sets_defaults() {
-    let form = EditForm::init_for_create("2024-06-15", "EUR", "cat-123", EntityType::Subscription);
-    assert!(form.name.is_empty());
-    assert!(form.amount.is_empty());
-    assert_eq!(form.currency, "EUR");
-    assert_eq!(form.frequency, "monthly");
-    assert_eq!(form.payment_anchor, "2024-06-15");
-    assert_eq!(form.category_id, "cat-123");
-    assert!(form.notes.is_empty());
-    assert!(form.logo_url.is_empty());
 }
 
 #[test]

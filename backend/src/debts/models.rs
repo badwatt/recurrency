@@ -8,8 +8,6 @@ use uuid::Uuid;
 
 pub const DEBT_TYPE_MANUAL: &str = "manual";
 pub const DEBT_TYPE_AUTOMATIC: &str = "automatic";
-pub const LAST_PAYMENT_DAY: u8 = 0;
-
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Debt {
     pub id: Uuid,

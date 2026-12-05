@@ -223,31 +223,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn dialog_footer_buttons_stack_on_mobile() {
-        // Modal footer buttons must stack vertically on mobile, horizontally on desktop.
-        // Bug: buttons side-by-side on mobile makes them too narrow.
-        // Fix: use flex-col sm:flex-row on footer container.
-        // This test checks pages that render modal footer buttons.
-        // Dialog component itself doesn't render buttons, so we check
-        // subscription/transaction dialog code.
-        let sub_src = include_str!("../../pages/subscriptions_page/dialog.rs");
-        let tx_src = include_str!("../../pages/transactions_page/dialog.rs");
-        // Both render_dialog functions must use flex-col sm:flex-row for footer
-        let sub_footer = sub_src.contains("flex-col sm:flex-row")
-            || sub_src.contains("flex-col-reverse sm:flex-row");
-        let tx_footer = tx_src.contains("flex-col sm:flex-row")
-            || tx_src.contains("flex-col-reverse sm:flex-row");
-        assert!(
-            sub_footer,
-            "subscriptions dialog footer must use flex-col sm:flex-row for stacking on mobile"
-        );
-        assert!(
-            tx_footer,
-            "one-off payments dialog footer must use flex-col sm:flex-row for stacking on mobile"
-        );
-    }
-
     // ── Dialog component signature ──
     #[test]
     fn dialog_props_open() {
@@ -373,32 +348,6 @@ mod tests {
         assert!(
             prod.contains("shrink-0") && prod.contains("border-t"),
             "Footer must have shrink-0 and border-t so it stays fixed and separated from scrollable content"
-        );
-    }
-
-    #[test]
-    fn subscription_edit_dialog_uses_dialog_component() {
-        let src = include_str!("../../pages/subscriptions_page/dialog.rs");
-        assert!(
-            src.contains("Dialog {"),
-            "subscription edit dialog must use Dialog component"
-        );
-        assert!(
-            src.contains("footer:"),
-            "subscription edit dialog must use footer prop"
-        );
-    }
-
-    #[test]
-    fn transaction_edit_dialog_uses_dialog_component() {
-        let src = include_str!("../../pages/transactions_page/dialog.rs");
-        assert!(
-            src.contains("Dialog {"),
-            "one-off payment edit dialog must use Dialog component"
-        );
-        assert!(
-            src.contains("footer:"),
-            "one-off payment edit dialog must use footer prop"
         );
     }
 }

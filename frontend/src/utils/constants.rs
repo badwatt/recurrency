@@ -207,14 +207,6 @@ pub const FREQUENCIES: &[(&str, &str)] = &[
     ("yearly", "Yearly"),
 ];
 
-/// Recurrence units for filters and summaries.
-pub const RECURRENCE_UNITS: &[(&str, &str)] = &[
-    ("day", "Days"),
-    ("week", "Weeks"),
-    ("month", "Months"),
-    ("year", "Years"),
-];
-
 /// Debt types stored by the backend.
 pub const DEBT_TYPE_MANUAL: &str = "manual";
 pub const DEBT_TYPE_AUTOMATIC: &str = "automatic";

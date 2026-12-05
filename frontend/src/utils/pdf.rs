@@ -941,24 +941,6 @@ impl Pdf {
     }
 }
 
-/// The trend point for the report's own month, or the middle where the period
-/// text does not match.
-pub fn selected_trend_index(
-    trends: &[&crate::models::report::SpendingTrend],
-    year: i32,
-    month: u32,
-) -> usize {
-    trends
-        .iter()
-        .position(|trend| {
-            let period = trend.period.replace('-', "/");
-            period.starts_with(&format!("{month}/"))
-                && (period.ends_with(&year.to_string())
-                    || period.ends_with(&format!("{}", year % 100)))
-        })
-        .unwrap_or(trends.len() / 2)
-}
-
 /// Nine months around the report's own month: four before, the month itself,
 /// four after. Missing months are zero rather than shifting the selected month
 /// away from the centre.

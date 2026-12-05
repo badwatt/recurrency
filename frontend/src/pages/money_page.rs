@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::components::ScrollFade;
 use crate::components::button::{Button, ButtonRadius, ButtonSize, ButtonVariant, IconButton};
+use crate::components::confirm_dialog::ConfirmDialog;
 use crate::components::date_picker::DatePicker;
 use crate::components::dialog::Dialog;
 use crate::components::empty_state::EmptyState;
@@ -69,6 +70,16 @@ impl MoneyKind {
             other => other == kind,
         }
     }
+}
+
+/// One payment in the deck that opens under a debt card.
+#[derive(Clone)]
+struct DeckPayment {
+    id: Uuid,
+    date: NaiveDate,
+    name: String,
+    amount: Decimal,
+    currency: String,
 }
 
 /// One row of the money list, whatever it came from.
@@ -850,8 +861,10 @@ pub fn MoneyPage() -> Element {
         .filter(|item| item.active != inactive_only())
         .filter(|item| item.kind == MoneyKind::DebtPayment)
         .count();
-    // The payments of each debt, newest last, for the deck under its card.
-    let mut payments_by_debt: std::collections::HashMap<Uuid, Vec<MoneyItem>> =
+    // The payments of each debt, newest last, for the deck under its card. The
+    // deck only draws these five fields, so a card never clones a whole item.
+    let needle_lower = needle.to_lowercase();
+    let mut payments_by_debt: std::collections::HashMap<Uuid, Vec<DeckPayment>> =
         std::collections::HashMap::new();
     for item in all
         .iter()
@@ -860,7 +873,13 @@ pub fn MoneyPage() -> Element {
         payments_by_debt
             .entry(item.debt_id.unwrap_or_default())
             .or_default()
-            .push(item.clone());
+            .push(DeckPayment {
+                id: item.id,
+                date: item.date,
+                name: item.name.clone(),
+                amount: item.amount,
+                currency: item.currency.clone(),
+            });
     }
     for rows in payments_by_debt.values_mut() {
         rows.sort_by_key(|row| row.date);
@@ -870,7 +889,7 @@ pub fn MoneyPage() -> Element {
         .into_iter()
         .filter(|item| kind.matches(item.kind))
         .filter(|item| !needle.is_empty() || item.active != inactive_only())
-        .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle))
+        .filter(|item| needle.is_empty() || item.name.to_lowercase().contains(&needle_lower))
         .collect();
     let descending = sort_descending();
     let upcoming_from = (!inactive_only() && !descending).then_some(today);
@@ -1232,10 +1251,13 @@ pub fn MoneyPage() -> Element {
                             let kind = item.kind;
                             let name = item.name.clone();
                             let toggle_active = item.enabled;
-                            let deck: Vec<MoneyItem> = if kind == MoneyKind::Debt {
-                                payments_by_debt.get(&id).cloned().unwrap_or_default()
+                            let deck: &[DeckPayment] = if kind == MoneyKind::Debt {
+                                payments_by_debt
+                                    .get(&id)
+                                    .map(Vec::as_slice)
+                                    .unwrap_or_default()
                             } else {
-                                Vec::new()
+                                &[]
                             };
                             let open = expanded_debts().contains(&id);
                             let deck_count = deck.len();
@@ -1342,7 +1364,7 @@ pub fn MoneyPage() -> Element {
                                 if kind == MoneyKind::Debt && open && !deck.is_empty() {
                                     div { class: "rounded-xl border border-border/40 bg-muted/20 p-2",
                                         div { class: "flex flex-col gap-1",
-                                            for payment in deck.iter() {
+                                            for payment in deck {
                                                 div {
                                                     key: "{payment.id}",
                                                     class: "flex items-center justify-between gap-2 rounded-lg bg-card/60 px-2.5 py-1.5",
@@ -1350,7 +1372,7 @@ pub fn MoneyPage() -> Element {
                                                         span { class: "shrink-0 text-[11px] text-muted-foreground",
                                                             {format_display_date(&payment.date)}
                                                         }
-                                                        span { class: "truncate text-xs", {payment.name.clone()} }
+                                                        span { class: "truncate text-xs", {payment.name.as_str()} }
                                                     }
                                                     span { class: "amount-sensitive shrink-0 text-xs font-semibold tabular-nums",
                                                         {format_currency(payment.amount, &payment.currency)}
@@ -1608,44 +1630,30 @@ pub fn MoneyPage() -> Element {
                 }
             }
 
-            Dialog {
+            ConfirmDialog {
                 open: confirm_delete(),
-                on_close: move |_| confirm_delete.set(false),
-                title: "Delete the selection",
-                footer: Some(rsx! {
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Sm,
-                            onclick: move |_| confirm_delete.set(false),
-                            "Cancel"
-                        }
-                        Button {
-                            variant: ButtonVariant::Destructive,
-                            size: ButtonSize::Sm,
-                            disabled: busy(),
-                            aria_label: Some("Delete the selection".to_string()),
-                            onclick: move |_| {
-                                let chosen = chosen_items(
-                                    &selected(),
-                                    &visible_kinds_for(filter(), &needle_all, inactive_only()),
-                                );
-                                let single = delete_one();
-                                busy.set(true);
-                                confirm_delete.set(false);
-                                spawn(async move {
-                                    delete_selection(single.map(|one| vec![one]).unwrap_or(chosen))
-                                        .await;
-                                    delete_one.set(None);
-                                    busy.set(false);
-                                    selected.write().clear();
-                                });
-                            },
-                            Trash { size: 15 }
-                        }
-                }),
-                p { class: "text-sm text-muted-foreground",
-                    "This removes the selected items and cannot be undone."
-                }
+                title: "Delete the selection".to_string(),
+                description: "This removes the selected items and cannot be undone.".to_string(),
+                confirm_label: "Delete".to_string(),
+                confirm_aria_label: "Delete the selection".to_string(),
+                busy: busy(),
+                on_cancel: move |_| confirm_delete.set(false),
+                on_confirm: move |_| {
+                    let chosen = chosen_items(
+                        &selected(),
+                        &visible_kinds_for(filter(), &needle_all, inactive_only()),
+                    );
+                    let single = delete_one();
+                    busy.set(true);
+                    confirm_delete.set(false);
+                    spawn(async move {
+                        delete_selection(single.map(|one| vec![one]).unwrap_or(chosen))
+                            .await;
+                        delete_one.set(None);
+                        busy.set(false);
+                        selected.write().clear();
+                    });
+                },
             }
         }
     }

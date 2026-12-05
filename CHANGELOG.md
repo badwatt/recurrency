@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Remove the pages the router redirects away from: the old Subscriptions,
+  Transactions and Debts screens and their cards, forms, dialogs, skeletons and
+  tests (about 11 700 lines), plus the notification list state and API, the
+  account/category form helpers, a bar chart and a handful of helpers nothing
+  referenced. Routes keep redirecting to Money, so nothing a reader can reach
+  changes.
+- One `ConfirmDialog` answers every confirmation (Calendar delete, the bulk
+  delete on Money and the admin user delete, which now puts its buttons in the
+  footer), and one `StatCard` renders the four report tiles.
+- Less work per render: the Money page builds its debt deck from five fields
+  instead of cloning whole rows twice, lowers the needle once per filter pass,
+  and the Dashboard resolves each upcoming row's account from one lookup instead
+  of cloning the account list per row.
 - Reports trades Subscriptions, One-time and Avg / Month for **vs Last Month**,
   **Per Day** and **Top Category**: the change against the previous month with
   its percentage, the month's total split over its days, and the category with

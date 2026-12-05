@@ -1,6 +1,7 @@
 pub mod ai_chat;
 pub mod backup_restore_card;
 pub mod chart;
+pub mod confirm_dialog;
 pub mod dialog;
 pub mod entity_dialog;
 pub mod label_dialog;

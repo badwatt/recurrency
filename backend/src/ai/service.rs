@@ -758,12 +758,6 @@ fn parse_model_output(content: &str) -> AiModelOutput {
     })
 }
 
-/// Test-only helper used by the integration suite without calling a provider.
-#[cfg(test)]
-pub fn parse_model_output_for_test(content: &str) -> AiModelOutput {
-    parse_model_output(content)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -4,6 +4,7 @@ use crate::utils::constants::CURRENCIES;
 const SETTINGS_SOURCES: &str = concat!(
     include_str!("../settings_page.rs"),
     include_str!("../admin_page.rs"),
+    include_str!("../categories_page.rs"),
     include_str!("../settings_page/ai_card.rs"),
     include_str!("../settings_page/ai_page.rs"),
     include_str!("../settings_page/voice_card.rs"),
@@ -16,7 +17,6 @@ const SETTINGS_SOURCES: &str = concat!(
     include_str!("../settings_page/summary_card.rs"),
     include_str!("../../layout/settings_layout.rs"),
     include_str!("../../components/organisms/server_url.rs"),
-    include_str!("../subscriptions_page/cards.rs"),
 );
 
 #[test]
@@ -149,7 +149,7 @@ fn web_never_exposes_server_url_editor() {
 #[test]
 fn category_badge_is_shown_but_not_for_system_category() {
     assert!(SETTINGS_SOURCES.contains("Category") || SETTINGS_SOURCES.contains("category"));
-    assert!(SETTINGS_SOURCES.contains("!c.is_system"));
+    assert!(SETTINGS_SOURCES.contains("if !is_system"));
     assert!(SETTINGS_SOURCES.contains("cat.name"));
 }
 

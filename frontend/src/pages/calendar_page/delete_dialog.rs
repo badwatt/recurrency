@@ -1,5 +1,4 @@
-use crate::components::button::{Button, ButtonSize, ButtonVariant};
-use crate::components::dialog::Dialog;
+use crate::components::confirm_dialog::ConfirmDialog;
 use crate::models::subscription::CalendarItem;
 use crate::state::subscriptions::SUBSCRIPTIONS;
 use crate::storage::Storage;
@@ -16,7 +15,7 @@ pub fn DeleteSubscriptionDialog(
     current_month: Signal<u32>,
 ) -> Element {
     let mut deleting = use_signal(|| false);
-    let handle_delete_confirm = move |_| {
+    let confirm = move |_| {
         if deleting() {
             return;
         }
@@ -42,35 +41,18 @@ pub fn DeleteSubscriptionDialog(
     };
 
     rsx! {
-        Dialog {
+        ConfirmDialog {
             open: true,
-            on_close: move |_| {
+            title: "Delete subscription?".to_string(),
+            description: "This action cannot be undone.".to_string(),
+            confirm_label: "Delete".to_string(),
+            busy: deleting(),
+            on_confirm: confirm,
+            on_cancel: move |_| {
                 if !deleting() {
                     confirm_id.set(None);
                 }
             },
-            title: "Delete subscription?".to_string(),
-            footer: Some(rsx! {
-                Button {
-                    variant: ButtonVariant::Outline,
-                    size: ButtonSize::Sm,
-                    disabled: deleting(),
-                    onclick: move |_| {
-                        if !deleting() {
-                            confirm_id.set(None);
-                        }
-                    },
-                    "Cancel"
-                }
-                Button {
-                    variant: ButtonVariant::Destructive,
-                    size: ButtonSize::Sm,
-                    disabled: deleting(),
-                    onclick: handle_delete_confirm,
-                    if deleting() { "Deleting..." } else { "Delete" }
-                }
-            }),
-            p { class: "text-sm text-muted-foreground", "This action cannot be undone." }
         }
     }
 }

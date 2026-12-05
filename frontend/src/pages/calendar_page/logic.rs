@@ -169,57 +169,6 @@ pub fn day_cell_info(
     }
 }
 
-/// Helper: find category name for a CalendarItem by looking up the subscription in SUBSCRIPTIONS.
-pub fn category_name_for_item(item: &CalendarItem) -> String {
-    let subs = SUBSCRIPTIONS();
-    if let Some(sub) = subs
-        .subscriptions
-        .iter()
-        .find(|s| s.id == item.subscription_id)
-    {
-        let accounts = ACCOUNTS();
-        if let Some(account) = accounts.get_by_id(&sub.account_id) {
-            return account.name.clone();
-        }
-    }
-    "No account".to_string()
-}
-
-/// Helper: find category color for a CalendarItem.
-pub fn category_color_for_item(item: &CalendarItem) -> String {
-    let subs = SUBSCRIPTIONS();
-    if let Some(sub) = subs
-        .subscriptions
-        .iter()
-        .find(|s| s.id == item.subscription_id)
-    {
-        let accounts = ACCOUNTS();
-        if let Some(account) = accounts.get_by_id(&sub.account_id) {
-            return account
-                .color
-                .clone()
-                .unwrap_or_else(|| "#6b7280".to_string());
-        }
-    }
-    "#6b7280".to_string()
-}
-
-/// Helper: find category icon for a CalendarItem.
-pub fn category_icon_for_item(item: &CalendarItem) -> String {
-    let subs = SUBSCRIPTIONS();
-    if let Some(sub) = subs
-        .subscriptions
-        .iter()
-        .find(|s| s.id == item.subscription_id)
-    {
-        let accounts = ACCOUNTS();
-        if let Some(account) = accounts.get_by_id(&sub.account_id) {
-            return account.icon.clone().unwrap_or_else(|| "Tag".to_string());
-        }
-    }
-    "Tag".to_string()
-}
-
 /// Helper: format frequency display.
 pub fn format_frequency(freq: &str) -> &str {
     match freq {

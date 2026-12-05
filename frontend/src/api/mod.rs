@@ -1,7 +1,6 @@
 pub mod accounts;
 pub mod admin;
 pub mod ai;
-pub mod app;
 pub mod auth;
 pub mod backup;
 pub mod categories;
@@ -11,8 +10,6 @@ pub mod debts;
 pub mod demo;
 pub mod logos;
 pub mod notification_channels;
-pub mod notification_preferences;
-pub mod notifications;
 pub mod preferences;
 pub mod reports;
 pub mod server;

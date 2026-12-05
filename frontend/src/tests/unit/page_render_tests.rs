@@ -3,12 +3,11 @@
 use dioxus::prelude::*;
 
 use crate::components::ai_chat::AiChat;
-use crate::pages::subscriptions_page::SubscriptionsPage;
 use crate::pages::{
-    AccountsPage, AdminPage, CalendarPage, CategoriesPage, Dashboard, DebtsPage, ReportsPage,
+    AccountsPage, AdminPage, CalendarPage, CategoriesPage, Dashboard, ReportsPage,
     SettingsAboutPage, SettingsAdminPage, SettingsAiPage, SettingsAppearancePage, SettingsDataPage,
     SettingsMoneyPage, SettingsNotificationsPage, SettingsPreferencesPage, SettingsProfilePage,
-    SettingsServerPage, TransactionsPage,
+    SettingsServerPage,
 };
 
 fn render(component: fn() -> Element) {
@@ -33,18 +32,9 @@ fn dashboard_renders() {
 }
 
 #[test]
-fn subscriptions_page_renders() {
-    render(|| rsx! { SubscriptionsPage {} });
-}
-
-#[test]
-fn transactions_page_renders() {
-    render(|| rsx! { TransactionsPage {} });
-}
-
-#[test]
-fn debts_page_renders() {
-    render(|| rsx! { DebtsPage {} });
+fn accounts_and_categories_render() {
+    render(|| rsx! { AccountsPage {} });
+    render(|| rsx! { CategoriesPage {} });
 }
 
 #[test]
@@ -55,12 +45,6 @@ fn calendar_page_renders() {
 #[test]
 fn reports_page_renders() {
     render(|| rsx! { ReportsPage {} });
-}
-
-#[test]
-fn accounts_and_categories_render() {
-    render(|| rsx! { AccountsPage {} });
-    render(|| rsx! { CategoriesPage {} });
 }
 
 #[test]

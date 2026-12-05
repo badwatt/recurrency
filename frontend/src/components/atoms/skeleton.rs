@@ -55,50 +55,6 @@ pub fn SubscriptionListSkeleton() -> Element {
     }
 }
 
-/// Transaction group row skeleton — matches transaction list item.
-#[component]
-pub fn TransactionRowSkeleton() -> Element {
-    rsx! {
-        div { class: "rounded-lg border border-border bg-card p-3 sm:p-4",
-            div { class: "flex items-center gap-2 sm:gap-4",
-                Skeleton { class: "h-10 w-10 rounded-full shrink-0" }
-                div { class: "flex-1 space-y-1.5",
-                    Skeleton { class: "h-4 w-28" }
-                    Skeleton { class: "h-3 w-20" }
-                }
-                Skeleton { class: "h-5 w-16 rounded-full" }
-                Skeleton { class: "h-4 w-20" }
-                div { class: "flex gap-1",
-                    Skeleton { class: "h-8 w-8 rounded-md" }
-                    Skeleton { class: "h-8 w-8 rounded-md" }
-                }
-            }
-        }
-    }
-}
-
-/// Debt card skeleton — matches the debt grid card layout.
-#[component]
-pub fn DebtCardSkeleton() -> Element {
-    rsx! {
-        div { class: "rounded-xl border border-border/50 bg-card p-4 flex flex-col gap-3",
-            div { class: "flex items-start gap-3",
-                Skeleton { class: "h-11 w-11 rounded-xl shrink-0" }
-                div { class: "flex-1 space-y-1.5",
-                    Skeleton { class: "h-4 w-32" }
-                    Skeleton { class: "h-3 w-16" }
-                }
-                Skeleton { class: "h-6 w-24" }
-            }
-            Skeleton { class: "h-2 w-full rounded-full" }
-            div { class: "flex items-center justify-between",
-                Skeleton { class: "h-3 w-20" }
-                Skeleton { class: "h-3 w-24" }
-            }
-        }
-    }
-}
-
 /// Category card skeleton — matches category card layout.
 #[component]
 pub fn CategoryCardSkeleton() -> Element {
@@ -228,18 +184,8 @@ mod tests {
     }
 
     #[test]
-    fn transaction_row_skeleton_builds() {
-        let _el: Element = rsx! { TransactionRowSkeleton {} };
-    }
-
-    #[test]
     fn category_card_skeleton_builds() {
         let _el: Element = rsx! { CategoryCardSkeleton {} };
-    }
-
-    #[test]
-    fn debt_card_skeleton_builds() {
-        let _el: Element = rsx! { DebtCardSkeleton {} };
     }
 
     #[test]

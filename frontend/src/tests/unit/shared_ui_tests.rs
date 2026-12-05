@@ -8,7 +8,6 @@ use crate::components::checkbox::Checkbox;
 use crate::components::empty_state::EmptyState;
 use crate::components::field::Field;
 use crate::components::input::{Input, InputSize};
-use crate::components::molecules::list_toolbar::ListToolbar;
 use crate::components::page_header::PageHeader;
 use crate::components::popover::Popover;
 use crate::components::search_input::SearchInput;
@@ -215,22 +214,6 @@ fn navigation_and_feedback_primitives_render() {
                 class: "extra".to_string(),
             }
             SearchInput { value: String::new(), on_input: move |_| {} }
-            ListToolbar {
-                value: "query".to_string(),
-                oninput: move |_| {},
-                view: "grid".to_string(),
-                onview: move |_| {},
-                show_view: true,
-                actions: rsx! { span { "actions" } },
-            }
-            ListToolbar {
-                value: String::new(),
-                oninput: move |_| {},
-                view: "list".to_string(),
-                onview: move |_| {},
-                show_view: false,
-                actions: rsx! { span { "actions" } },
-            }
             SegmentedControl {
                 value: "a".to_string(),
                 options: vec![SegmentOption::new("a", "A"), SegmentOption::new("b", "B")],

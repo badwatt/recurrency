@@ -365,15 +365,6 @@ mod desktop {
         .await
         .map_err(|error| error.to_string())?
     }
-
-    pub fn installed_path(model: &LocalModel) -> Option<PathBuf> {
-        let dir = model_dir(model)?;
-        if model.files.iter().all(|file| dir.join(file.name).is_file()) {
-            Some(dir)
-        } else {
-            None
-        }
-    }
 }
 
 #[cfg(not(all(

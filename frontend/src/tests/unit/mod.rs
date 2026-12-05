@@ -5,7 +5,6 @@ pub mod android_icon_tests;
 pub mod android_persistence_tests;
 pub mod android_theme_tests;
 pub mod dashboard_redesign_tests;
-pub mod debt_form_tests;
 pub mod design_system_tests;
 pub mod empty_states_tests;
 pub mod entity_dialog_render_tests;

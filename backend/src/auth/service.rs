@@ -46,16 +46,6 @@ fn resolve_jwt_secret(value: Option<String>) -> Result<Vec<u8>, String> {
     }
 }
 
-/// Initialize the JWT secret from the environment. Call once at startup so a
-/// missing secret fails fast with a clear message instead of panicking on the
-/// first login request.
-pub fn init_jwt_secret() -> Result<(), String> {
-    let secret = resolve_jwt_secret(std::env::var("JWT_SECRET").ok())?;
-    // Ignore if already set (e.g. by a test).
-    let _ = JWT_SECRET.set(secret);
-    Ok(())
-}
-
 /// Initialize the JWT secret for a server process.
 ///
 /// `JWT_SECRET` remains the explicit override. When it is absent, the secret

@@ -78,43 +78,6 @@ impl Recurrence {
             },
         }
     }
-
-    pub fn legacy_frequency(&self) -> String {
-        match self.unit.as_str() {
-            "day" => "daily".into(),
-            "week" => "weekly".into(),
-            "year" => "yearly".into(),
-            _ if self.interval == 3 => "quarterly".into(),
-            _ => "monthly".into(),
-        }
-    }
-
-    pub fn legacy_day(&self) -> Option<i16> {
-        match self.unit.as_str() {
-            "week" => self.weekdays.first().map(|day| i16::from(*day)),
-            "year" => self
-                .dates
-                .iter()
-                .min_by_key(|date| (date.month, date.day))
-                .map(|date| i16::from(date.day)),
-            "month" => self
-                .days
-                .first()
-                .map(|day| if *day == 0 { 31 } else { i16::from(*day) }),
-            _ => None,
-        }
-    }
-
-    pub fn legacy_month(&self) -> Option<i16> {
-        if self.unit == "year" {
-            self.dates
-                .iter()
-                .min_by_key(|date| (date.month, date.day))
-                .map(|date| i16::from(date.month))
-        } else {
-            None
-        }
-    }
 }
 
 impl Default for Recurrence {

@@ -1,6 +1,7 @@
 use crate::components::button::{Button, ButtonAlign, ButtonSize, ButtonVariant};
 use crate::components::card::{Card, CardRadius};
 use crate::components::chart::{DonutChart, DonutData, LineChart, LineData};
+use crate::components::molecules::stat_card::StatCard;
 use crate::components::month_picker::MonthPicker;
 use crate::components::page_layout::PageLayout;
 use crate::components::popover::{Popover, PopoverAlign};
@@ -641,58 +642,46 @@ pub fn ReportsPage() -> Element {
                         aria_busy: matches!(report.state()(), UseResourceState::Pending),
                         // ── Summary Cards ─────────────────────────────
                         div { class: "grid gap-4 md:grid-cols-4",
-                            // Total Spending
-                            Card { radius: CardRadius::Lg, class: "p-6",
-                                div { class: "flex items-center justify-between pb-2",
-                                    span { class: "text-sm font-medium text-muted-foreground", "Total Spending" }
-                                    span { class: "text-muted-foreground", Wallet { size: 16 } }
-                                }
-                                p { class: "amount-sensitive text-2xl font-bold",
-                                    {format_currency(r.monthly_summary.overall_total, &currency)}
-                                }
-                                p { class: "text-xs text-muted-foreground",
-                                    {crate::utils::pdf::month_name(r.monthly_summary.month)}
-                                    " {r.monthly_summary.year}"
-                                }
+                            StatCard {
+                                label: "Total Spending".to_string(),
+                                icon: rsx! { Wallet { size: 16 } },
+                                value: format_currency(r.monthly_summary.overall_total, &currency),
+                                caption: format!(
+                                    "{} {}",
+                                    crate::utils::pdf::month_name(r.monthly_summary.month),
+                                    r.monthly_summary.year
+                                ),
                             }
-                            // How this month compares with the one before it.
-                            Card { radius: CardRadius::Lg, class: "p-6",
-                                div { class: "flex items-center justify-between pb-2",
-                                    span { class: "text-sm font-medium text-muted-foreground", "vs Last Month" }
-                                    span { class: "text-muted-foreground",
-                                        if rising {
-                                            TrendingUp { size: 16 }
-                                        } else {
-                                            TrendingDown { size: 16 }
-                                        }
+                            StatCard {
+                                label: "vs Last Month".to_string(),
+                                icon: rsx! {
+                                    if rising {
+                                        TrendingUp { size: 16 }
+                                    } else {
+                                        TrendingDown { size: 16 }
                                     }
-                                }
-                                p { class: "amount-sensitive text-2xl font-bold", {difference_label} }
-                                p { class: "text-xs text-muted-foreground", {difference_caption} }
+                                },
+                                value: difference_label,
+                                caption: difference_caption,
                             }
-                            // What one day of the month costs on average.
-                            Card { radius: CardRadius::Lg, class: "p-6",
-                                div { class: "flex items-center justify-between pb-2",
-                                    span { class: "text-sm font-medium text-muted-foreground", "Per Day" }
-                                    span { class: "text-muted-foreground", Calendar { size: 16 } }
-                                }
-                                p { class: "amount-sensitive text-2xl font-bold",
-                                    {format_currency(insights.per_day, &currency)}
-                                }
-                                p { class: "text-xs text-muted-foreground", "over {insights.days} days" }
+                            StatCard {
+                                label: "Per Day".to_string(),
+                                icon: rsx! { Calendar { size: 16 } },
+                                value: format_currency(insights.per_day, &currency),
+                                caption: format!("over {} days", insights.days),
                             }
-                            // Where most of the month went.
-                            Card { radius: CardRadius::Lg, class: "p-6",
-                                div { class: "flex items-center justify-between pb-2",
-                                    span { class: "text-sm font-medium text-muted-foreground", "Top Category" }
-                                    span { class: "text-muted-foreground",
-                                        span { class: "flex h-4 w-4 items-center justify-center", style: "color: {top_color}",
-                                            {icon_display(top_icon)}
-                                        }
+                            StatCard {
+                                label: "Top Category".to_string(),
+                                icon: rsx! {
+                                    span { class: "flex h-4 w-4 items-center justify-center", style: "color: {top_color}",
+                                        {icon_display(top_icon)}
                                     }
-                                }
-                                p { class: "truncate text-xl font-bold", title: "{top_title}", {top_name} }
-                                p { class: "text-xs text-muted-foreground", {top_caption} }
+                                },
+                                value: top_name,
+                                sensitive: false,
+                                value_class: "truncate text-xl font-bold".to_string(),
+                                value_title: top_title,
+                                caption: top_caption,
                             }
                         }
 

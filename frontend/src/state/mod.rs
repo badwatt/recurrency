@@ -8,7 +8,6 @@ pub mod create_intent;
 pub mod debts;
 pub(crate) mod device_preferences;
 pub mod money_search;
-pub mod notifications;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod persistence;
 pub mod preferences;

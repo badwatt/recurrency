@@ -7,7 +7,7 @@ use crate::components::badge::{Badge, BadgeVariant};
 use crate::components::button::{Button, ButtonSize, ButtonVariant, IconButton};
 use crate::components::card::Card;
 use crate::components::checkbox::Checkbox;
-use crate::components::dialog::Dialog;
+use crate::components::confirm_dialog::ConfirmDialog;
 use crate::components::page_header::PageHeader;
 use crate::components::toast::TOAST;
 use crate::state::auth::AUTH;
@@ -306,28 +306,14 @@ pub fn AdminPage() -> Element {
             }
 
             if let Some(target) = delete_target().and_then(|id| users().into_iter().find(|user| user.id == id)) {
-                Dialog {
+                ConfirmDialog {
                     open: true,
-                    on_close: move |_| delete_target.set(None),
                     title: format!("Delete {}?", target.email),
-                    p { class: "text-sm text-muted-foreground",
-                        "This permanently deletes the user and all of their accounts, categories, subscriptions, one-off payments, debts and settings."
-                    }
-                    div { class: "mt-4 flex flex-wrap gap-2",
-                        Button {
-                            variant: ButtonVariant::Destructive,
-                            size: ButtonSize::Sm,
-                            disabled: deleting(),
-                            onclick: confirm_delete,
-                            if deleting() { "Deleting…" } else { "Delete user" }
-                        }
-                        Button {
-                            variant: ButtonVariant::Outline,
-                            size: ButtonSize::Sm,
-                            onclick: move |_| delete_target.set(None),
-                            "Cancel"
-                        }
-                    }
+                    description: "This permanently deletes the user and all of their accounts, categories, subscriptions, one-off payments, debts and settings.".to_string(),
+                    confirm_label: "Delete user".to_string(),
+                    busy: deleting(),
+                    on_cancel: move |_| delete_target.set(None),
+                    on_confirm: confirm_delete,
                 }
             }
 
