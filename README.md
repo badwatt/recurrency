@@ -1,19 +1,22 @@
 <p align="center">
-  <img src="dioxus/assets/icons/clock-1024.png" width="96" alt="Recurrency">
+  <img src="frontend/assets/icons/clock-1024.png" width="96" alt="Recurrency">
 </p>
 
 <h1 align="center">Recurrency</h1>
 
 <p align="center">
   <strong>Every expense is a subscription.</strong><br>
-  A calm, self-hosted tracker for recurring payments, one-time expenses and debts.
+  A calm, self-hosted tracker for recurring payments, one-off expenses and debts.
 </p>
 
 <p align="center">
-  <img alt="Rust" src="https://img.shields.io/badge/Rust-orange?logo=rust&logoColor=white">
-  <img alt="Dioxus" src="https://img.shields.io/badge/UI-Dioxus-6f42c1">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/Database-PostgreSQL-336791?logo=postgresql&logoColor=white">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100-orange?logo=rust&logoColor=white">
+  <img alt="Dioxus" src="https://img.shields.io/badge/UI-Dioxus%200.7-6f42c1">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/Database-PostgreSQL%2018-336791?logo=postgresql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Deploy-Docker-2496ed?logo=docker&logoColor=white">
+  <br>
+  <a href="https://github.com/badwatt/recurrency/actions/workflows/test.yml"><img alt="Test" src="https://github.com/badwatt/recurrency/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/badwatt/recurrency/actions/workflows/release.yml"><img alt="Release" src="https://github.com/badwatt/recurrency/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
 <p align="center">
@@ -36,9 +39,8 @@ It answers three questions without a spreadsheet:
 - **What is still pending from today?**
 - **Would I subscribe to this again today?**
 
-The stack is intentionally boring to run: **Rust + Axum**, **PostgreSQL** and a
-**Dioxus** web frontend, shipped as one all-in-one Docker image with an optional
-headless API mode.
+One Rust codebase — **Axum** for the API, **Dioxus** for the interface — runs as
+an all-in-one Docker image, a standalone binary and a desktop or Android app.
 
 ---
 
@@ -54,29 +56,24 @@ docker run -d \
   ghcr.io/badwatt/recurrency:latest
 ```
 
-Open **http://localhost**. The same binary serves the web UI and the API:
+Open **http://localhost**. One binary serves both the UI and the API:
 
 | Service | URL |
-|---|---|
+| --- | --- |
 | Web UI | `http://localhost` |
 | API | `http://localhost/api` |
 | API (direct) | `http://localhost:8080/api` |
 
-The image bundles **PostgreSQL 18**. Set `DATABASE_URL` to use an external
-PostgreSQL instead; the entrypoint then skips the bundled database.
-
-> [!IMPORTANT]
-> The container fails fast if migrations or the database fail. It exits instead
-> of serving an empty frontend, so Docker can restart it or show the error.
+The image bundles **PostgreSQL 18**. Set `DATABASE_URL` to point at an external
+database instead; the entrypoint then skips the bundled one.
 
 > [!TIP]
-> Pin a release instead of `latest` in production:
-> `ghcr.io/badwatt/recurrency:26.12.10`.
-
+> Pin a release in production, for example
+> `ghcr.io/badwatt/recurrency:26.12.16`.
 
 ### From source
 
-Nix is the only prerequisite.
+You need Nix, plus Docker or Podman for the development database.
 
 ```bash
 git clone https://github.com/badwatt/recurrency.git
@@ -88,118 +85,128 @@ cargo up
 `cargo up` starts PostgreSQL, the Axum backend and the Dioxus dev server.
 
 | Service | URL |
-|---|---|
+| --- | --- |
 | Web UI | `http://localhost:1420` |
 | API | `http://localhost:8080/api` |
 | PostgreSQL | `localhost:5432` |
 
-Press `Ctrl+C` to stop everything.
+Press `Ctrl+C` to stop everything, or `cargo down` from another shell.
 
 > [!NOTE]
-> Demo mode is optional. The production image ships with it disabled
-> (`ENABLE_DEMO=false`); `cargo up` enables it locally.
+> `cargo up` enables demo mode locally; the production image ships with it off.
+> Do not enable it on an instance that holds real data.
 
 ---
 
 ## Screenshots
 
-| Dashboard | Subscriptions |
-|:---:|:---:|
-| ![Dashboard](assets/dashboard.png) | ![Subscriptions](assets/subscriptions.png) |
-
-| Calendar | Reports |
-|:---:|:---:|
-| ![Calendar](assets/calendar.png) | ![Reports](assets/reports.png) |
+![Dashboard](assets/dashboard.png)
 
 The dashboard is a monthly transfer ledger: what each account needs, what is
-covered and what is still pending. Subscriptions keep the account, category,
-logo and next charge visible; the calendar puts every charge on a timeline;
-reports turn the same data into trends and category breakdowns.
+already covered and what is still pending.
+
+| Money | Calendar |
+| :---: | :---: |
+| ![Money](assets/money.png) | ![Calendar](assets/calendar.png) |
+
+![Reports](assets/reports.png)
+
+Money unifies subscriptions, budgets, one-off payments and debts behind one
+filter row and one sort. The calendar places every charge on its day. Reports
+turn the same data into a centred nine-month trend, category and account
+breakdowns, and a paginated PDF.
 
 ---
 
 ## Features
 
-- **Monthly plan** — transfer total and budget progress. Upcoming Payments and
-  the pending totals by account and category use the same charges due from
-  today through the end of the month.
-- **Recurring payments** — daily, weekly, monthly, yearly or custom intervals,
-  including “last day of the month”.
-- **One-time expenses** — payments that share the same accounts, categories and
-  reports as subscriptions. Pause or resume them from their Money card or in
-  bulk without changing the recorded date.
-- **Debts** — manual balances or automatic month-by-month payments. Set a first
-  payment and pause or reactivate debts individually or from Money’s bulk actions.
-  Automatic payments skipped while paused aren’t collected on reactivation, and
-  that card leads with the monthly instalment with the total underneath. A manual
-  payment also becomes a linked expense, so it counts in the month it was paid.
-- **Calendar** — every charge and transaction, with a day popup and filters.
-- **Reports** — spending trends, category breakdown and CSV/PDF export.
-- **Multi-currency** — all active ISO 4217 currencies with daily exchange rates.
-- **Notifications** — email, ntfy, Gotify, Telegram, Discord, Slack, webhooks
-  and more, plus a scheduled dashboard summary.
-- **AI assistant** — bring your own OpenAI-compatible key; keys stay encrypted
-  on the server.
-- **Privacy mode** — mask every amount with one click.
-- **Real devices** — responsive web UI, desktop bundles and an Android APK.
-- **Local mode** — opt-in, device-local storage without a server.
-- **Backups** — automatic PostgreSQL dumps, validated restores and JSON export.
+- **Monthly plan** — what to transfer and what is still pending, computed from
+  the charges due from today through the end of the month, per account and per
+  category.
+- **Any schedule** — daily, weekly, monthly, quarterly or yearly, several days per
+  month, or fixed annual dates. Each annual date can carry its own amount.
+- **One-off payments** — they live beside subscriptions and debts; pause one and
+  it stays in its recorded month instead of moving.
+- **Debts** — manual balances or automatic month-by-month plans. Every recorded
+  payment becomes a linked expense, and an automatic debt shows its instalment
+  with the remaining balance as *Pending*.
+- **Calendar** — charges and transactions per day, with a day detail that can add
+  a payment straight into the editor.
+- **Reports** — a nine-month trend centred on the selected month, category,
+  account and type breakdowns, every charge of the month, and PDF/CSV export. The
+  PDF starts with the total, categories, accounts and trend, then types, and
+  gives the full charge list its own pages.
+- **Multi-currency** — the active ISO 4217 currencies, converted with daily rates.
+- **Notifications** — email, ntfy, Gotify, Telegram, Discord, Slack, generic
+  webhooks, plus a scheduled summary.
+- **AI assistant** — bring your own OpenAI-compatible key; it stays encrypted on
+  the server.
+- **Privacy mode** — one click blurs every amount, in the UI and in charts.
+- **Every device** — responsive web UI, desktop bundles and an Android APK with a
+  native back button.
+- **Local mode** — opt-in device-local storage without a server.
+- **Backups** — automatic PostgreSQL dumps with validated restores, plus JSON
+  export and import.
 
 ---
 
 ## How it fits together
 
 ```text
-┌──────────────────────────────┐
-│  Browser / desktop / Android │
-│  Dioxus UI · local mode      │
-└──────────────┬───────────────┘
-               │ HTTP / JSON
-┌──────────────▼───────────────┐
-│  Axum API                    │
-│  auth · features · reports   │
-└──────────────┬───────────────┘
-               │ SQL
-┌──────────────▼───────────────┐
-│  PostgreSQL 18               │
-│  users · money · schedules   │
-└──────────────────────────────┘
+┌──────────────────────────────────┐
+│ Browser · desktop · Android      │
+│ Dioxus UI · local mode           │
+└───────────────┬──────────────────┘
+                │ HTTP / JSON
+┌───────────────▼──────────────────┐
+│ Axum API                         │
+│ auth · money · debts · reports   │
+└───────────────┬──────────────────┘
+                │ SQL
+┌───────────────▼──────────────────┐
+│ PostgreSQL 18                    │
+│ users · accounts · schedules     │
+└──────────────────────────────────┘
 ```
 
-The backend is organized by feature (`auth`, `accounts`, `subscriptions`,
-`transactions`, `debts`, `notifications`, `reports`), with shared database and
-auth helpers in `shared`.
+The backend is organised by feature, and the domain never depends on Axum or
+SQLx. The frontend talks to the same REST contract whether it runs in a browser,
+on the desktop, on Android or against its local store.
 
 ---
 
 ## Configuration
 
 The image works with no configuration: the first boot generates a JWT secret,
-creates the schema and stores the secret in the database.
+creates the schema and stores that secret in the database.
 
 | Variable | Default | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `DATABASE_URL` | bundled PostgreSQL | External PostgreSQL connection |
+| `DATABASE_MAX_CONNECTIONS` | `5` | Cap on database connections |
 | `APP_PORT` | `80` in Docker, `8080` locally | Listen port |
-| `JWT_SECRET` | generated in DB | Override the signing secret |
+| `JWT_SECRET` | generated in the database | Override the signing secret |
 | `ENABLE_DEMO` | `false` | Show the demo login |
-| `ENABLE_WEB` | `true` | Serve the embedded UI; `false` for headless |
+| `ENABLE_WEB` | `true` | Serve the embedded UI; `false` for a headless API |
+| `CORS_ALLOWED_ORIGIN` | `*` | Restrict browser origins |
+| `FIXER_API_KEY` | unset | Use Fixer for exchange rates |
+| `NOTIFICATION_ALLOW_PRIVATE_HOSTS` | `false` | Allow webhooks to private addresses |
 | `BACKUP_ENABLED` | `true` | Daily logical backups |
 | `BACKUP_DIR` | `/var/lib/recurrency/backups` | Backup directory |
-| `BACKUP_RETENTION_DAYS` | `7` | Days to keep dumps |
-| `CORS_ALLOWED_ORIGIN` | `*` | Restrict browser requests |
-| `RECURRENCY_DATA_DIR` | `recurrency-data` | Standalone binary database directory |
+| `BACKUP_RETENTION_DAYS` | `7` | Days of dumps to keep |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION`, `SMTP_FROM` | unset | Outgoing email |
+| `RECURRENCY_DATA_DIR` | `recurrency-data` | Standalone binary data directory |
 
 > [!WARNING]
-> PostgreSQL 18 uses `/var/lib/postgresql/18/main`. A volume created by the old
-> PostgreSQL 15 image needs a `pg_dump`/restore before upgrading. Keep the old
-> volume until the restored instance is verified.
+> PostgreSQL 18 stores its cluster in `/var/lib/postgresql/18/main`. A volume
+> created by the old PostgreSQL 15 image must be dumped and restored before
+> upgrading. Keep the old volume until the restored instance is verified.
 
 ---
 
 ## Standalone binary
 
-The same application can run as one native binary with the frontend embedded:
+The same application builds as one native binary with the frontend embedded:
 
 ```bash
 nix develop
@@ -208,8 +215,8 @@ cargo build-app
 ```
 
 ```bash
-# API + web UI
-DATABASE_URL="postgres://recurrency:recurrency@localhost:5432/recurrency" \
+# API and web UI
+DATABASE_URL="postgres://recurrency:password@localhost:5432/recurrency" \
   ./target/bin/recurrency serve
 
 # API only
@@ -218,9 +225,7 @@ ENABLE_WEB=false ./target/bin/recurrency serve
 
 Without `DATABASE_URL`, the binary starts a private PostgreSQL under
 `./recurrency-data` (override with `RECURRENCY_DATA_DIR`), creates the schema on
-first run and stops the database on `Ctrl+C`/`SIGTERM`.
-
-Useful commands:
+first run and stops the database on `Ctrl+C` or `SIGTERM`.
 
 ```bash
 ./target/bin/recurrency migrate --database-url "$DATABASE_URL"
@@ -230,24 +235,24 @@ Useful commands:
 ./target/bin/recurrency admin create --email admin@example.com --password "$PASSWORD" --name Admin --admin
 ```
 
-`recurrency backup` creates a validated logical dump and applies the retention
-window. The container runs it daily after `/api/ready` succeeds.
+`recurrency backup` writes a validated logical dump and applies the retention
+window; the container runs it daily once `/api/ready` succeeds.
 
 ---
 
 ## Development
 
-All commands run inside the Nix shell.
+Every command below runs inside `nix develop`.
 
 | Task | Command |
-|---|---|
+| --- | --- |
 | Start everything | `cargo up` |
 | Stop everything | `cargo down` |
 | Database only | `cargo db` |
-| Reset database | `cargo reset` |
+| Reset the database | `cargo reset` |
 | Backend only | `cargo backend` |
 | Frontend only | `cargo frontend` |
-| Tests | `cargo test-all` |
+| All unit tests | `cargo test-all` |
 | Format | `cargo fmt-all` |
 | Clippy | `cargo clippy-all` |
 | Coverage | `cargo coverage` |
@@ -255,64 +260,64 @@ All commands run inside the Nix shell.
 | Android APK | `cargo build-android` |
 | Desktop bundle | `cargo build-desktop` |
 
-Artifacts land in `target/bin/`.
+Builds and bundles land in `target/bin/`.
 
 ### Project layout
 
 ```text
 backend/src/
-├── auth/           JWT, registration, login
-├── accounts/       mandatory budgeting accounts
-├── subscriptions/  recurrence engine and CRUD
-├── transactions/   one-time expenses
-├── categories/     optional categories and icons
-├── currency/       exchange rates and conversion
-├── debts/          manual and automatic debts
-├── notifications/  delivery channels and scheduler
-├── reports/        trends, breakdowns and exports
-└── shared/         database, auth extractor, app state
-
-dioxus/src/
-├── pages/          route pages
-├── components/     reusable UI
-├── api/            HTTP client
-├── state/          signals and shared state
-├── layout/         app and settings shells
-├── storage/        local/offline storage
-└── theme/          themes and palette tokens
+├── auth/              JWT, registration, login
+├── accounts/          mandatory budgeting accounts
+├── subscriptions/     recurrence engine and CRUD
+├── one_off_payments/  one-time expenses
+├── categories/        optional categories and icons
+├── currency/          exchange rates and conversion
+├── debts/             manual and automatic debts
+├── notifications/     delivery channels and scheduler
+├── reports/           trends, breakdowns and exports
+├── backup/            dumps, restores and JSON export
+├── ai/ · admin/ · email/ · logos/ · preferences/
+└── shared/            database, auth extractor, app state
 
 frontend/src/
-├── features/       one folder per screen (dashboard, money, calendar, …)
-├── components/     atoms, molecules and organisms, shared by every screen
-├── api.rs          HTTP client, cached per resource
-├── local.rs        device-local mode
-└── theme.rs        the theme catalogue and its tokens
-```
+├── pages/             one module per screen
+├── components/        atoms, molecules and organisms
+├── api/               HTTP client, cached per resource
+├── state/             signals, sessions and device preferences
+├── storage/           server and local storage behind one interface
+├── layout/            app and settings shells
+├── models/            shared types
+├── utils/             dates, recurrence, currency, PDF
+└── theme/             the theme catalogue and its tokens
 
-`frontend/` is the single interface that ships: a Dioxus app compiled for web,
-desktop and Android.
+tools/src/             cargo up/down/build-* and the Android patcher
+vendor/                patched tao and dioxus-desktop
+```
 
 ### Tests
 
 ```bash
-# Unit tests
 cargo test-all
+```
 
-# Integration tests (disposable PostgreSQL)
+Integration tests need a disposable PostgreSQL:
+
+```bash
 docker compose -f docker/docker-compose.test.yml up -d
 cd backend
-DATABASE_URL='postgres://recurrency:recurrency_test_password@localhost:5433/recurrency_test' \
-  JWT_SECRET=test-jwt-secret-key \
+DATABASE_URL="postgres://recurrency:recurrency_test_password@localhost:5433/recurrency_test" \
+  JWT_SECRET=test-secret \
   cargo test --features integration-tests
 docker compose -f docker/docker-compose.test.yml down -v
 ```
 
-CI enforces **85% backend** and **76% frontend** line coverage.
+CI enforces **85% backend** and **76% frontend** line coverage, and runs the
+frontend lint with the nightly toolchain pinned in `frontend/rust-toolchain.toml`.
 
 ### macOS and Gatekeeper
 
-Release DMGs are ad-hoc signed, not notarized. If macOS says the app is damaged
-after installing, remove the quarantine flag:
+Release DMGs are ad-hoc signed, not notarized. If macOS reports the app as
+damaged, clear the quarantine flag:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Recurrency.app
@@ -320,16 +325,17 @@ xattr -dr com.apple.quarantine /Applications/Recurrency.app
 
 ### Releasing
 
-A release starts when `version` changes in the workspace `Cargo.toml`. The
-workflow derives the `v<version>` tag, verifies the project and publishes the
-artifacts. Re-running it is idempotent.
+A release starts when `version` changes in the workspace `Cargo.toml`: the
+workflow derives the `v<version>` tag, verifies fmt, Clippy and tests, then
+publishes the Docker image, the binary, the APK and the desktop bundles.
+Re-running it is idempotent.
 
 ---
 
 ## Security
 
-- Passwords are hashed; sessions use JWT.
-- AI and delivery secrets are encrypted at rest.
-- Demo credentials are never administrators and are excluded from backups.
-- Put Recurrency behind HTTPS when exposing it outside your network.
-- Keep database and backup volumes private; they contain financial data.
+- Passwords are hashed and sessions use JWT.
+- AI keys and delivery secrets are encrypted at rest.
+- Demo accounts are never administrators and are excluded from backups.
+- Put Recurrency behind HTTPS when exposing it outside your network, and keep the
+  database and backup volumes private: they contain financial data.
