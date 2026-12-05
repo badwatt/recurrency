@@ -599,4 +599,98 @@ html:not(.recurrency-settled) *::after {
     opacity: 0.35;
 }
 
+/* Money: the filters wrap, but Debts and Payments share one track. */
+.money-filter {
+  @apply inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/60 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground;
+}
+.money-filter[aria-pressed="true"] {
+  @apply border-primary/40 bg-primary/10 font-medium text-foreground;
+}
+.money-debt-filters {
+  @apply isolate inline-flex shrink-0 rounded-full;
+  box-shadow: inset 0 0 0 1px hsl(var(--border) / .6);
+}
+.money-debt-filters[data-active="true"] {
+  @apply bg-primary/10;
+  box-shadow: inset 0 0 0 1px hsl(var(--primary) / .4);
+}
+.money-debt-filters .money-filter[aria-pressed="false"] {
+  border-color: transparent;
+}
+.money-debt-filters .money-filter[aria-pressed="true"] {
+  z-index: 1;
+}
+@media (width < 900px) {
+  .money-filter {
+    @apply px-3 text-xs;
+  }
+}
+
+/* The size belongs to the card, not to the row or the expanded debt deck. */
+.money-card {
+  height: 18rem;
+}
+.money-card__body {
+  display: grid;
+  height: 100%;
+  grid-template-rows: 7rem 3.25rem 2rem 2rem;
+  gap: .5rem;
+  padding: 1rem;
+}
+.money-card__progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  overflow: hidden;
+}
+
+@media (min-width: 900px) {
+  .money-card--list {
+    height: 5.25rem;
+    border-width: 0;
+  }
+  .money-card--list :is(.money-card__wash, .money-card__account-edge, .money-card__metadata) {
+    display: none;
+  }
+  .money-card--list .money-card__body {
+    grid-template-columns: minmax(0, 1fr) clamp(6.5rem, 15%, 9rem) 13rem;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: .5rem 1rem;
+  }
+  .money-card--list .money-card__heading {
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .75rem;
+  }
+  .money-card--list .money-card__logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .5rem;
+  }
+  .money-card--list .money-card__identity {
+    order: 0;
+    grid-column: auto;
+  }
+  .money-card--list .money-card__price {
+    text-align: right;
+  }
+  .money-card--list .money-card__amount {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+  .money-card--list .money-card__actions {
+    justify-content: flex-end;
+  }
+  .money-card--list .money-card__progress {
+    position: static;
+    width: 7rem;
+    max-width: 100%;
+    height: .25rem;
+    margin-top: .375rem;
+    border-radius: 9999px;
+  }
+}
+
 :root { --recurrency-css-ready: 1; }

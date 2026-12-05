@@ -677,6 +677,14 @@ new instruction here.
   delete). A debt adds **Payment history** and **Pay**: in the grid they sit at
   the right end of the account/category chip row; in list they sit immediately
   before the type and status badges. Only one placement is visible per width.
+  Grid cards are 288 px tall, with 16 px gutters and a consistent footer. Long
+  names, metadata and amount notes stay on one line rather than growing a card.
+  At 900 px and wider, List rows are 84 px tall with no border, logo wash,
+  account strip or bottom-edge progress. The 36 px logo and name/date lead;
+  the amount has an aligned 104–144 px column and actions have a 208 px
+  column. Debt progress is a 4 px rounded meter below the date inside the row,
+  up to 112 px wide. The account name stays beside the date. Previously List
+  inherited the grid card's two edge strips and its content-driven height.
 - **Recurring payment position**: below the next date, both Grid and List show
   `Payment 1/3` (11 px, medium, `text-primary`, 2 px top margin) when the billing
   schedule has a numbered next charge. The unified card previously omitted it.
@@ -761,10 +769,15 @@ new instruction here.
   either removes the other), and that row shows the *Debt payment* badge and
   opens the debt's history. These rows are their own **Debt payments** type: they
   never appear among the one-off cards, have no history button, and are only
-  Active in their own month. Selecting **Debts** narrows the row to the clear X,
-  Debts and a **Payments** pill that slides out attached beneath it — Debts stays
-  a complete pill with no left border on Payments, so it overlaps it — and all
-  three fit a phone without scrolling; the debt card counts its payments next to its
+  Active in their own month. All six filters are always visible: they wrap at
+  8 px gaps instead of scrolling or hiding. Below 900 px the labels use 12 px
+  type and 12 px horizontal padding; the status, selection and sort controls
+  get their own right-aligned line. **Debts** and **Payments** are an
+  inseparable 36 px-high pair on one rounded track: the active segment has a
+  full pill outline on top of the track, like the Spotify reference, and the
+  track uses the existing primary tint when selected. The old strip hid other
+  filters and clipped the overlap; there is no slide animation now, only a
+  150 ms color transition. The debt card counts its payments next to its
   action icons (no extra height, the whole card is a pointer) and unfolds them
   as a deck beneath itself. Selecting any filter other than All shows a leading
   X that returns to All. The pay dialog asks for the amount and the date,

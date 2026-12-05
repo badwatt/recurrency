@@ -342,6 +342,35 @@ fn money_filter_all_shows_the_total_without_a_separator() {
 }
 
 #[test]
+fn debt_and_payment_filters_leave_every_money_filter_available() {
+    let fixture = Fixture::new();
+    fixture.seed();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        settle(&mut dom).await;
+        let all = html(&dom);
+        click(&mut dom, "Debts 1").await;
+        let debts = html(&dom);
+        click(&mut dom, "Payments 0").await;
+        let payments = html(&dom);
+
+        let labels = [
+            "All 2",
+            "Subscriptions 1",
+            "Budgets 0",
+            "One-off payments 0",
+            "Debts 1",
+            "Payments 0",
+        ];
+        assert!([all, debts, payments].iter().all(|view| {
+            labels
+                .iter()
+                .all(|label| view.contains(&format!("aria-label=\"{label}\"")))
+        }));
+    });
+}
+
+#[test]
 fn pausing_the_selection_changes_every_kind_and_takes_it_out_of_view() {
     let fixture = Fixture::new();
     fixture.seed();

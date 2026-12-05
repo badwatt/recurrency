@@ -91,23 +91,11 @@ pub fn MoneyCard(
     } else {
         ""
     };
-    let (layout, heading, logo, identity, badges, price, metadata) = if list_view {
-        (
-            "min-[900px]:flex-row min-[900px]:items-center min-[900px]:px-4 min-[900px]:py-3",
-            "min-[900px]:flex min-[900px]:flex-1 min-[900px]:items-center",
-            "min-[900px]:size-9 min-[900px]:rounded-lg",
-            "min-[900px]:order-none min-[900px]:flex-1",
-            "min-[900px]:order-1 min-[900px]:justify-self-auto",
-            "min-[900px]:w-24 min-[900px]:shrink-0 min-[900px]:text-right min-[900px]:text-sm",
-            "min-[900px]:hidden",
-        )
-    } else {
-        ("", "", "", "", "", "", "")
-    };
+    let layout = if list_view { "money-card--list" } else { "" };
 
     rsx! {
         div {
-            class: "group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card transition-colors duration-150 {base_opacity} {selection} {can_expand}",
+            class: "money-card {layout} group relative overflow-hidden rounded-xl border {card_border} {surface_class} hover:bg-card transition-colors duration-150 {base_opacity} {selection} {can_expand}",
             aria_label: selection_label,
             aria_pressed: selection_mode.then(|| selected.to_string()),
             onclick: move |_| {
@@ -124,40 +112,30 @@ pub fn MoneyCard(
                     src: url.to_string(),
                     alt: "",
                     aria_hidden: "true",
-                    class: "pointer-events-none absolute inset-0 h-full w-full select-none object-cover",
+                    class: "money-card__wash pointer-events-none absolute inset-0 h-full w-full select-none object-cover",
                     style: "opacity:0.28; filter:blur(52px) saturate(1.7); transform:scale(1.35);",
                 }
                 div {
-                    class: "pointer-events-none absolute inset-0",
+                    class: "money-card__wash pointer-events-none absolute inset-0",
                     style: "background-color: var(--card); opacity: 0.75;",
                 }
             }
 
             div {
-                class: "absolute top-0 left-0 right-0 h-[3px]",
+                class: "money-card__account-edge absolute top-0 left-0 right-0 h-[3px]",
                 style: "background: {account_color};",
             }
 
-            // Only a debt draws its progress on the bottom edge.
-            if let Some(percent) = progress {
-                div { class: "absolute bottom-0 left-0 right-0 h-[3px] bg-muted",
-                    div {
-                        class: "h-full bg-primary",
-                        style: "width: {percent.clamp(0, 100)}%;",
-                    }
-                }
-            }
-
-            div { class: "relative z-10 flex flex-col gap-3 p-5 pb-4 {layout}",
-                div { class: "grid min-w-0 grid-cols-[auto_1fr] items-start gap-2 {heading}",
-                    div { class: "flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl {logo}",
+            div { class: "money-card__body relative z-10",
+                div { class: "money-card__heading grid min-w-0 grid-cols-[auto_1fr] items-start gap-2",
+                    div { class: "money-card__logo flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl",
                         {logo_image_with_fallback(&format!("money-card-{id}"), logo_url.as_deref(), &name, "h-full w-full object-contain")}
                         if logo_url.is_none() {
                             span { class: "text-muted-foreground", CreditCard { size: 22 } }
                         }
                     }
-                    div { class: "order-1 col-span-2 min-w-0 {identity}",
-                        p { class: "truncate text-sm font-semibold leading-tight", {name} }
+                    div { class: "money-card__identity order-1 col-span-2 min-w-0",
+                        p { class: "truncate text-sm font-semibold leading-tight", title: "{name}", "{name}" }
                         p { class: "mt-1 truncate text-xs text-muted-foreground",
                             {next_text}
                             if list_view {
@@ -167,8 +145,17 @@ pub fn MoneyCard(
                         if let Some((current, total)) = schedule_progress {
                             p { class: "mt-0.5 text-[11px] font-medium text-primary", "Payment {current}/{total}" }
                         }
+                        if let Some(percent) = progress.map(|percent| percent.clamp(0, 100)) {
+                            div {
+                                class: "money-card__progress bg-muted",
+                                role: "progressbar",
+                                aria_label: "Debt repaid",
+                                aria_valuenow: percent,
+                                div { class: "h-full bg-primary", style: "width: {percent}%;" }
+                            }
+                        }
                     }
-                    div { class: "flex items-center gap-1 justify-self-end {badges}",
+                    div { class: "money-card__badges flex items-center gap-1 justify-self-end",
                         if list_view && !selection_mode {
                             div { class: "hidden items-center gap-0.5 min-[900px]:flex",
                                 DebtActions { can_history, can_pay, on_history, on_pay }
@@ -184,33 +171,33 @@ pub fn MoneyCard(
                     }
                 }
 
-                div { class: price,
-                    p { class: "text-2xl font-extrabold tracking-tight",
+                div { class: "money-card__price min-w-0",
+                    p { class: "money-card__amount truncate text-2xl font-extrabold tracking-tight",
                         ConvertedAmount { amount, currency: currency.clone() }
                     }
                     if let Some(note) = amount_note {
-                        p { class: "mt-0.5 text-xs text-muted-foreground", {note} }
+                        p { class: "amount-sensitive mt-0.5 truncate text-xs text-muted-foreground", "{note}" }
                     }
                 }
 
-                div { class: "flex flex-wrap items-center gap-1.5 {metadata}",
+                div { class: "money-card__metadata flex min-w-0 items-center gap-1.5",
                     span {
-                        class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+                        class: "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium [&>svg]:shrink-0",
                         style: "color: {account_color}; background-color: {account_color}15; border: 1px solid {account_color}25;",
                         {icon_display(&account_icon)}
-                        {account_name}
+                        span { class: "truncate", title: "{account_name}", "{account_name}" }
                     }
                     if let Some((color, icon, label)) = category {
                         span {
-                            class: "inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+                            class: "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium [&>svg]:shrink-0",
                             style: "color: {color}; background-color: {color}15; border: 1px solid {color}25;",
                             {icon_display(&icon)}
-                            {label}
+                            span { class: "truncate", title: "{label}", "{label}" }
                         }
                     }
                     if !selection_mode {
                         div {
-                            class: "ml-auto flex items-center gap-0.5",
+                            class: "ml-auto flex shrink-0 items-center gap-0.5",
                             onclick: move |e| e.stop_propagation(),
                             DebtActions { can_history, can_pay, on_history, on_pay }
                         }
@@ -219,7 +206,7 @@ pub fn MoneyCard(
 
                 if !selection_mode {
                     div {
-                        class: "mt-auto flex flex-wrap items-center gap-0.5 pt-1 min-[900px]:mt-0 min-[900px]:pt-0",
+                        class: "money-card__actions flex min-w-0 items-center gap-0.5",
                         onclick: move |e| e.stop_propagation(),
                         if payment_count > 0 {
                             span { class: "mr-1 inline-flex items-center gap-0.5 text-[11px] text-muted-foreground",
