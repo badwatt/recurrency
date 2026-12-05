@@ -124,6 +124,77 @@ async fn paused(name: &str) -> bool {
         .unwrap_or(false)
 }
 
+async fn annual_subscription(months: &[u8]) -> crate::models::subscription::Subscription {
+    use crate::models::subscription::{AnnualDate, CreateSubscriptionRequest, Recurrence};
+
+    Storage::create_subscription(&CreateSubscriptionRequest {
+        kind: "subscription".into(),
+        name: "Annual subscription".into(),
+        amount: rust_decimal::Decimal::ONE,
+        currency: "EUR".into(),
+        frequency: "yearly".into(),
+        schedule_day: Some(20),
+        schedule_month: months.first().copied().map(i16::from),
+        recurrence: Some(Recurrence {
+            unit: "year".into(),
+            dates: months
+                .iter()
+                .map(|&month| AnnualDate {
+                    month,
+                    day: 20,
+                    amount: None,
+                })
+                .collect(),
+            ..Default::default()
+        }),
+        is_active: Some(true),
+        payment_anchor: chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("fixed annual anchor"),
+        first_payment: None,
+        end_date: None,
+        account_id: uuid::Uuid::nil(),
+        category_id: None,
+        notes: None,
+        logo_url: None,
+    })
+    .await
+    .expect("store the annual subscription")
+}
+
+#[test]
+fn editing_an_annual_subscription_shows_both_saved_dates() {
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        annual_subscription(&[5, 11]).await;
+        settle(&mut dom).await;
+        click(&mut dom, "Open").await;
+
+        assert!(html(&dom).contains("20 May · 20 November"));
+    });
+}
+
+#[test]
+fn money_shows_the_next_annual_payment_number_in_grid_and_list() {
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        let mut subscription = annual_subscription(&[5, 8, 11]).await;
+        settle(&mut dom).await;
+        subscription.next_billing_date = chrono::NaiveDate::from_ymd_opt(2026, 5, 20);
+        dom.in_scope(dom.base_scope().id(), || {
+            crate::state::subscriptions::SUBSCRIPTIONS
+                .write()
+                .set_data(vec![subscription]);
+        });
+        settle(&mut dom).await;
+        let grid = html(&dom);
+        click(&mut dom, "List view").await;
+        let list = html(&dom);
+
+        assert!([grid, list].iter().all(|view| view.contains("Payment 1/3")));
+    });
+}
+
 #[test]
 fn one_off_card_can_pause_and_resume_a_payment() {
     let fixture = Fixture::new();

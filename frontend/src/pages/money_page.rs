@@ -84,6 +84,8 @@ struct MoneyItem {
     /// When the next charge is due, which is what the date sort uses. Nothing
     /// more to charge sorts last.
     next_date: Option<NaiveDate>,
+    /// The next recurring charge's position in its calendar year.
+    schedule_progress: Option<(usize, usize)>,
     /// When the record last changed, which is what the last-modified sort uses.
     updated: i64,
     active: bool,
@@ -197,6 +199,14 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 currency: sub.currency.clone(),
                 date: sub.next_billing_date.unwrap_or(sub.payment_anchor),
                 next_date: sub.next_billing_date,
+                schedule_progress: sub.next_billing_date.and_then(|next| {
+                    crate::utils::recurrence::payment_progress_for_year(
+                        sub.payment_anchor,
+                        &sub.recurrence,
+                        sub.end_date,
+                        next,
+                    )
+                }),
                 updated: sub.updated_at.timestamp_millis(),
                 active,
                 enabled: sub.is_active,
@@ -218,6 +228,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 currency: debt.currency.clone(),
                 date: debt.next_payment_date.unwrap_or(debt.first_payment),
                 next_date: debt.next_payment_date,
+                schedule_progress: None,
                 updated: debt.updated_at.timestamp_millis(),
                 active: debt.is_active,
                 enabled: debt.is_active,
@@ -247,6 +258,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 currency: txn.currency.clone(),
                 date: txn.date,
                 next_date: Some(txn.date),
+                schedule_progress: None,
                 updated: txn.updated_at.timestamp_millis(),
                 active: this_month && !txn.is_paused,
                 enabled: !txn.is_paused,
@@ -405,7 +417,7 @@ pub(crate) fn edit_target_for(kind: MoneyKind, id: Uuid) -> Option<EditTarget> {
                 .find(|sub| sub.id == id)?;
             Some(EditTarget {
                 has_date: true,
-                recurrence: crate::models::subscription::Recurrence::default(),
+                recurrence: sub.recurrence.clone(),
                 kind: if kind == MoneyKind::Budget {
                     EditKind::Budget
                 } else {
@@ -1246,6 +1258,7 @@ pub fn MoneyPage() -> Element {
                                     is_active: item.active,
                                     finalized: item.finished,
                                     next_text: item.payment_detail(),
+                                    schedule_progress: item.schedule_progress,
                                     amount: item.primary_amount(),
                                     amount_note: item.amount_note(),
                                     currency: item.currency.clone(),
@@ -1666,6 +1679,7 @@ mod tests {
             currency: "EUR".to_string(),
             date,
             next_date: Some(date),
+            schedule_progress: None,
             updated: 0,
             active: true,
             enabled: true,

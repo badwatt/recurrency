@@ -34,6 +34,8 @@ pub fn MoneyCard(
     #[props(default)] expanded: bool,
     #[props(default)] on_expand: EventHandler<()>,
     next_text: String,
+    /// Number of the next recurring charge and total for its year.
+    schedule_progress: Option<(usize, usize)>,
     amount: Decimal,
     /// A smaller line under the amount, e.g. an automatic debt's total.
     amount_note: Option<String>,
@@ -161,6 +163,9 @@ pub fn MoneyCard(
                             if list_view {
                                 span { class: "hidden min-[900px]:inline", " · {account_name}" }
                             }
+                        }
+                        if let Some((current, total)) = schedule_progress {
+                            p { class: "mt-0.5 text-[11px] font-medium text-primary", "Payment {current}/{total}" }
                         }
                     }
                     div { class: "flex items-center gap-1 justify-self-end {badges}",

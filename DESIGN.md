@@ -675,6 +675,11 @@ new instruction here.
   delete). A debt adds **Payment history** and **Pay**: in the grid they sit at
   the right end of the account/category chip row; in list they sit immediately
   before the type and status badges. Only one placement is visible per width.
+- **Recurring payment position**: below the next date, both Grid and List show
+  `Payment 1/3` (11 px, medium, `text-primary`, 2 px top margin) when the billing
+  schedule has a numbered next charge. The unified card previously omitted it.
+  The shared editor opens with the saved billing interval and dates (e.g.
+  `20 May · 20 November` under the yearly schedule), not the new-item monthly preset.
 - **The card's colour comes from its logo only** — a wash at 0.72 opacity over a
   0.55 veil — and the account colour is a 3 px strip along the top edge. There
   is no stand-in tint when there is no logo and no gradient border; a card
