@@ -686,7 +686,13 @@ new instruction here.
   and **Amount (optional)**, with 8 px gaps. Below 640 px, Day and Month share
   a row and Amount spans both columns; at 640 px and above all three share a
   row. The amount uses the item’s currency; **Same amount** means use the base
-  amount. A date chip shows its override as `20 November · 12.50`. Selecting
+  amount. If the next charge has a different amount, the card's main amount
+  shows that charge and the 12 px `text-muted-foreground` note below reads
+  `Usual amount: €10.00`. Previously only the base amount appeared. With no
+  **First payment**, the **First charge** preview and save both choose the
+  first scheduled date on or after today (local calendar date); the interval
+  starts there. The old preview showed today and the save assumed monthly days.
+  A date chip shows its override as `20 November · 12.50`. Selecting
   the chip fills the fields; **Update annual date** applies the edit to that
   date, or clears its override when Amount is empty. Changes to the chips
   appear immediately; no new animation. The unified editor previously showed

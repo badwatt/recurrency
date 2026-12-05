@@ -217,9 +217,12 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             return;
         }
         // Without a first payment, the first charge is the next scheduled day.
-        let Some(day) = written.or_else(|| Some(inferred_first_payment(&recurrence()))) else {
-            return;
-        };
+        let day = written.unwrap_or_else(|| {
+            crate::utils::recurrence::first_scheduled_charge(
+                chrono::Local::now().date_naive(),
+                recurrence(),
+            )
+        });
         let account_id = Uuid::parse_str(&account()).ok();
         let category_id = Uuid::parse_str(&category()).ok();
         let end = end_date().parse::<NaiveDate>().ok();
@@ -587,28 +590,4 @@ pub fn EntityDialog(target: Signal<Option<EditTarget>>, on_saved: EventHandler<(
             }
         }
     }
-}
-
-/// The next date the agreed schedule charges, used when no first payment is set.
-fn inferred_first_payment(recurrence: &crate::models::subscription::Recurrence) -> NaiveDate {
-    use chrono::Datelike;
-    let today = chrono::Local::now().date_naive();
-    let mut days = recurrence.days.clone();
-    days.sort_unstable();
-    days.dedup();
-    for day in days.iter().copied() {
-        if let Some(date) = today.with_day(u32::from(day))
-            && date >= today
-        {
-            return date;
-        }
-    }
-    let (year, month) = if today.month() == 12 {
-        (today.year() + 1, 1)
-    } else {
-        (today.year(), today.month() + 1)
-    };
-    let day = days.first().copied().unwrap_or(1).max(1);
-    let last = crate::utils::recurrence::days_in_month(year, month);
-    NaiveDate::from_ymd_opt(year, month, u32::from(day).min(last)).unwrap_or(today)
 }

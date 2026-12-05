@@ -274,6 +274,35 @@ fn money_shows_the_next_annual_payment_number_in_grid_and_list() {
 }
 
 #[test]
+fn money_card_leads_with_the_next_annual_charge_and_keeps_the_base_amount() {
+    use crate::models::subscription::AnnualDate;
+    use rust_decimal::Decimal;
+
+    let fixture = Fixture::new();
+    let (runtime, mut dom) = fixture.page();
+    runtime.block_on(async {
+        let mut subscription = annual_subscription(&[5, 11]).await;
+        settle(&mut dom).await;
+        subscription.amount = Decimal::from(10);
+        subscription.recurrence.dates.push(AnnualDate {
+            month: 12,
+            day: 12,
+            amount: Some(Decimal::from(500)),
+        });
+        subscription.next_billing_date = chrono::NaiveDate::from_ymd_opt(2026, 12, 12);
+        dom.in_scope(dom.base_scope().id(), || {
+            crate::state::subscriptions::SUBSCRIPTIONS
+                .write()
+                .set_data(vec![subscription]);
+        });
+        settle(&mut dom).await;
+
+        let card = html(&dom);
+        assert!(card.contains("€500.00") && card.contains("Usual amount: €10.00"));
+    });
+}
+
+#[test]
 fn one_off_card_can_pause_and_resume_a_payment() {
     let fixture = Fixture::new();
     let (runtime, mut dom) = fixture.page();

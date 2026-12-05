@@ -115,9 +115,10 @@ fn schedule_value(recurrence: &Recurrence) -> String {
     }
 }
 
-fn first_charge_label(first_payment: &str) -> String {
-    let date = NaiveDate::parse_from_str(first_payment.trim(), "%Y-%m-%d")
-        .unwrap_or_else(|_| Local::now().date_naive());
+fn first_charge_label(first_payment: &str, recurrence: Recurrence) -> String {
+    let date = NaiveDate::parse_from_str(first_payment.trim(), "%Y-%m-%d").unwrap_or_else(|_| {
+        crate::utils::recurrence::first_scheduled_charge(Local::now().date_naive(), recurrence)
+    });
     date.format("%d/%m/%Y").to_string()
 }
 
@@ -256,7 +257,7 @@ pub fn BillingSchedule(recurrence: Signal<Recurrence>, first_payment: Signal<Str
                         p { class: "text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground",
                             "FIRST CHARGE"
                         }
-                        p { class: "text-sm font-semibold", {first_charge_label(&first_payment())} }
+                        p { class: "text-sm font-semibold", {first_charge_label(&first_payment(), value)} }
                     }
                 }
             }

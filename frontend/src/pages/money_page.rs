@@ -78,6 +78,8 @@ struct MoneyItem {
     kind: MoneyKind,
     name: String,
     amount: Decimal,
+    /// A recurring charge that differs from the base amount.
+    next_amount: Option<Decimal>,
     currency: String,
     /// The date the card shows: what comes next, or when the item began.
     date: NaiveDate,
@@ -140,14 +142,23 @@ impl MoneyItem {
         }
     }
 
-    /// The amount the card leads with: an automatic debt shows its instalment.
+    /// Lead with the next charge or automatic debt instalment when available.
     fn primary_amount(&self) -> Decimal {
-        self.monthly.unwrap_or(self.amount)
+        self.next_amount.or(self.monthly).unwrap_or(self.amount)
     }
 
     fn amount_note(&self) -> Option<String> {
-        self.monthly
-            .map(|_| format!("Pending {}", format_currency(self.amount, &self.currency)))
+        let prefix = if self.next_amount.is_some() {
+            "Usual amount:"
+        } else if self.monthly.is_some() {
+            "Pending"
+        } else {
+            return None;
+        };
+        Some(format!(
+            "{prefix} {}",
+            format_currency(self.amount, &self.currency)
+        ))
     }
 
     fn kind_label(&self) -> String {
@@ -196,6 +207,12 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 },
                 name: sub.name.clone(),
                 amount: sub.amount,
+                next_amount: sub
+                    .next_billing_date
+                    .map(|date| {
+                        crate::utils::recurrence::amount_for(date, &sub.recurrence, sub.amount)
+                    })
+                    .filter(|&amount| amount != sub.amount),
                 currency: sub.currency.clone(),
                 date: sub.next_billing_date.unwrap_or(sub.payment_anchor),
                 next_date: sub.next_billing_date,
@@ -225,6 +242,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 kind: MoneyKind::Debt,
                 name: debt.name.clone(),
                 amount: debt.remaining_amount,
+                next_amount: None,
                 currency: debt.currency.clone(),
                 date: debt.next_payment_date.unwrap_or(debt.first_payment),
                 next_date: debt.next_payment_date,
@@ -255,6 +273,7 @@ fn items(today: NaiveDate) -> Vec<MoneyItem> {
                 },
                 name: txn.name.clone(),
                 amount: txn.amount,
+                next_amount: None,
                 currency: txn.currency.clone(),
                 date: txn.date,
                 next_date: Some(txn.date),
@@ -1676,6 +1695,7 @@ mod tests {
             kind,
             name: String::new(),
             amount: Decimal::ONE,
+            next_amount: None,
             currency: "EUR".to_string(),
             date,
             next_date: Some(date),

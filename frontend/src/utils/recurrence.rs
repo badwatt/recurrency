@@ -41,7 +41,8 @@ fn sorted_unique(values: &mut Vec<u8>) {
     values.dedup();
 }
 
-fn amount_for(date: NaiveDate, recurrence: &Recurrence, base: Decimal) -> Decimal {
+/// Scheduled charge for this date, or the base amount when there is no override.
+pub(crate) fn amount_for(date: NaiveDate, recurrence: &Recurrence, base: Decimal) -> Decimal {
     if recurrence.unit == "year" {
         let last = date.day() == days_in_month(date.year(), date.month());
         if let Some(special) = recurrence.dates.iter().find(|entry| {
@@ -167,6 +168,24 @@ pub fn first_occurrence_on_or_after(
     next_occurrence_on_or_after(start, recurrence, start, None)
 }
 
+/// Finds the first scheduled charge from today when no anchor has been chosen.
+/// The repeat interval starts at that first charge, not at today's period.
+pub(crate) fn first_scheduled_charge(today: NaiveDate, mut recurrence: Recurrence) -> NaiveDate {
+    let window = match recurrence.unit.as_str() {
+        "week" => 7,
+        "month" => 31,
+        "year" => 366,
+        _ => return today,
+    };
+    recurrence.interval = 1;
+    let through = today
+        .checked_add_days(chrono::Days::new(window))
+        .unwrap_or(NaiveDate::MAX);
+    occurrences_between(today, &recurrence, today, through, None, Decimal::ZERO)
+        .first()
+        .map_or(today, |&(date, _)| date)
+}
+
 /// Progress of the next payment inside its calendar year. Only shown for
 /// schedules with multiple payments per year, capped to avoid noisy daily rows.
 pub fn payment_progress_for_year(
@@ -260,6 +279,41 @@ mod tests {
 
     fn date(year: i32, month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn infers_the_first_annual_charge_from_today_inclusively() {
+        let recurrence = Recurrence {
+            unit: "year".into(),
+            dates: vec![AnnualDate {
+                month: 12,
+                day: 12,
+                amount: None,
+            }],
+            ..Default::default()
+        };
+        let actual =
+            [11, 12, 13].map(|day| first_scheduled_charge(date(2026, 12, day), recurrence.clone()));
+
+        assert_eq!(
+            actual,
+            [date(2026, 12, 12), date(2026, 12, 12), date(2027, 12, 12)]
+        );
+    }
+
+    #[test]
+    fn first_charge_does_not_wait_a_full_interval_before_starting() {
+        let today = date(2026, 12, 12);
+        let weekly = Recurrence {
+            unit: "week".into(),
+            interval: 3,
+            weekdays: vec![5],
+            ..Default::default()
+        };
+        let actual =
+            [weekly, monthly(vec![1], 3)].map(|schedule| first_scheduled_charge(today, schedule));
+
+        assert_eq!(actual, [date(2026, 12, 18), date(2027, 1, 1)]);
     }
 
     fn monthly(days: Vec<u8>, interval: u16) -> Recurrence {
