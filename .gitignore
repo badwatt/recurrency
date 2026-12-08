@@ -87,3 +87,6 @@ recurrency-release.jks
 
 # Local agent hooks
 .codex/
+
+# ODD feature documents stay local
+odd/
