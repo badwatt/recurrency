@@ -464,9 +464,16 @@ Present today:
 - Visible focus rings on form controls.
 - Backdrop dismissal for dialogs.
 - Dialogs are a `role="dialog"` card with `aria-modal="true"`, named by their
-  own title, and take the focus on their first control when they open.
+  own title, and take the focus on their first focusable control when they
+  open: the first the keyboard can reach, skipping disabled controls, controls
+  with no box, controls inside an `inert` subtree and controls hidden from
+  assistive technology, whether the attribute `aria-hidden="true"` sits on
+  the control or on a container up to the card. The card itself takes the
+  focus when the dialog holds none.
 - Tab wraps inside the topmost dialog: from its last control to the first and
-  from the first back to the last, so the focus never leaves the card.
+  from the first back to the last, so the focus never leaves the card. When no
+  control can take the focus the card keeps it, and the next Tab enters the
+  first control that becomes focusable.
 - Escape closes the overlay opened last, the dialog included: a select open
   above it goes first. The back button, a backdrop click and Escape share that
   one stack.

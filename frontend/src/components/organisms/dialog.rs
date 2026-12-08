@@ -15,21 +15,41 @@ const WIDE_DIALOG_CARD: &str = "dialog-card bg-card border border-border rounded
 const DIALOG_CONTROLS: &str =
     r#"button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])"#;
 
-/// Opening a dialog moves focus to its first control, or to the card itself
-/// when it holds none. One frame waits for the card to be drawn.
+/// The one rule that decides which controls the keyboard reaches: those the
+/// browser can focus and that nobody hid. The opening focus and the Tab trap
+/// both ask it, so they never disagree about which control comes first.
+/// Hiding counts from where it is set: a control inside an `aria-hidden="true"`
+/// container, or inside an `inert` subtree, is out even with no attribute of
+/// its own.
+const DIALOG_FOCUSABLE: &str = r#"function dialogFocusable(card) {
+    return Array.from(card.querySelectorAll('__CONTROLS__')).filter((item) => item.tabIndex >= 0 && !item.disabled && !item.hidden && !item.closest('[inert]') && item.getAttribute('aria-hidden') !== 'true' && !ariaHiddenAncestor(item, card) && getComputedStyle(item).visibility !== 'hidden' && item.getClientRects().length > 0);
+}
+function ariaHiddenAncestor(item, card) {
+    for (let node = item.parentElement; node; node = node.parentElement) {
+        if (node.getAttribute('aria-hidden') === 'true') return true;
+        if (node === card) return false;
+    }
+    return false;
+}"#;
+
+/// Opening a dialog moves focus to its first eligible control, or to the card
+/// itself when it holds none. One frame waits for the card to be drawn.
 const DIALOG_FOCUS: &str = r#"requestAnimationFrame(() => {
     const card = document.getElementById('__CARD__');
     if (!card) return;
-    const first = card.querySelector('__CONTROLS__');
+    __FOCUSABLE__
+    const first = dialogFocusable(card)[0];
     (first || card).focus();
 });"#;
 
 /// Tab never reaches past the topmost open dialog: focus wraps between its
-/// first and its last control. The listener installs itself once, so a dialog
-/// opened over another one shares it, and leaves when no dialog is open.
+/// first and its last eligible control, and stays on the card when it holds
+/// none. The listener installs itself once, so a dialog opened over another
+/// one shares it, and leaves when no dialog is open.
 const DIALOG_FOCUS_TRAP: &str = r#"(function () {
     if (window.__recurrencyDialogTrap) return;
     window.__recurrencyDialogTrap = true;
+    __FOCUSABLE__
     document.addEventListener('keydown', function trap(event) {
         const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
         const card = dialogs[dialogs.length - 1];
@@ -39,7 +59,7 @@ const DIALOG_FOCUS_TRAP: &str = r#"(function () {
             return;
         }
         if (event.key !== 'Tab') return;
-        const controls = Array.from(card.querySelectorAll('__CONTROLS__')).filter((item) => !item.disabled && item.getAttribute('aria-hidden') !== 'true');
+        const controls = dialogFocusable(card);
         if (controls.length === 0) {
             event.preventDefault();
             card.focus();
@@ -48,9 +68,10 @@ const DIALOG_FOCUS_TRAP: &str = r#"(function () {
         const first = controls[0];
         const last = controls[controls.length - 1];
         const active = document.activeElement;
+        const inside = controls.indexOf(active) !== -1;
         if (event.shiftKey) {
-            if (active === first || !card.contains(active)) { event.preventDefault(); last.focus(); }
-        } else if (active === last || !card.contains(active)) { event.preventDefault(); first.focus(); }
+            if (active === first || !inside) { event.preventDefault(); last.focus(); }
+        } else if (active === last || !inside) { event.preventDefault(); first.focus(); }
     }, true);
 })();"#;
 
@@ -58,12 +79,15 @@ const DIALOG_FOCUS_TRAP: &str = r#"(function () {
 fn focus_script(card_id: &str) -> String {
     DIALOG_FOCUS
         .replace("__CARD__", card_id)
+        .replace("__FOCUSABLE__", DIALOG_FOCUSABLE)
         .replace("__CONTROLS__", DIALOG_CONTROLS)
 }
 
 /// The script that keeps Tab inside the topmost open dialog.
 fn focus_trap_script() -> String {
-    DIALOG_FOCUS_TRAP.replace("__CONTROLS__", DIALOG_CONTROLS)
+    DIALOG_FOCUS_TRAP
+        .replace("__FOCUSABLE__", DIALOG_FOCUSABLE)
+        .replace("__CONTROLS__", DIALOG_CONTROLS)
 }
 
 #[component]
@@ -493,6 +517,112 @@ mod tests {
         assert!(
             production.contains("event.preventDefault(); first.focus()"),
             "Tab from the last control wraps to the first"
+        );
+    }
+
+    /// The rule both scripts must be built from, cut out of what the browser
+    /// receives. A script that does not define it yields nothing, so a test
+    /// fails on the missing rule instead of on a compile error.
+    fn focusability_rule(script: &str) -> String {
+        const MARKER: &str = "function dialogFocusable(card)";
+        let Some(start) = script.find(MARKER) else {
+            return String::new();
+        };
+        let from_rule = &script[start..];
+        let end = from_rule
+            .find("\n}")
+            .map_or(from_rule.len(), |line| line + 2);
+        from_rule[..end].to_string()
+    }
+
+    /// The card a test dialog draws, named the way the component names it.
+    fn sample_card_id() -> &'static str {
+        "dialog-card-Sample"
+    }
+
+    #[test]
+    fn opening_focus_asks_the_focusability_rule_for_the_first_eligible_control() {
+        let script = focus_script(sample_card_id());
+        assert!(
+            script.contains("dialogFocusable(card)"),
+            "the opening focus must ask the focusability rule, never a bare querySelector: {script}"
+        );
+        assert!(
+            script.contains("(first || card).focus()"),
+            "with no eligible control the card itself takes the focus: {script}"
+        );
+    }
+
+    #[test]
+    fn both_dialog_scripts_apply_the_same_focusability_rule() {
+        let opening = focusability_rule(&focus_script(sample_card_id()));
+        let trap = focusability_rule(&focus_trap_script());
+        assert!(
+            !opening.is_empty(),
+            "the opening focus must be built from the shared rule"
+        );
+        assert_eq!(
+            opening, trap,
+            "the opening focus and the Tab trap must filter the same controls"
+        );
+    }
+
+    #[test]
+    fn the_focusability_rule_skips_disabled_hidden_and_untabbable_controls() {
+        let rule = focusability_rule(&focus_script(sample_card_id()));
+        for exclusion in [
+            "!item.disabled",
+            "aria-hidden",
+            "!item.hidden",
+            "item.tabIndex",
+            "getComputedStyle(item).visibility",
+            "getClientRects",
+        ] {
+            assert!(
+                rule.contains(exclusion),
+                "the shared rule must exclude {exclusion}: {rule}"
+            );
+        }
+    }
+
+    /// What the browser actually receives, not the template it was built from:
+    /// a dropped substitution leaves a placeholder in the page, and a control
+    /// hidden by an ancestor is as unreachable as one hidden by its own
+    /// attribute.
+    #[test]
+    fn the_delivered_dialog_scripts_expand_the_controls_selector_and_skip_hidden_subtrees() {
+        for script in [focus_script(sample_card_id()), focus_trap_script()] {
+            assert!(
+                script.contains(DIALOG_CONTROLS),
+                "the delivered script must carry the expanded controls selector: {script}"
+            );
+            for placeholder in ["__CARD__", "__FOCUSABLE__", "__CONTROLS__"] {
+                assert!(
+                    !script.contains(placeholder),
+                    "the delivered script must not hand {placeholder} to the browser: {script}"
+                );
+            }
+            assert!(
+                script.contains("closest('[inert]')"),
+                "a control inside an inert subtree is skipped: {script}"
+            );
+            assert!(
+                script.contains("ariaHiddenAncestor(item, card)"),
+                "a control under an aria-hidden ancestor is skipped: {script}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_tab_trap_stays_on_the_card_and_reenters_when_a_control_appears() {
+        let trap = focus_trap_script();
+        assert!(
+            trap.contains("if (controls.length === 0) {") && trap.contains("card.focus()"),
+            "with no eligible control Tab stays on the card: {trap}"
+        );
+        assert!(
+            trap.contains("controls.indexOf(active)"),
+            "a focus that left the eligible controls is brought back inside: {trap}"
         );
     }
 
