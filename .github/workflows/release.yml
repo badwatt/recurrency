@@ -43,11 +43,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          NEW=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
-          if [ -z "$NEW" ]; then
-            echo "::error file=Cargo.toml::No workspace version found"
-            exit 1
-          fi
+          NEW=$(cargo metadata --no-deps --format-version 1 \
+            | jq -er '.packages[] | select(.name == "backend") | .version | select(type == "string" and length > 0)') \
+            || { echo "::error file=Cargo.toml::No workspace version found"; exit 1; }
 
           git fetch --tags --force --quiet || true
           LATEST_TAG=$(git tag --list 'v*' | sort -V | tail -n1 || true)

@@ -43,7 +43,7 @@ pub(crate) fn system_bars_js(color: &str, is_light: bool) -> String {
     )
 }
 
-/// Apply a theme to <html>: CSS classes, native chrome colours and meta color.
+/// Apply a theme to the `<html>` element: CSS classes, native chrome colours and meta color.
 pub(crate) fn apply_theme_class(theme: &str) {
     let definition = theme_by_id(theme).unwrap_or(&THEMES[0]);
     let color = definition.background;

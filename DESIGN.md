@@ -213,7 +213,8 @@ from a CDN. The web loader does not wait for fonts; bundled faces use
 - Sticky top bar: **56px** (`h-14`), full width, `max-w-7xl` content (1280px).
 - Left: logo, wordmark, primary navigation.
 - Right: AI assistant, privacy, theme, profile/settings avatar.
-- Primary navigation is icon-only between `md` and `lg`; labels appear at `lg`.
+- Primary navigation appears from **900px** (§15.1), icon-only until `lg`,
+  where the labels appear.
 - Page content: `max-w-7xl`, page padding `p-4` on mobile and `md:p-8` on
   desktop. List/detail pages generally add `pb-24` to clear the mobile bar.
 - Dashboard uses a wider reading rhythm: a two-column monthly plan, then
@@ -221,14 +222,21 @@ from a CDN. The web loader does not wait for fonts; bundled faces use
 
 ### Mobile
 
-- Top bar remains 56px with wordmark hidden below `sm`.
-- Sticky bottom navigation: 56px, six tabs:
-  `Home · Subs · Trans · Debts · Cal · Reports`.
+- Top bar remains 56px with the wordmark hidden below `sm`. Below **900px**
+  the primary navigation leaves it for the bottom bar.
+- Compact means below **900px** (§15.1). The bottom bar is a 56px row inset
+  12px from each edge (`bottom-3 left-3 right-3`, `rounded-2xl`) holding four
+  destinations — `Home · Money · Cal · Reports` — with the create button at its
+  right end, in the same row.
+- Settings is not a tab at either width: it is reached from the avatar in the
+  top bar.
 - The bottom bar hides on scroll down and reappears on scroll up.
-- A floating create button sits at `bottom-20 right-4`; it expands into
-  subscription, transaction and debt actions.
-- A secondary AI floating button is available when the assistant is configured.
-- The FAB is hidden on `md+` and on settings/money-management routes.
+- The create button is that row's right-hand control and is hidden from 900px
+  up. Its tray opens 8px above it, flush right, reading Amortization, Debt,
+  One-off payment, Budget, Subscription. It rides in that row, so it hides and
+  returns with the bar.
+- The assistant is a top-bar button on compact; the floating assistant button
+  (`bottom-6 right-6`) appears from 900px, when the assistant is configured.
 
 ### Settings
 
@@ -252,8 +260,8 @@ from a CDN. The web loader does not wait for fonts; bundled faces use
 - Desktop: centered card, `max-w-lg`, `max-h-[85vh]`, 8px radius.
 - Mobile: full viewport, square corners, full-height scrollable body.
 - Backdrop click closes the dialog; clicks inside the card do not. The body
-  scrolls independently. A partial Escape listener exists but is not wired back
-  to the close callback in this baseline.
+  scrolls independently. Escape closes it, and closes whatever is open above it
+  first; while it is open the focus stays inside the card (§9).
 - Destructive confirmations use the destructive button treatment, never the
   primary action.
 
@@ -455,6 +463,20 @@ Present today:
   supplies rings and surface changes where focus needs to be visible.
 - Visible focus rings on form controls.
 - Backdrop dismissal for dialogs.
+- Dialogs are a `role="dialog"` card with `aria-modal="true"`, named by their
+  own title, and take the focus on their first focusable control when they
+  open: the first the keyboard can reach, skipping disabled controls, controls
+  with no box, controls inside an `inert` subtree and controls hidden from
+  assistive technology, whether the attribute `aria-hidden="true"` sits on
+  the control or on a container up to the card. The card itself takes the
+  focus when the dialog holds none.
+- Tab wraps inside the topmost dialog: from its last control to the first and
+  from the first back to the last, so the focus never leaves the card. When no
+  control can take the focus the card keeps it, and the next Tab enters the
+  first control that becomes focusable.
+- Escape closes the overlay opened last, the dialog included: a select open
+  above it goes first. The back button, a backdrop click and Escape share that
+  one stack.
 - Loader uses `role="status"` and `aria-live="polite"`.
 - Status is not conveyed by colour alone in the ledger (text labels accompany
   pending/covered states).
@@ -462,10 +484,26 @@ Present today:
 Known gaps for v2:
 
 - Not every icon-only button has a bespoke `focus-visible` style.
-- Dialogs do not implement a full focus trap.
-- The Escape key listener is not wired back to the dialog close callback.
 - Some contrast pairs should be rechecked after any palette change; do not
   assume a token rename preserves AA contrast.
+
+Settled here, kept for the record:
+
+- **Dialogs keep the focus and Escape closes them.** This list used to read
+  "Dialogs do not implement a full focus trap" and "The Escape key listener is
+  not wired back to the dialog close callback". The listener existed only as a
+  document script that never sent the key back to the close callback, so it
+  closed nothing: the card announced no role, had no focus target and Tab walked
+  out of it into the page behind.
+- **What the browser does is not what the tests observe.** The frontend tests
+  drive a real `VirtualDom` and prove the keydown reaches the close callback and
+  that both scripts are wired; the browser moves the focus itself, so that half
+  is checked by hand. Manual check: open any dialog and press Tab until the last
+  control of the footer — the focus returns to the first control of the card
+  (Close, except in the calendar's day dialog, where the day action comes
+  first); Shift+Tab from that first control reaches the last one again; Escape
+  closes the dialog, and with a select open inside it the first Escape closes
+  only the select.
 
 ---
 
@@ -480,8 +518,9 @@ Known gaps for v2:
 | Theme | localStorage | localStorage + native window bg | localStorage + system bars |
 | Auth | server or local | server or local | server or local |
 
-Breakpoints in use: `sm` 640px, `md` 768px, `lg` 1024px. The top navigation
-switches from icons to labels at `lg`; the mobile bottom bar disappears at `lg`.
+Breakpoints in use: `sm` 640px, `md` 768px, `lg` 1024px, and the compact
+threshold of **900px** (§15.1). The top navigation appears at 900px and shows
+its labels at `lg`; the bottom bar and its create button disappear at 900px.
 
 The app must remain usable at 390px width with the bottom bar present and at
 1280px with the full desktop navigation. No horizontal scrolling is allowed
