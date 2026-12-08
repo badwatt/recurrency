@@ -42,7 +42,6 @@
             rustToolchain
             cargo-llvm-cov
             cargo-machete
-            llvmPackages.llvm
             llvmPackages.lld
             # Wasm toolchain
             dioxus-cli
@@ -97,9 +96,9 @@
           RUST_BACKTRACE = "1";
           OPENSSL_NO_VENDOR = "1";
 
-          # cargo-llvm-cov uses these to find llvm tools
-          LLVM_COV = "${pkgs.llvmPackages.llvm}/bin/llvm-cov";
-          LLVM_PROFDATA = "${pkgs.llvmPackages.llvm}/bin/llvm-profdata";
+          # Match the profiler utilities to the pinned Rust compiler's LLVM.
+          LLVM_COV = "${rustToolchain}/lib/rustlib/${pkgs.stdenv.hostPlatform.rust.rustcTarget}/bin/llvm-cov";
+          LLVM_PROFDATA = "${rustToolchain}/lib/rustlib/${pkgs.stdenv.hostPlatform.rust.rustcTarget}/bin/llvm-profdata";
 
           shellHook = ''
             echo "🟢 Recurrency dev environment ready"
