@@ -10,7 +10,6 @@ use crate::debts::models::{
     CreateDebtRequest, DEBT_TYPE_AUTOMATIC, Debt, DebtPayment, DebtResponse,
     RecordDebtPaymentRequest, UpdateDebtRequest, validate_debt_type,
 };
-use crate::one_off_payments::service::OneOffPaymentService;
 use crate::shared::error::{AppError, AppResult};
 use crate::subscriptions::models::{
     CreateSubscriptionRequest, Recurrence, UpdateSubscriptionRequest,
@@ -597,22 +596,18 @@ impl DebtService {
         id: Uuid,
         payment_id: Uuid,
     ) -> AppResult<DebtResponse> {
+        let mut tx = pool.begin().await?;
         let payment = sqlx::query_as::<_, (Decimal, Option<Uuid>)>(
-            "SELECT amount, one_off_payment_id FROM debt_payments WHERE id = $1 AND debt_id = $2 AND user_id = $3",
+            "DELETE FROM debt_payments WHERE id = $1 AND debt_id = $2 AND user_id = $3 RETURNING amount, one_off_payment_id",
         )
         .bind(payment_id)
         .bind(id)
         .bind(user_id)
-        .fetch_optional(pool)
+        .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(|| AppError::NotFound("Payment not found".to_string()))?;
         let (amount, one_off_payment_id) = payment;
 
-        let mut tx = pool.begin().await?;
-        sqlx::query("DELETE FROM debt_payments WHERE id = $1")
-            .bind(payment_id)
-            .execute(&mut *tx)
-            .await?;
         sqlx::query(
             "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = (is_active OR remaining_amount = 0), updated_at = NOW() WHERE id = $2 AND user_id = $3",
         )
@@ -621,50 +616,43 @@ impl DebtService {
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-        tx.commit().await?;
-
-        if let Some(one_off_payment_id) = one_off_payment_id
-            && let Err(error) =
-                OneOffPaymentService::delete(pool, user_id, one_off_payment_id).await
-        {
-            // It may already be gone: the other direction did the deleting.
-            tracing::debug!(%error, "the payment's one_off_payment was already removed");
+        if let Some(one_off_payment_id) = one_off_payment_id {
+            sqlx::query("DELETE FROM one_off_payments WHERE id = $1 AND user_id = $2")
+                .bind(one_off_payment_id)
+                .bind(user_id)
+                .execute(&mut *tx)
+                .await?;
         }
+        tx.commit().await?;
 
         Self::get_by_id(pool, user_id, id).await
     }
 
     /// The other direction: a one-off payment was deleted, so the history entry
     /// it came from goes too and the debt owes its money again.
-    pub async fn reverse_payment_for_one_off_payment(
-        pool: &PgPool,
+    pub(crate) async fn reverse_payment_for_one_off_payment(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         user_id: Uuid,
         one_off_payment_id: Uuid,
     ) -> AppResult<()> {
-        let payment = sqlx::query_as::<_, (Uuid, Uuid, Decimal)>(
-            "SELECT id, debt_id, amount FROM debt_payments WHERE one_off_payment_id = $1 AND user_id = $2",
+        let payment = sqlx::query_as::<_, (Uuid, Decimal)>(
+            "DELETE FROM debt_payments WHERE one_off_payment_id = $1 AND user_id = $2 RETURNING debt_id, amount",
         )
         .bind(one_off_payment_id)
         .bind(user_id)
-        .fetch_optional(pool)
+        .fetch_optional(&mut **tx)
         .await?;
-        let Some((payment_id, debt_id, amount)) = payment else {
+        let Some((debt_id, amount)) = payment else {
             return Ok(());
         };
-        let mut tx = pool.begin().await?;
-        sqlx::query("DELETE FROM debt_payments WHERE id = $1")
-            .bind(payment_id)
-            .execute(&mut *tx)
-            .await?;
         sqlx::query(
             "UPDATE debts SET remaining_amount = LEAST(total_amount, remaining_amount + $1), is_active = (is_active OR remaining_amount = 0), updated_at = NOW() WHERE id = $2 AND user_id = $3",
         )
         .bind(amount)
         .bind(debt_id)
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
-        tx.commit().await?;
         Ok(())
     }
 

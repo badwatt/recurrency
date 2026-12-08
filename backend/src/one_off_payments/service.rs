@@ -239,28 +239,22 @@ impl OneOffPaymentService {
     }
 
     pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid) -> AppResult<()> {
-        // A debt payment recorded through the app is two rows: the history
-        // entry goes with the one-off payment, and the debt owes it again.
-        // It is asked for before the row goes, or the foreign key would have
-        // cleared the link that leads to it.
-        if let Err(error) = crate::debts::service::DebtService::reverse_payment_for_one_off_payment(
-            pool, user_id, id,
+        let mut tx = pool.begin().await?;
+        crate::debts::service::DebtService::reverse_payment_for_one_off_payment(
+            &mut tx, user_id, id,
         )
-        .await
-        {
-            tracing::warn!(%error, "could not reverse the debt payment of a deleted one_off_payment");
-        }
+        .await?;
 
         let result = sqlx::query("DELETE FROM one_off_payments WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
 
         if result.rows_affected() == 0 {
             return Err(AppError::NotFound("OneOffPayment not found".to_string()));
         }
-
+        tx.commit().await?;
         Ok(())
     }
 

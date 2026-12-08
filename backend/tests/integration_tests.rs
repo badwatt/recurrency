@@ -1490,6 +1490,136 @@ async fn deleting_a_debt_payment_gives_the_money_back(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn deleting_a_debt_payment_without_one_off_link_restores_its_amount(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let debt = manual_debt(&pool, user_id, "Unlinked payment", 100).await;
+    let paid = DebtService::record_payment(
+        &pool,
+        user_id,
+        debt.id,
+        RecordDebtPaymentRequest {
+            source: None,
+            amount: Decimal::from(40),
+            paid_on: NaiveDate::from_ymd_opt(2026, 11, 4).unwrap(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(paid.remaining_amount, Decimal::from(60));
+
+    let payment_id = DebtService::payments(&pool, user_id, debt.id)
+        .await
+        .unwrap()[0]
+        .id;
+    let unlinked = sqlx::query(
+        "UPDATE debt_payments SET one_off_payment_id = NULL WHERE id = $1 AND user_id = $2",
+    )
+    .bind(payment_id)
+    .bind(user_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(unlinked.rows_affected(), 1);
+
+    let after = DebtService::delete_payment(&pool, user_id, debt.id, payment_id)
+        .await
+        .unwrap();
+    let payments_after = DebtService::payments(&pool, user_id, debt.id)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        (after.remaining_amount, payments_after.len()),
+        (Decimal::from(100), 0)
+    );
+}
+
+#[sqlx::test]
+async fn concurrently_deleting_one_debt_payment_restores_its_amount_once(pool: PgPool) {
+    let (user_id, _) = create_test_user(&pool).await;
+    let debt = manual_debt(&pool, user_id, "Concurrent loan", 100).await;
+    for _ in 0..2 {
+        DebtService::record_payment(
+            &pool,
+            user_id,
+            debt.id,
+            RecordDebtPaymentRequest {
+                source: None,
+                amount: Decimal::from(20),
+                paid_on: NaiveDate::from_ymd_opt(2026, 11, 2).unwrap(),
+                note: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let payments = DebtService::payments(&pool, user_id, debt.id)
+        .await
+        .unwrap();
+    let payment_id = payments[0].id;
+
+    let mut lock_tx = pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM debt_payments WHERE id = $1 FOR UPDATE")
+        .bind(payment_id)
+        .fetch_one(&mut *lock_tx)
+        .await
+        .unwrap();
+
+    let first_pool = pool.clone();
+    let first = tokio::spawn(async move {
+        DebtService::delete_payment(&first_pool, user_id, debt.id, payment_id).await
+    });
+    let second_pool = pool.clone();
+    let second = tokio::spawn(async move {
+        DebtService::delete_payment(&second_pool, user_id, debt.id, payment_id).await
+    });
+
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            let blocked_deletes = sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE 'DELETE FROM debt_payments%'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            if blocked_deletes == 2 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("both concurrent deletions should wait on the locked payment");
+    lock_tx.commit().await.unwrap();
+
+    let first = first.await.unwrap();
+    let second = second.await.unwrap();
+    assert_ne!(first.is_ok(), second.is_ok());
+    assert_eq!(
+        DebtService::get_by_id(&pool, user_id, debt.id)
+            .await
+            .unwrap()
+            .remaining_amount,
+        Decimal::from(80)
+    );
+    assert_eq!(
+        DebtService::payments(&pool, user_id, debt.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        OneOffPaymentService::get_all(&pool, user_id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[sqlx::test]
 async fn deleting_the_debt_removes_the_payments_it_generated(pool: PgPool) {
     let (user_id, _) = create_test_user(&pool).await;
     let debt = DebtService::create(
