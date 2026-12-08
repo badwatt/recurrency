@@ -48,7 +48,23 @@ pub fn get_config() -> Option<SmtpConfig> {
     })
 }
 
+fn escape_html_text(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&#39;"),
+            _ => escaped.push(character),
+        }
+    }
+    escaped
+}
+
 fn build_html(email: &str, code: &str) -> String {
+    let email = escape_html_text(email);
     format!(
         r#"<!DOCTYPE html>
 <html>
@@ -185,6 +201,14 @@ mod tests {
         crate::shared::test_env::remove_env("SMTP_HOST");
         crate::shared::test_env::remove_env("SMTP_USER");
         crate::shared::test_env::remove_env("SMTP_PASSWORD");
+    }
+
+    #[test]
+    #[serial]
+    fn test_build_html_escapes_email_text() {
+        let html = build_html("user<&>\"'@example.com", "123456");
+        assert!(html.contains("<strong>user&lt;&amp;&gt;&quot;&#39;@example.com</strong>"));
+        assert!(!html.contains("<strong>user<&>\"'@example.com</strong>"));
     }
 
     #[test]
