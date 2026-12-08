@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.12.19
+
+- Deleting an amortization now happens in one go: the history entry goes, the
+  debt gets its amount back and the one-off payment it created goes with it.
+  Two deletions racing for the same record can no longer both succeed and pay
+  the debt back twice; the second one answers *Payment not found*. Deleting the
+  one-off payment still clears its amortization in the same way, and an
+  amortization with no linked expense deletes exactly the same.
+
 ## 26.12.18
 
 - Clicking outside a select closes the list and leaves the editor open, the
